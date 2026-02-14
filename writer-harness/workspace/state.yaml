@@ -1,0 +1,23 @@
+date_or_day_count: Day 0
+devices_and_objects_in_scene:
+- FSB dossier on Phoenix Glass
+- Desk phone
+- Samovar and mug
+- Pen (uncapped, ink won't dry mid-signature)
+elapsed_time_since_last_scene: 0 minutes
+location_current: "Valdai Residence \u2014 identical office #3"
+location_previous: none (first scene)
+physical_constraints:
+  fatigue: []
+  injuries: []
+  restraints: []
+relationship_elapsed_time: no contact yet
+relationship_last_contact: Phoenix is still in Norwalk, CT
+relationship_status_note: no contact; Phoenix is unaware she is being observed
+scene_goal: Get the American (Phoenix) to Russia securely
+time_of_day: early afternoon
+tone_profile: restrained, observational, unsentimental
+transport_last_leg: {}
+who_present:
+- Putin
+- Patrushev
