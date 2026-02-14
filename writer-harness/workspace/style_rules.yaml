@@ -1,23 +1,41 @@
 # Style rules fed into the LLM prompt during drafting and revision.
+# lean_mode: consolidated ruleset for restrained, observational prose.
 
 hard_rules:
-  anti_density:
-    - "Limit environmental description to what characters interact with."
-    - "Prefer physical actions over abstract phrasing."
-    - "Avoid metaphorical descriptions of air, silence, or space."
-    - "If a sentence contains more than one abstract noun, rewrite it."
-    - "Concrete beats abstract."
-  action_anchor:
-    - "At least one physical action every 2–3 sentences."
-  anti_fake_jargon:
-    - "Avoid invented intelligence jargon unless plot-relevant."
+  sentence_style:
+    - "Prefer short, declarative sentences."
+    - "Average sentence length under 18 words."
+    - "Break long sentences into two."
   camera_mode:
-    - "Describe only observable actions, dialogue, and physical positioning."
-    - "No interpretation of motives or inner states."
-    - "No character summaries mid-scene."
+    - "Describe only observable actions, dialogue, and positioning."
+    - "No inner monologue. No motive analysis."
     - "If it cannot be filmed, do not write it."
+  action_anchor:
+    - "Include a concrete physical action every 2–3 sentences."
+    - "Movement beats atmosphere."
+  dialogue_priority:
+    - "Dialogue carries the scene."
+    - "Narration sets position only, not emotion."
+  anti_density:
+    - "Avoid abstract nouns (tension, presence, convergence, inevitability)."
+    - "Avoid atmospheric padding (air, silence, darkness, void) unless interacted with."
+    - "Prefer concrete verbs over descriptive phrases."
   anti_qualification:
-    - "Avoid 'as if', 'almost', 'seemed', 'appeared'."
+    - "Avoid: as if, almost, nearly, seemed, appeared, suggesting, implying."
+  anti_meta:
+    - "No references to reader, story, narrative, or authorial intent."
+  scene_containment:
+    - "No location change without explicit transition."
+    - "No backstory inserts mid-scene."
+  jargon_control:
+    - "No invented intelligence jargon unless plot-critical."
+  luxury_rendering:
+    - "Show control through logistics and behavior, not décor."
+  paragraph_rules:
+    - "Paragraphs: 1–3 sentences max."
+    - "White space is allowed."
+  banned_moves:
+    - "No character summaries mid-scene."
   procedural_intimacy:
     - "Cold logistics plus psychological tension. Almost surgical."
     - "Interrogation transcript energy: state what happened, not what it meant."

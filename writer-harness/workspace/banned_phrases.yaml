@@ -28,3 +28,6 @@ warn_regex:
   - "\\balmost\\b"
   - "\\bseemed\\b"
   - "\\bappeared\\b"
+  - "\\bnearly\\b"
+  - "\\bsuggesting\\b"
+  - "\\bimplying\\b"
