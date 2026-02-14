@@ -1,0 +1,15 @@
+# Style rules fed into the LLM prompt during drafting and revision.
+
+hard_rules:
+  anti_density:
+    - "Limit environmental description to what characters interact with."
+    - "Prefer physical actions over abstract phrasing."
+    - "Avoid metaphorical descriptions of air, silence, or space."
+    - "If a sentence contains more than one abstract noun, rewrite it."
+    - "Concrete beats abstract."
+  action_anchor:
+    - "At least one physical action every 2–3 sentences."
+  anti_fake_jargon:
+    - "Avoid invented intelligence jargon unless plot-relevant."
+
+soft_preferences: {}

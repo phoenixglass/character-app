@@ -1,0 +1,26 @@
+# Banned phrases — hard errors during lint
+banned_regex:
+  - "\\bsteely gaze\\b"
+  - "\\bjaw tightened\\b"
+  - "\\bbreath hitched\\b"
+  - "\\bpregnant pause\\b"
+  - "\\bair crackled\\b"
+  - "\\bsilence stretched\\b"
+  - "\\belectric tension\\b"
+  - "\\bpredator\\b"
+  - "\\bprey\\b"
+  - "\\bdangerous game\\b"
+  - "\\bchess\\b"
+  - "\\bstorm brewing\\b"
+  - "\\bdarkness closed in\\b"
+  - "\\beyes darkened\\b"
+  - "\\blow growl\\b"
+  - "\\bferal\\b"
+  - "\\bprimal\\b"
+
+# Warn-level phrases — flagged but not blocking
+warn_regex:
+  - "\\bhis eyes\\b.*\\b(?:bore|burned|pierced|drilled)\\b"
+  - "\\bthe weight of\\b"
+  - "\\bhung in the air\\b"
+  - "\\btime (?:seemed to )?(?:slow|stop|freeze)\\b"
