@@ -25,31 +25,28 @@ def create_workspace(workspace_root: Path):
     state_path = workspace_root / "state.yaml"
     if not state_path.exists():
         starter_state = {
-            "location_current": "Novo-Ogaryovo — private salon",
-            "location_previous": "Novo-Ogaryovo — bathing wing antechamber",
+            "location_current": "Valdai Residence — identical office #3",
+            "location_previous": "none (first scene)",
             "time_of_day": "early afternoon",
-            "date_or_day_count": "Day 17",
-            "elapsed_time_since_last_scene": "25 minutes",
-            "who_present": ["He", "Phoenix", "Aide (outside door)"],
-            "transport_last_leg": {
-                "vehicle": "helicopter",
-                "from": "Moscow",
-                "to": "Novo-Ogaryovo",
-                "duration": "38 minutes"
-            },
-            "relationship_elapsed_time": "3 months since first contact",
-            "relationship_last_contact": "10 days since last in-person meeting",
-            "relationship_status_note": "proximity is controlled; contact is intermittent",
+            "date_or_day_count": "Day 0",
+            "elapsed_time_since_last_scene": "0 minutes",
+            "who_present": ["Putin", "Patrushev"],
+            "transport_last_leg": {},
+            "relationship_elapsed_time": "no contact yet",
+            "relationship_last_contact": "Phoenix is still in Norwalk, CT",
+            "relationship_status_note": "no contact; Phoenix is unaware she is being observed",
             "physical_constraints": {
-                "injuries": ["Phoenix: faint bruising at wrists (older, healing)"],
+                "injuries": [],
                 "restraints": [],
-                "fatigue": ["Phoenix: mild post-swim fatigue"]
+                "fatigue": []
             },
             "devices_and_objects_in_scene": [
-                "His phone on side table (silent)",
-                "Water carafe and glass on low table"
+                "FSB dossier on Phoenix Glass",
+                "Desk phone",
+                "Samovar and mug",
+                "Pen (uncapped, ink won't dry mid-signature)"
             ],
-            "scene_goal": "A controlled confrontation. He tests boundaries; she resists.",
+            "scene_goal": "Get the American (Phoenix) to Russia securely",
             "tone_profile": "restrained, observational, unsentimental",
         }
         with open(state_path, "w") as f:
