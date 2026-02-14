@@ -117,8 +117,8 @@ _apply_settings(get_settings())
 # ---------------------------------------------------------------------------
 # Tabs
 # ---------------------------------------------------------------------------
-tab_write, tab_draft, tab_revise, tab_lint, tab_config, tab_outputs = st.tabs(
-    ["New Scene", "Draft", "Revise", "Lint", "Config", "Outputs"]
+tab_write, tab_advance, tab_draft, tab_revise, tab_lint, tab_config, tab_outputs = st.tabs(
+    ["New Scene", "Advance State", "Draft", "Revise", "Lint", "Config", "Outputs"]
 )
 
 # ---- New Scene -----------------------------------------------------------
@@ -159,6 +159,172 @@ with tab_write:
         if st.button("Save", key=f"save_{chosen.name}"):
             chosen.write_text(edited, encoding="utf-8")
             st.success("Saved.")
+
+# ---- Advance State -------------------------------------------------------
+with tab_advance:
+    st.subheader("Advance state for next scene")
+    st.caption("Update what changed after the last scene. This writes to state.yaml.")
+
+    state_path = WORKSPACE_ROOT / "state.yaml"
+    ledger = load_continuity_ledger(state_path)
+
+    # -- Location --
+    st.markdown("#### Location")
+    col_loc1, col_loc2 = st.columns(2)
+    with col_loc1:
+        adv_location = st.text_input(
+            "New current location",
+            value=ledger.location_current,
+            key="adv_location",
+        )
+    with col_loc2:
+        adv_location_prev = st.text_input(
+            "Previous location (auto-filled)",
+            value=ledger.location_current,
+            key="adv_location_prev",
+            help="Defaults to where the last scene took place.",
+        )
+
+    # -- Transport --
+    st.markdown("#### Transport (leave blank if no travel)")
+    col_t1, col_t2, col_t3, col_t4 = st.columns(4)
+    transport = ledger.transport_last_leg or {}
+    with col_t1:
+        adv_vehicle = st.text_input("Vehicle", value=transport.get("vehicle", ""), key="adv_vehicle")
+    with col_t2:
+        adv_from = st.text_input("From", value=transport.get("from", ""), key="adv_from")
+    with col_t3:
+        adv_to = st.text_input("To", value=transport.get("to", ""), key="adv_to")
+    with col_t4:
+        adv_duration = st.text_input("Duration", value=transport.get("duration", ""), key="adv_duration")
+
+    # -- Time --
+    st.markdown("#### Time")
+    col_time1, col_time2, col_time3 = st.columns(3)
+    with col_time1:
+        adv_tod = st.selectbox(
+            "Time of day",
+            ["early morning", "morning", "late morning", "midday",
+             "early afternoon", "afternoon", "late afternoon",
+             "evening", "late evening", "night", "late night", "pre-dawn"],
+            index=["early morning", "morning", "late morning", "midday",
+                   "early afternoon", "afternoon", "late afternoon",
+                   "evening", "late evening", "night", "late night", "pre-dawn"].index(ledger.time_of_day)
+            if ledger.time_of_day in ["early morning", "morning", "late morning", "midday",
+                                       "early afternoon", "afternoon", "late afternoon",
+                                       "evening", "late evening", "night", "late night", "pre-dawn"]
+            else 0,
+            key="adv_tod",
+        )
+    with col_time2:
+        adv_day = st.text_input("Day count", value=ledger.date_or_day_count, key="adv_day")
+    with col_time3:
+        adv_elapsed = st.text_input("Time since last scene", value="0 minutes", key="adv_elapsed")
+
+    # -- Characters --
+    st.markdown("#### Characters present")
+    adv_who = st.text_input(
+        "Who is present (comma-separated)",
+        value=", ".join(ledger.who_present),
+        key="adv_who",
+    )
+
+    # -- Relationship --
+    st.markdown("#### Relationship tracker")
+    col_r1, col_r2 = st.columns(2)
+    with col_r1:
+        adv_rel_elapsed = st.text_input(
+            "Relationship elapsed time",
+            value=ledger.relationship_elapsed_time or "",
+            key="adv_rel_elapsed",
+        )
+    with col_r2:
+        adv_rel_contact = st.text_input(
+            "Last contact",
+            value=ledger.relationship_last_contact or "",
+            key="adv_rel_contact",
+        )
+    adv_rel_note = st.text_input(
+        "Status note",
+        value=ledger.relationship_status_note or "",
+        key="adv_rel_note",
+    )
+
+    # -- Physical constraints --
+    st.markdown("#### Physical constraints")
+    phys = ledger.physical_constraints or {"injuries": [], "restraints": [], "fatigue": []}
+    adv_injuries = st.text_input(
+        "Injuries (comma-separated, or blank)",
+        value=", ".join(phys.get("injuries", [])),
+        key="adv_injuries",
+    )
+    adv_restraints = st.text_input(
+        "Restraints (comma-separated, or blank)",
+        value=", ".join(phys.get("restraints", [])),
+        key="adv_restraints",
+    )
+    adv_fatigue = st.text_input(
+        "Fatigue (comma-separated, or blank)",
+        value=", ".join(phys.get("fatigue", [])),
+        key="adv_fatigue",
+    )
+
+    # -- Objects --
+    st.markdown("#### Objects in scene")
+    adv_objects = st.text_area(
+        "One per line",
+        value="\n".join(ledger.devices_and_objects_in_scene),
+        height=120,
+        key="adv_objects",
+    )
+
+    # -- Goal & tone --
+    st.markdown("#### Next scene")
+    adv_goal = st.text_input("Scene goal", value=ledger.scene_goal, key="adv_goal")
+    adv_tone = st.text_input("Tone profile", value=ledger.tone_profile, key="adv_tone")
+
+    # -- Preview & save --
+    st.divider()
+    if st.button("Save state", key="adv_save", type="primary"):
+        def _split_csv(s: str) -> list:
+            return [x.strip() for x in s.split(",") if x.strip()] if s.strip() else []
+
+        new_transport = {}
+        if adv_vehicle.strip():
+            new_transport = {
+                "vehicle": adv_vehicle.strip(),
+                "from": adv_from.strip(),
+                "to": adv_to.strip(),
+                "duration": adv_duration.strip(),
+            }
+
+        new_state = {
+            "location_current": adv_location.strip(),
+            "location_previous": adv_location_prev.strip(),
+            "time_of_day": adv_tod,
+            "date_or_day_count": adv_day.strip(),
+            "elapsed_time_since_last_scene": adv_elapsed.strip(),
+            "who_present": _split_csv(adv_who),
+            "transport_last_leg": new_transport,
+            "relationship_elapsed_time": adv_rel_elapsed.strip(),
+            "relationship_last_contact": adv_rel_contact.strip(),
+            "relationship_status_note": adv_rel_note.strip(),
+            "physical_constraints": {
+                "injuries": _split_csv(adv_injuries),
+                "restraints": _split_csv(adv_restraints),
+                "fatigue": _split_csv(adv_fatigue),
+            },
+            "devices_and_objects_in_scene": [
+                line.strip() for line in adv_objects.split("\n") if line.strip()
+            ],
+            "scene_goal": adv_goal.strip(),
+            "tone_profile": adv_tone.strip(),
+        }
+
+        with open(state_path, "w") as f:
+            yaml.dump(new_state, f, default_flow_style=False)
+        st.success("State saved. Ready for next scene.")
+        st.rerun()
 
 # ---- Draft ---------------------------------------------------------------
 with tab_draft:
