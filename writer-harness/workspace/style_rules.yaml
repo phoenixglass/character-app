@@ -11,5 +11,10 @@ hard_rules:
     - "At least one physical action every 2–3 sentences."
   anti_fake_jargon:
     - "Avoid invented intelligence jargon unless plot-relevant."
+  camera_mode:
+    - "Describe only observable actions, dialogue, and physical positioning."
+    - "No interpretation of motives or inner states."
+    - "No character summaries mid-scene."
+    - "If it cannot be filmed, do not write it."
 
 soft_preferences: {}
