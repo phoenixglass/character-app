@@ -161,12 +161,58 @@ with tab_write:
             st.success("Saved.")
 
 # ---- Advance State -------------------------------------------------------
+
+# Time-of-day options used by the Advance State form.
+_TOD_OPTIONS = [
+    "early morning", "morning", "late morning", "midday",
+    "early afternoon", "afternoon", "late afternoon",
+    "evening", "late evening", "night", "late night", "pre-dawn",
+]
+
+
+def _load_adv_from_file():
+    """Read state.yaml and push every value into session_state so widgets
+    reflect the file contents (not stale user edits)."""
+    state_path = WORKSPACE_ROOT / "state.yaml"
+    ledger = load_continuity_ledger(state_path)
+    transport = ledger.transport_last_leg or {}
+    phys = ledger.physical_constraints or {"injuries": [], "restraints": [], "fatigue": []}
+
+    st.session_state["adv_location"] = ledger.location_current
+    st.session_state["adv_location_prev"] = ledger.location_previous or ledger.location_current
+    st.session_state["adv_vehicle"] = transport.get("vehicle", "")
+    st.session_state["adv_from"] = transport.get("from", "")
+    st.session_state["adv_to"] = transport.get("to", "")
+    st.session_state["adv_duration"] = transport.get("duration", "")
+    st.session_state["adv_tod"] = (
+        ledger.time_of_day if ledger.time_of_day in _TOD_OPTIONS else _TOD_OPTIONS[0]
+    )
+    st.session_state["adv_day"] = ledger.date_or_day_count
+    st.session_state["adv_elapsed"] = ledger.elapsed_time_since_last_scene
+    st.session_state["adv_who"] = ", ".join(ledger.who_present)
+    st.session_state["adv_rel_elapsed"] = ledger.relationship_elapsed_time or ""
+    st.session_state["adv_rel_contact"] = ledger.relationship_last_contact or ""
+    st.session_state["adv_rel_note"] = ledger.relationship_status_note or ""
+    st.session_state["adv_injuries"] = ", ".join(phys.get("injuries", []))
+    st.session_state["adv_restraints"] = ", ".join(phys.get("restraints", []))
+    st.session_state["adv_fatigue"] = ", ".join(phys.get("fatigue", []))
+    st.session_state["adv_objects"] = "\n".join(ledger.devices_and_objects_in_scene)
+    st.session_state["adv_goal"] = ledger.scene_goal
+    st.session_state["adv_tone"] = ledger.tone_profile
+    st.session_state["_adv_loaded"] = True
+
+
+# Seed session state from file on first run.
+if "_adv_loaded" not in st.session_state:
+    _load_adv_from_file()
+
 with tab_advance:
     st.subheader("Advance state for next scene")
     st.caption("Update what changed after the last scene. This writes to state.yaml.")
 
-    state_path = WORKSPACE_ROOT / "state.yaml"
-    ledger = load_continuity_ledger(state_path)
+    if st.button("Reload from file", key="adv_reload"):
+        _load_adv_from_file()
+        st.rerun()
 
     # -- Location --
     st.markdown("#### Location")
@@ -174,13 +220,11 @@ with tab_advance:
     with col_loc1:
         adv_location = st.text_input(
             "New current location",
-            value=ledger.location_current,
             key="adv_location",
         )
     with col_loc2:
         adv_location_prev = st.text_input(
             "Previous location (auto-filled)",
-            value=ledger.location_current,
             key="adv_location_prev",
             help="Defaults to where the last scene took place.",
         )
@@ -188,15 +232,14 @@ with tab_advance:
     # -- Transport --
     st.markdown("#### Transport (leave blank if no travel)")
     col_t1, col_t2, col_t3, col_t4 = st.columns(4)
-    transport = ledger.transport_last_leg or {}
     with col_t1:
-        adv_vehicle = st.text_input("Vehicle", value=transport.get("vehicle", ""), key="adv_vehicle")
+        adv_vehicle = st.text_input("Vehicle", key="adv_vehicle")
     with col_t2:
-        adv_from = st.text_input("From", value=transport.get("from", ""), key="adv_from")
+        adv_from = st.text_input("From", key="adv_from")
     with col_t3:
-        adv_to = st.text_input("To", value=transport.get("to", ""), key="adv_to")
+        adv_to = st.text_input("To", key="adv_to")
     with col_t4:
-        adv_duration = st.text_input("Duration", value=transport.get("duration", ""), key="adv_duration")
+        adv_duration = st.text_input("Duration", key="adv_duration")
 
     # -- Time --
     st.markdown("#### Time")
@@ -204,28 +247,18 @@ with tab_advance:
     with col_time1:
         adv_tod = st.selectbox(
             "Time of day",
-            ["early morning", "morning", "late morning", "midday",
-             "early afternoon", "afternoon", "late afternoon",
-             "evening", "late evening", "night", "late night", "pre-dawn"],
-            index=["early morning", "morning", "late morning", "midday",
-                   "early afternoon", "afternoon", "late afternoon",
-                   "evening", "late evening", "night", "late night", "pre-dawn"].index(ledger.time_of_day)
-            if ledger.time_of_day in ["early morning", "morning", "late morning", "midday",
-                                       "early afternoon", "afternoon", "late afternoon",
-                                       "evening", "late evening", "night", "late night", "pre-dawn"]
-            else 0,
+            _TOD_OPTIONS,
             key="adv_tod",
         )
     with col_time2:
-        adv_day = st.text_input("Day count", value=ledger.date_or_day_count, key="adv_day")
+        adv_day = st.text_input("Day count", key="adv_day")
     with col_time3:
-        adv_elapsed = st.text_input("Time since last scene", value="0 minutes", key="adv_elapsed")
+        adv_elapsed = st.text_input("Time since last scene", key="adv_elapsed")
 
     # -- Characters --
     st.markdown("#### Characters present")
     adv_who = st.text_input(
         "Who is present (comma-separated)",
-        value=", ".join(ledger.who_present),
         key="adv_who",
     )
 
@@ -235,37 +268,30 @@ with tab_advance:
     with col_r1:
         adv_rel_elapsed = st.text_input(
             "Relationship elapsed time",
-            value=ledger.relationship_elapsed_time or "",
             key="adv_rel_elapsed",
         )
     with col_r2:
         adv_rel_contact = st.text_input(
             "Last contact",
-            value=ledger.relationship_last_contact or "",
             key="adv_rel_contact",
         )
     adv_rel_note = st.text_input(
         "Status note",
-        value=ledger.relationship_status_note or "",
         key="adv_rel_note",
     )
 
     # -- Physical constraints --
     st.markdown("#### Physical constraints")
-    phys = ledger.physical_constraints or {"injuries": [], "restraints": [], "fatigue": []}
     adv_injuries = st.text_input(
         "Injuries (comma-separated, or blank)",
-        value=", ".join(phys.get("injuries", [])),
         key="adv_injuries",
     )
     adv_restraints = st.text_input(
         "Restraints (comma-separated, or blank)",
-        value=", ".join(phys.get("restraints", [])),
         key="adv_restraints",
     )
     adv_fatigue = st.text_input(
         "Fatigue (comma-separated, or blank)",
-        value=", ".join(phys.get("fatigue", [])),
         key="adv_fatigue",
     )
 
@@ -273,15 +299,14 @@ with tab_advance:
     st.markdown("#### Objects in scene")
     adv_objects = st.text_area(
         "One per line",
-        value="\n".join(ledger.devices_and_objects_in_scene),
         height=120,
         key="adv_objects",
     )
 
     # -- Goal & tone --
     st.markdown("#### Next scene")
-    adv_goal = st.text_input("Scene goal", value=ledger.scene_goal, key="adv_goal")
-    adv_tone = st.text_input("Tone profile", value=ledger.tone_profile, key="adv_tone")
+    adv_goal = st.text_input("Scene goal", key="adv_goal")
+    adv_tone = st.text_input("Tone profile", key="adv_tone")
 
     # -- Preview & save --
     st.divider()
@@ -298,6 +323,7 @@ with tab_advance:
                 "duration": adv_duration.strip(),
             }
 
+        state_path = WORKSPACE_ROOT / "state.yaml"
         new_state = {
             "location_current": adv_location.strip(),
             "location_previous": adv_location_prev.strip(),
@@ -323,6 +349,9 @@ with tab_advance:
 
         with open(state_path, "w") as f:
             yaml.dump(new_state, f, default_flow_style=False)
+        # Reload session state from the file we just wrote so
+        # everything stays in sync.
+        _load_adv_from_file()
         st.success("State saved. Ready for next scene.")
         st.rerun()
 
