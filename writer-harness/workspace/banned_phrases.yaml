@@ -24,3 +24,7 @@ warn_regex:
   - "\\bthe weight of\\b"
   - "\\bhung in the air\\b"
   - "\\btime (?:seemed to )?(?:slow|stop|freeze)\\b"
+  - "\\bas if\\b"
+  - "\\balmost\\b"
+  - "\\bseemed\\b"
+  - "\\bappeared\\b"

@@ -16,5 +16,13 @@ hard_rules:
     - "No interpretation of motives or inner states."
     - "No character summaries mid-scene."
     - "If it cannot be filmed, do not write it."
+  anti_qualification:
+    - "Avoid 'as if', 'almost', 'seemed', 'appeared'."
+  procedural_intimacy:
+    - "Cold logistics plus psychological tension. Almost surgical."
+    - "Interrogation transcript energy: state what happened, not what it meant."
+    - "Surveillance footage with subtext: the reader infers, the narrator does not."
+    - "Restrained HBO drama: tension lives in what is withheld."
+    - "Le Carré stripped of adjectives: procedure carries the weight."
 
 soft_preferences: {}
