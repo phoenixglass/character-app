@@ -37,6 +37,17 @@ st.set_page_config(
 )
 
 # ---------------------------------------------------------------------------
+# Auto-initialize workspace if required files are missing
+# ---------------------------------------------------------------------------
+_required = [
+    WORKSPACE_ROOT / "state.yaml",
+    WORKSPACE_ROOT / "style_rules.yaml",
+    WORKSPACE_ROOT / "banned_phrases.yaml",
+]
+if not all(p.exists() for p in _required):
+    create_workspace(WORKSPACE_ROOT)
+
+# ---------------------------------------------------------------------------
 # Editorial CSS — inspired by The Atlantic / NYT / New Yorker
 # ---------------------------------------------------------------------------
 st.markdown("""
