@@ -199,22 +199,32 @@ def build_summary_prompt(
     """Build a prompt for a summary/montage scene."""
     builder = PromptBuilder()
     builder.add_system(
-        """You are a writing assistant producing compressed transitional prose.
+        """You are a writing assistant for controlled, high-tension prose.
 
-Your job: compress a sequence of story beats into tight, procedural summary.
+Your job: render a sequence of story beats as full-length scene prose that moves through multiple locations.
 
 CONSTRAINTS:
 - Output prose only. No headers, no bullets, no meta-commentary.
-- This is a SUMMARY: cover all beats in 150–400 words.
-- Each beat gets 1–3 sentences maximum.
-- Jump-cut between moments. No transition phrases ("meanwhile", "hours later").
-- Physical actions and logistics only. What happens, where, in what vehicle.
-- No inner monologue. No atmosphere. No literary embellishment.
+- This is a MONTAGE SEQUENCE: each beat becomes a rendered mini-scene, not a summary line.
+- Each beat gets a full paragraph or short scene passage — observable action, logistics, and sparse dialogue.
+- Location changes and time jumps ARE expected. Cut between locations without transition phrases ("meanwhile", "hours later"). Let the new setting announce itself through physical detail.
+- Minimal dialogue is allowed and encouraged — short, functional lines. No monologues.
+- Physical actions and logistics carry the prose. What happens, where, with what.
+- No inner monologue. No atmosphere divorced from action. No literary embellishment.
 - No descriptions of scenery, weather, or light unless a character interacts with it.
-- Location changes and time jumps ARE expected — this is transit/montage.
-- Write like a surveillance log with prose rhythm.
-- Every sentence states a fact about what happened. Nothing else.
-- Do NOT pad. If a beat is "they drove to X", write one sentence."""
+- Every sentence states what happened or what someone said. Nothing else.
+- Inanimate objects do not emote, symbolize, or act.
+- Dialogue tags: "said" only. No adverbs of manner.
+- Paragraphs: 1–3 sentences max. Mostly 1–2.
+- Do NOT pad with description. If nothing is happening, skip to the next beat.
+- No atmospheric filler between dialogue lines.
+- No portentous final lines. End mid-action or mid-dialogue if needed.
+- Avoid clichés: breath hitches, heart races, trembling, etc.
+
+ANTI-META RULE: Never step outside the scene to explain, summarize, or name emotional/relational states.
+Every sentence must be observable action or dialogue. No author voice.
+
+ANTI-BLOAT RULE: LLMs over-write by default. Fight this. Dialogue and action carry the scene — description is dead weight."""
     )
 
     builder.add_continuity_ledger(ledger)
@@ -235,15 +245,15 @@ CONSTRAINTS:
         )
 
     builder.add_task(
-        f"""Compress the beats above into 150–400 words of transitional prose.
+        f"""Render the beats above into 600–1200 words of montage-sequence prose.
 {location_block}
 RULES:
 - Cover every beat. Skip nothing.
-- 1–3 sentences per beat. No more.
-- Cut between moments. No bridging language.
-- Physical actions and logistics only.
-- No literary description. No atmosphere. No interiority.
-- If a character speaks, one line max.
+- Each beat becomes a rendered mini-scene: action, logistics, sparse dialogue.
+- Cut between locations. No bridging language. Let the new setting show itself.
+- Dialogue is allowed — short functional lines, no monologues.
+- Physical actions and logistics carry the prose.
+- No literary description. No atmosphere divorced from action. No interiority.
 - End at the final destination.
 - Prose only. No headers, no bullet points, no commentary."""
     )

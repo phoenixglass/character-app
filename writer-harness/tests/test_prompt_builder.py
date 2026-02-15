@@ -144,15 +144,15 @@ class TestBuildSummaryPrompt:
         assert "Pick her up from house" in prompt
         assert "Drive to airport" in prompt
 
-    def test_mentions_summary(self):
+    def test_mentions_montage(self):
         beats = "Some beat"
         prompt = build_summary_prompt(_ledger(), _rules(), beats)
-        assert "SUMMARY" in prompt or "summary" in prompt
+        assert "MONTAGE" in prompt or "montage" in prompt
 
-    def test_mentions_compressed(self):
+    def test_mentions_word_target(self):
         beats = "Some beat"
         prompt = build_summary_prompt(_ledger(), _rules(), beats)
-        assert "150" in prompt and "400" in prompt
+        assert "600" in prompt and "1200" in prompt
 
     def test_with_lore(self):
         beats = "Some beat"
