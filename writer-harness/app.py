@@ -25,6 +25,7 @@ from harness.lint.rules import load_style_rules, load_banned_phrases
 from harness.lint.style import lint_style
 from harness.lint.continuity import lint_continuity
 from harness.cli import create_workspace
+from harness.export import to_txt, to_docx, to_pdf
 
 # ---------------------------------------------------------------------------
 # Page config
@@ -1290,5 +1291,37 @@ with tab_outputs:
         st.info("No outputs yet.")
     else:
         out_choice = st.selectbox("Output file", outputs, format_func=lambda p: p.name, key="out_select")
+
+        _out_text = out_choice.read_text(encoding="utf-8", errors="replace")
+        _out_stem = out_choice.stem
+
         st.divider()
-        st.markdown(out_choice.read_text(encoding="utf-8", errors="replace"))
+
+        _exp_fmt = st.radio(
+            "Export format", ["txt", "docx", "pdf"],
+            horizontal=True, key="export_fmt",
+        )
+
+        if _exp_fmt == "txt":
+            _exp_data = to_txt(_out_text)
+            _exp_mime = "text/plain"
+            _exp_ext = "txt"
+        elif _exp_fmt == "docx":
+            _exp_data = to_docx(_out_text, title=_out_stem)
+            _exp_mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            _exp_ext = "docx"
+        else:
+            _exp_data = to_pdf(_out_text, title=_out_stem)
+            _exp_mime = "application/pdf"
+            _exp_ext = "pdf"
+
+        st.download_button(
+            label=f"Download as .{_exp_ext}",
+            data=_exp_data,
+            file_name=f"{_out_stem}.{_exp_ext}",
+            mime=_exp_mime,
+            key="export_btn",
+        )
+
+        st.divider()
+        st.markdown(_out_text)
