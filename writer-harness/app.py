@@ -29,7 +29,335 @@ from harness.cli import create_workspace
 # ---------------------------------------------------------------------------
 # Page config
 # ---------------------------------------------------------------------------
-st.set_page_config(page_title="Writing Harness", page_icon="\u270E", layout="wide")
+st.set_page_config(
+    page_title="Writing Harness",
+    page_icon="\u270E",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
+
+# ---------------------------------------------------------------------------
+# Editorial CSS — inspired by The Atlantic / NYT / New Yorker
+# ---------------------------------------------------------------------------
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500&display=swap');
+
+/* ── Global ─────────────────────────────────────────────── */
+.stApp {
+    background-color: #faf9f6;
+}
+
+/* Main content area — tighter max-width for readability */
+.main .block-container {
+    max-width: 1100px;
+    padding-top: 2rem;
+    padding-bottom: 4rem;
+    padding-left: 3rem;
+    padding-right: 3rem;
+}
+
+/* ── Typography ─────────────────────────────────────────── */
+
+/* Page title area */
+.stApp header {
+    background-color: #faf9f6 !important;
+    border-bottom: 1px solid #e0ddd6;
+}
+
+/* All headings: editorial serif */
+h1, h2, h3 {
+    font-family: 'Playfair Display', Georgia, 'Times New Roman', serif !important;
+    color: #1a1a1a !important;
+    font-weight: 500 !important;
+    letter-spacing: -0.01em;
+}
+
+h1 {
+    font-size: 2rem !important;
+    border-bottom: 2px solid #1a1a1a;
+    padding-bottom: 0.5rem;
+    margin-bottom: 1.5rem !important;
+}
+
+h2, [data-testid="stSubheader"] {
+    font-size: 1.35rem !important;
+    font-weight: 500 !important;
+    margin-top: 0.25rem !important;
+    margin-bottom: 0.75rem !important;
+}
+
+h4 {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 0.7rem !important;
+    font-weight: 500 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.1em !important;
+    color: #6b6560 !important;
+    margin-top: 1.5rem !important;
+    margin-bottom: 0.5rem !important;
+    border-bottom: 1px solid #e8e5df;
+    padding-bottom: 0.35rem;
+}
+
+/* Body text */
+p, li, span, div {
+    font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+}
+
+/* Captions and small text */
+.stCaption, [data-testid="stCaptionContainer"] {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    color: #8a857e !important;
+    font-size: 0.78rem !important;
+    letter-spacing: 0.01em;
+}
+
+/* ── Tabs ───────────────────────────────────────────────── */
+.stTabs [data-baseweb="tab-list"] {
+    gap: 0;
+    border-bottom: 1px solid #d4d0c8;
+    background: transparent;
+    padding: 0;
+}
+
+.stTabs [data-baseweb="tab"] {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 0.78rem !important;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #8a857e;
+    padding: 0.65rem 1.25rem;
+    border: none;
+    background: transparent !important;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s ease;
+}
+
+.stTabs [data-baseweb="tab"]:hover {
+    color: #1a1a1a;
+    background: transparent !important;
+}
+
+.stTabs [aria-selected="true"] {
+    color: #1a1a1a !important;
+    font-weight: 500;
+    border-bottom: 2px solid #1a1a1a !important;
+    background: transparent !important;
+}
+
+/* Tab highlight bar */
+.stTabs [data-baseweb="tab-highlight"] {
+    background-color: #1a1a1a !important;
+}
+
+/* Tab panel */
+.stTabs [data-baseweb="tab-panel"] {
+    padding-top: 1.75rem;
+}
+
+/* ── Sidebar ────────────────────────────────────────────── */
+[data-testid="stSidebar"] {
+    background-color: #f3f1ec !important;
+    border-right: 1px solid #d4d0c8;
+}
+
+[data-testid="stSidebar"] h1,
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3 {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 0.85rem !important;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 500 !important;
+}
+
+[data-testid="stSidebar"] .stDivider {
+    border-color: #d4d0c8;
+}
+
+/* ── Form elements ──────────────────────────────────────── */
+/* Text inputs and text areas */
+.stTextInput input, .stTextArea textarea, .stSelectbox [data-baseweb="select"] {
+    font-family: 'Source Serif 4', Georgia, serif !important;
+    font-size: 0.9rem !important;
+    background-color: #ffffff !important;
+    border: 1px solid #d4d0c8 !important;
+    border-radius: 2px !important;
+    color: #1a1a1a !important;
+    transition: border-color 0.15s ease;
+}
+
+.stTextInput input:focus, .stTextArea textarea:focus {
+    border-color: #1a1a1a !important;
+    box-shadow: none !important;
+}
+
+/* Input labels */
+.stTextInput label, .stTextArea label, .stSelectbox label,
+.stCheckbox label, .stRadio label, .stSlider label, .stNumberInput label {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 0.75rem !important;
+    font-weight: 400 !important;
+    color: #6b6560 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+/* Number input */
+.stNumberInput input {
+    font-family: 'Inter', -apple-system, sans-serif !important;
+    font-size: 0.9rem !important;
+    background-color: #ffffff !important;
+    border: 1px solid #d4d0c8 !important;
+    border-radius: 2px !important;
+}
+
+/* Selectbox dropdown */
+.stSelectbox [data-baseweb="select"] > div {
+    background-color: #ffffff !important;
+    border-radius: 2px !important;
+}
+
+/* Slider */
+.stSlider [data-baseweb="slider"] [role="slider"] {
+    background-color: #1a1a1a !important;
+}
+.stSlider [data-testid="stThumbValue"] {
+    font-family: 'Inter', sans-serif !important;
+}
+
+/* Checkbox */
+.stCheckbox label span {
+    font-family: 'Inter', -apple-system, sans-serif !important;
+    font-size: 0.82rem !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+    color: #3d3a36 !important;
+}
+
+/* Radio buttons */
+.stRadio > div {
+    gap: 0.35rem;
+}
+.stRadio label span {
+    font-family: 'Inter', -apple-system, sans-serif !important;
+    font-size: 0.82rem !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+    color: #3d3a36 !important;
+}
+
+/* ── Buttons ────────────────────────────────────────────── */
+.stButton button {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 0.75rem !important;
+    font-weight: 500 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    border: 1px solid #1a1a1a !important;
+    border-radius: 2px !important;
+    background-color: transparent !important;
+    color: #1a1a1a !important;
+    padding: 0.45rem 1.5rem !important;
+    transition: all 0.15s ease;
+}
+
+.stButton button:hover {
+    background-color: #1a1a1a !important;
+    color: #faf9f6 !important;
+}
+
+/* Primary button */
+.stButton button[kind="primary"],
+.stButton button[data-testid="stBaseButton-primary"] {
+    background-color: #1a1a1a !important;
+    color: #faf9f6 !important;
+    border-color: #1a1a1a !important;
+}
+
+.stButton button[kind="primary"]:hover,
+.stButton button[data-testid="stBaseButton-primary"]:hover {
+    background-color: #3d3a36 !important;
+}
+
+/* ── Alerts & status ────────────────────────────────────── */
+.stSuccess, .stInfo, .stWarning, .stError {
+    font-family: 'Inter', -apple-system, sans-serif !important;
+    font-size: 0.82rem !important;
+    border-radius: 2px !important;
+}
+
+[data-testid="stAlert"] {
+    font-family: 'Inter', -apple-system, sans-serif !important;
+    border-radius: 2px !important;
+}
+
+/* ── Expander ───────────────────────────────────────────── */
+.stExpander {
+    border: 1px solid #e0ddd6 !important;
+    border-radius: 2px !important;
+    background-color: #ffffff;
+}
+
+.stExpander summary {
+    font-family: 'Inter', -apple-system, sans-serif !important;
+    font-size: 0.82rem !important;
+    font-weight: 400;
+    color: #6b6560;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+/* ── Divider ────────────────────────────────────────────── */
+hr, .stDivider [data-testid="stDivider"] {
+    border-color: #e0ddd6 !important;
+}
+
+/* ── Markdown rendered in output areas ──────────────────── */
+[data-testid="stMarkdownContainer"] p {
+    font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+    font-size: 1rem;
+    line-height: 1.7;
+    color: #1a1a1a;
+}
+
+/* Draft/revision output gets extra readability treatment */
+[data-testid="stMarkdownContainer"] h3 {
+    font-size: 1.1rem !important;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #6b6560 !important;
+    font-family: 'Inter', -apple-system, sans-serif !important;
+    font-weight: 500 !important;
+    margin-top: 1.5rem !important;
+}
+
+/* ── Spinner ────────────────────────────────────────────── */
+.stSpinner > div {
+    font-family: 'Inter', -apple-system, sans-serif !important;
+    font-size: 0.82rem !important;
+    color: #6b6560 !important;
+}
+
+/* ── Scrollbar (subtle) ─────────────────────────────────── */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+::-webkit-scrollbar-thumb {
+    background: #d4d0c8;
+    border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #b5b0a8;
+}
+</style>
+""", unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
@@ -118,6 +446,11 @@ with st.sidebar:
 
 # Apply settings globally so pipeline imports use them.
 _apply_settings(get_settings())
+
+# ---------------------------------------------------------------------------
+# Title
+# ---------------------------------------------------------------------------
+st.markdown("# Writing Harness")
 
 # ---------------------------------------------------------------------------
 # Tabs
@@ -392,14 +725,17 @@ with tab_draft:
             st.info("No scenes yet. Create one in the **New Scene** tab.")
         else:
             scene_choice = st.selectbox("Scene file", scenes, format_func=lambda p: p.name, key="draft_scene")
-            lore_k = st.slider("Lore snippets (k)", 0, 20, 8)
-            no_lore = st.checkbox("Disable lore retrieval")
+            col_d1, col_d2 = st.columns([2, 1])
+            with col_d1:
+                lore_k = st.slider("Lore snippets (k)", 0, 20, 8)
+            with col_d2:
+                no_lore = st.checkbox("Disable lore retrieval")
 
             if st.button("Draft scene"):
                 if not st.session_state.get("api_key"):
                     st.error("Enter your API key in the sidebar first.")
                 else:
-                    with st.spinner("Drafting (calling LLM)..."):
+                    with st.spinner("Drafting..."):
                         try:
                             result = draft_scene(
                                 scene_choice,
@@ -417,20 +753,24 @@ with tab_draft:
                             draft_path.write_text(result["draft_text"], encoding="utf-8")
 
                             st.success(f"Draft saved to `{draft_path.name}`")
+                            st.divider()
                             st.markdown("### Draft")
                             st.markdown(result["draft_text"])
 
+                            st.divider()
                             col1, col2 = st.columns(2)
                             with col1:
+                                st.markdown("### Style")
                                 render_violations(result["style_violations"], "style")
                             with col2:
+                                st.markdown("### Continuity")
                                 render_violations(result["continuity_violations"], "continuity")
                         except Exception as e:
                             st.error(f"Draft failed: {e}")
 
     else:
         # Summary / montage mode
-        st.markdown(
+        st.caption(
             "Enter one beat per line. Each beat is a story event to compress "
             "into 1\u20133 sentences of tight transitional prose."
         )
@@ -447,8 +787,11 @@ with tab_draft:
                 "Deposit her in interrogation room"
             ),
         )
-        lore_k_s = st.slider("Lore snippets (k)", 0, 20, 8, key="summary_lore_k")
-        no_lore_s = st.checkbox("Disable lore retrieval", key="summary_no_lore")
+        col_s1, col_s2 = st.columns([2, 1])
+        with col_s1:
+            lore_k_s = st.slider("Lore snippets (k)", 0, 20, 8, key="summary_lore_k")
+        with col_s2:
+            no_lore_s = st.checkbox("Disable lore retrieval", key="summary_no_lore")
 
         if st.button("Generate summary"):
             if not st.session_state.get("api_key"):
@@ -456,7 +799,7 @@ with tab_draft:
             elif not beats.strip():
                 st.error("Enter at least one beat.")
             else:
-                with st.spinner("Generating summary (calling LLM)..."):
+                with st.spinner("Generating summary..."):
                     try:
                         result = draft_summary(
                             beats,
@@ -475,10 +818,12 @@ with tab_draft:
                         summary_path.write_text(result["draft_text"], encoding="utf-8")
 
                         st.success(f"Summary saved to `{summary_path.name}`")
+                        st.divider()
                         st.markdown("### Summary")
                         st.markdown(result["draft_text"])
 
                         if result["style_violations"]:
+                            st.divider()
                             render_violations(result["style_violations"], "style")
                     except Exception as e:
                         st.error(f"Summary failed: {e}")
@@ -502,7 +847,7 @@ with tab_revise:
             if not st.session_state.get("api_key"):
                 st.error("Enter your API key in the sidebar first.")
             else:
-                with st.spinner("Revising (calling LLM)..."):
+                with st.spinner("Revising..."):
                     try:
                         draft_text = draft_choice.read_text(encoding="utf-8", errors="replace")
                         result = revise_draft(draft_text, WORKSPACE_ROOT)
@@ -514,13 +859,17 @@ with tab_revise:
                         final_path.write_text(result["revised_text"], encoding="utf-8")
 
                         st.success(f"Revised draft saved to `{final_path.name}`")
+                        st.divider()
                         st.markdown("### Revised text")
                         st.markdown(result["revised_text"])
 
+                        st.divider()
                         col1, col2 = st.columns(2)
                         with col1:
+                            st.markdown("### Style")
                             render_violations(result["style_violations"], "style")
                         with col2:
+                            st.markdown("### Continuity")
                             render_violations(result["continuity_violations"], "continuity")
 
                         remaining = len(result["style_violations"]) + len(result["continuity_violations"])
@@ -558,6 +907,7 @@ with tab_lint:
         style_v = lint_style(text_to_lint, banned, scene_location=ledger.location_current)
         cont_v = lint_continuity(text_to_lint, ledger)
 
+        st.divider()
         col1, col2 = st.columns(2)
         with col1:
             st.markdown("### Style")
@@ -602,5 +952,5 @@ with tab_outputs:
         st.info("No outputs yet.")
     else:
         out_choice = st.selectbox("Output file", outputs, format_func=lambda p: p.name, key="out_select")
-        st.markdown(f"**{out_choice.name}**")
+        st.divider()
         st.markdown(out_choice.read_text(encoding="utf-8", errors="replace"))
