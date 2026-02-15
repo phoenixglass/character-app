@@ -785,6 +785,25 @@ with tab_draft:
             "Enter one beat per line. Each beat is a story event to compress "
             "into 1\u20133 sentences of tight transitional prose."
         )
+
+        # Location endpoints for multi-location summaries
+        st.markdown("#### Journey endpoints")
+        _state_path = WORKSPACE_ROOT / "state.yaml"
+        _ledger = load_continuity_ledger(_state_path)
+        col_loc_start, col_loc_end = st.columns(2)
+        with col_loc_start:
+            summary_start = st.text_input(
+                "Starting location",
+                value=_ledger.location_current,
+                key="summary_start_loc",
+            )
+        with col_loc_end:
+            summary_end = st.text_input(
+                "Ending location",
+                key="summary_end_loc",
+                help="Where characters end up. State.yaml will be updated after generation.",
+            )
+
         beats = st.text_area(
             "Beats",
             height=250,
@@ -817,6 +836,8 @@ with tab_draft:
                             WORKSPACE_ROOT,
                             lore_k=lore_k_s,
                             use_lore=not no_lore_s,
+                            start_location=summary_start.strip() or None,
+                            end_location=summary_end.strip() or None,
                         )
 
                         output_dir = WORKSPACE_ROOT / "outputs"
@@ -829,6 +850,21 @@ with tab_draft:
                         summary_path.write_text(result["draft_text"], encoding="utf-8")
 
                         st.success(f"Summary saved to `{summary_path.name}`")
+
+                        # Update state.yaml with ending location if provided
+                        if summary_end.strip():
+                            state_path = WORKSPACE_ROOT / "state.yaml"
+                            with open(state_path, "r") as f:
+                                state_data = yaml.safe_load(f) or {}
+                            state_data["location_previous"] = state_data.get("location_current", "")
+                            state_data["location_current"] = summary_end.strip()
+                            with open(state_path, "w") as f:
+                                yaml.dump(state_data, f, default_flow_style=False)
+                            st.info(f"State updated: location \u2192 {summary_end.strip()}")
+                            # Reset advance-state cache so it picks up the change
+                            if "_adv_loaded" in st.session_state:
+                                del st.session_state["_adv_loaded"]
+
                         st.divider()
                         st.markdown("### Summary")
                         st.markdown(result["draft_text"])

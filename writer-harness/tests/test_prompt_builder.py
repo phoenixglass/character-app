@@ -167,6 +167,31 @@ class TestBuildSummaryPrompt:
         prompt = build_summary_prompt(_ledger(), _rules(), beats)
         assert "No lore retrieved" in prompt
 
+    def test_with_start_and_end_locations(self):
+        beats = "Drive to airport\nFly to Moscow"
+        prompt = build_summary_prompt(
+            _ledger(), _rules(), beats,
+            start_location="Norwalk, CT",
+            end_location="Valdai compound",
+        )
+        assert "STARTS AT: Norwalk, CT" in prompt
+        assert "ENDS AT: Valdai compound" in prompt
+        assert "Multiple locations" in prompt
+
+    def test_with_end_location_only(self):
+        beats = "Drive to compound"
+        prompt = build_summary_prompt(
+            _ledger(), _rules(), beats,
+            end_location="Interrogation room",
+        )
+        assert "ENDS AT: Interrogation room" in prompt
+        assert "STARTS AT" not in prompt
+
+    def test_without_locations(self):
+        beats = "Some beat"
+        prompt = build_summary_prompt(_ledger(), _rules(), beats)
+        assert "JOURNEY" not in prompt
+
 
 # ── build_revise_prompt ─────────────────────────────────────────────
 class TestBuildRevisePrompt:

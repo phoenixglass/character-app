@@ -258,3 +258,35 @@ class TestDraftSummary:
         assert not any(
             "Flashback" in v.message for v in result["style_violations"]
         )
+
+    @patch("harness.pipelines.draft.get_provider")
+    @patch("harness.config.settings")
+    def test_draft_summary_passes_locations_to_prompt(self, mock_settings, mock_get_provider, tmp_path):
+        workspace = self._setup_workspace(tmp_path)
+
+        mock_settings.workspace_root = workspace
+        mock_settings.max_tokens = 1000
+        mock_settings.provider = "anthropic"
+        mock_settings.anthropic_api_key = "test"
+        mock_settings.openai_api_key = ""
+        mock_settings.model_name = "claude-3"
+
+        mock_provider = MagicMock()
+        mock_provider.generate.return_value = "They drove east."
+        mock_get_provider.return_value = mock_provider
+
+        from harness.pipelines.draft import draft_summary
+        result = draft_summary(
+            "Drive to compound",
+            workspace_root=workspace,
+            use_lore=False,
+            start_location="Norwalk, CT",
+            end_location="Valdai compound",
+        )
+
+        # Verify the prompt sent to the provider includes location info
+        call_args = mock_provider.generate.call_args
+        prompt_sent = call_args[0][0]
+        assert "Norwalk, CT" in prompt_sent
+        assert "Valdai compound" in prompt_sent
+        assert result["draft_text"] == "They drove east."

@@ -193,6 +193,8 @@ def build_summary_prompt(
     rules: StyleRules,
     beats: str,
     lore_snippets: Optional[List[str]] = None,
+    start_location: Optional[str] = None,
+    end_location: Optional[str] = None,
 ) -> str:
     """Build a prompt for a summary/montage scene."""
     builder = PromptBuilder()
@@ -219,9 +221,22 @@ CONSTRAINTS:
     builder.add_style_rules(rules)
     builder.add_lore_snippets(lore_snippets or [])
     builder.add_user_seed(beats)
-    builder.add_task(
-        """Compress the beats above into 150–400 words of transitional prose.
 
+    # Build location context for the task instruction
+    location_block = ""
+    if start_location or end_location:
+        location_block = "\nJOURNEY:\n"
+        if start_location:
+            location_block += f"- STARTS AT: {start_location}\n"
+        if end_location:
+            location_block += f"- ENDS AT: {end_location}\n"
+        location_block += (
+            "Multiple locations are expected. Track movement through each beat.\n"
+        )
+
+    builder.add_task(
+        f"""Compress the beats above into 150–400 words of transitional prose.
+{location_block}
 RULES:
 - Cover every beat. Skip nothing.
 - 1–3 sentences per beat. No more.

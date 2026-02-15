@@ -102,6 +102,8 @@ def draft_summary(
     workspace_root: Path = _cfg.settings.workspace_root,
     lore_k: int = 8,
     use_lore: bool = True,
+    start_location: str | None = None,
+    end_location: str | None = None,
 ) -> dict:
     """Generate a compressed summary/montage from a list of beats."""
     state_path = workspace_root / "state.yaml"
@@ -119,7 +121,11 @@ def draft_summary(
         lore_dir = workspace_root / "lore"
         lore_snippets = retrieve_lore(keywords, lore_dir, top_k=lore_k)
 
-    prompt = build_summary_prompt(ledger, rules, beats, lore_snippets)
+    prompt = build_summary_prompt(
+        ledger, rules, beats, lore_snippets,
+        start_location=start_location,
+        end_location=end_location,
+    )
 
     _cfg.settings.validate_provider()
     provider = get_provider(
