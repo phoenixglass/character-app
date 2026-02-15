@@ -6,20 +6,23 @@ hard_rules:
     - "Prefer short, declarative sentences."
     - "Average sentence length under 18 words."
     - "Break long sentences into two."
+    - "Paragraphs: 1-3 sentences. Mostly 1-2."
   camera_mode:
     - "Describe only observable actions, dialogue, and positioning."
     - "No inner monologue. No motive analysis."
     - "If it cannot be filmed, do not write it."
   action_anchor:
-    - "Include a concrete physical action every 2–3 sentences."
+    - "Include a concrete physical action every 2-3 sentences."
     - "Movement beats atmosphere."
   dialogue_priority:
     - "Dialogue carries the scene."
     - "Narration sets position only, not emotion."
+    - "Dialogue tags: 'said' only. No murmured, intoned, observed, noted."
   anti_density:
     - "Avoid abstract nouns (tension, presence, convergence, inevitability)."
     - "Avoid atmospheric padding (air, silence, darkness, void) unless interacted with."
     - "Prefer concrete verbs over descriptive phrases."
+    - "No sentences about what is NOT happening."
   anti_qualification:
     - "Avoid: as if, almost, nearly, seemed, appeared, suggesting, implying."
   anti_meta:
@@ -30,17 +33,26 @@ hard_rules:
   jargon_control:
     - "No invented intelligence jargon unless plot-critical."
   luxury_rendering:
-    - "Show control through logistics and behavior, not décor."
+    - "Show control through logistics and behavior, not decor."
   paragraph_rules:
-    - "Paragraphs: 1–3 sentences max."
+    - "Paragraphs: 1-3 sentences max."
     - "White space is allowed."
   banned_moves:
     - "No character summaries mid-scene."
+  anti_bloat:
+    - "Every sentence must advance the scene. If it can be removed without losing action or dialogue, remove it."
+    - "No atmospheric filler between dialogue lines."
+    - "No adverbs of manner: carefully, slowly, quietly, deliberately, softly, gently."
+    - "No 'the way he/she...' constructions."
+    - "No metaphors. Write what happened."
+    - "No portentous final lines."
+    - "Description is dead weight. Dialogue and action carry the scene."
+    - "When in doubt, cut the sentence."
   procedural_intimacy:
     - "Cold logistics plus psychological tension. Almost surgical."
     - "Interrogation transcript energy: state what happened, not what it meant."
     - "Surveillance footage with subtext: the reader infers, the narrator does not."
     - "Restrained HBO drama: tension lives in what is withheld."
-    - "Le Carré stripped of adjectives: procedure carries the weight."
+    - "Le Carre stripped of adjectives: procedure carries the weight."
 
 soft_preferences: {}

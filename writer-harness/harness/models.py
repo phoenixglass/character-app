@@ -16,6 +16,7 @@ class ContinuityLedger(BaseModel):
     relationship_last_contact: Optional[str] = None
     relationship_status_note: Optional[str] = None
     physical_constraints: Optional[Dict[str, Any]] = None
+    persistent_objects: List[str] = Field(default_factory=list)
     devices_and_objects_in_scene: List[str] = Field(default_factory=list)
     scene_goal: str = ""
     tone_profile: str = ""

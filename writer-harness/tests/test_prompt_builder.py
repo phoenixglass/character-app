@@ -1,7 +1,12 @@
 """Tests for harness.prompt_builder — prompt construction."""
 import pytest
 from harness.models import ContinuityLedger, StyleRules
-from harness.prompt_builder import PromptBuilder, build_draft_prompt, build_revise_prompt
+from harness.prompt_builder import (
+    PromptBuilder,
+    build_draft_prompt,
+    build_summary_prompt,
+    build_revise_prompt,
+)
 
 
 def _ledger():
@@ -116,6 +121,51 @@ class TestBuildDraftPrompt:
     def test_contains_anti_meta_rules(self):
         prompt = build_draft_prompt(_ledger(), _rules(), "seed")
         assert "ANTI-META" in prompt
+
+    def test_contains_anti_bloat_rules(self):
+        prompt = build_draft_prompt(_ledger(), _rules(), "seed")
+        assert "ANTI-BLOAT" in prompt
+
+
+# ── build_summary_prompt ───────────────────────────────────────────
+class TestBuildSummaryPrompt:
+    def test_contains_all_sections(self):
+        beats = "Pick her up from house\nDrive to airport\nFly to Russia"
+        prompt = build_summary_prompt(_ledger(), _rules(), beats)
+        assert "SYSTEM" in prompt
+        assert "CONTINUITY_LEDGER" in prompt
+        assert "STYLE_RULES" in prompt
+        assert "SEED" in prompt
+        assert "TASK" in prompt
+
+    def test_contains_beats(self):
+        beats = "Pick her up from house\nDrive to airport"
+        prompt = build_summary_prompt(_ledger(), _rules(), beats)
+        assert "Pick her up from house" in prompt
+        assert "Drive to airport" in prompt
+
+    def test_mentions_summary(self):
+        beats = "Some beat"
+        prompt = build_summary_prompt(_ledger(), _rules(), beats)
+        assert "SUMMARY" in prompt or "summary" in prompt
+
+    def test_mentions_compressed(self):
+        beats = "Some beat"
+        prompt = build_summary_prompt(_ledger(), _rules(), beats)
+        assert "150" in prompt and "400" in prompt
+
+    def test_with_lore(self):
+        beats = "Some beat"
+        prompt = build_summary_prompt(
+            _ledger(), _rules(), beats,
+            lore_snippets=["**Note**\nSome lore"],
+        )
+        assert "Some lore" in prompt
+
+    def test_without_lore(self):
+        beats = "Some beat"
+        prompt = build_summary_prompt(_ledger(), _rules(), beats)
+        assert "No lore retrieved" in prompt
 
 
 # ── build_revise_prompt ─────────────────────────────────────────────

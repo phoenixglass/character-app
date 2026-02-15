@@ -97,7 +97,7 @@ class TestDraftScene:
         return workspace, scene_path
 
     @patch("harness.pipelines.draft.get_provider")
-    @patch("harness.pipelines.draft.settings")
+    @patch("harness.config.settings")
     def test_draft_scene_returns_result(self, mock_settings, mock_get_provider, tmp_path):
         workspace, scene_path = self._setup_workspace(tmp_path)
 
@@ -148,7 +148,7 @@ class TestReviseDraft:
         return workspace
 
     @patch("harness.pipelines.revise.get_provider")
-    @patch("harness.pipelines.revise.settings")
+    @patch("harness.config.settings")
     def test_revise_returns_result(self, mock_settings, mock_get_provider, tmp_path):
         workspace = self._setup_workspace(tmp_path)
 
@@ -172,3 +172,89 @@ class TestReviseDraft:
         assert "revised_text" in result
         assert "style_violations" in result
         assert "continuity_violations" in result
+
+
+# ── draft_summary (integration with mocks) ────────────────────────
+class TestDraftSummary:
+    def _setup_workspace(self, tmp_path):
+        workspace = tmp_path / "workspace"
+        workspace.mkdir()
+        (workspace / "lore").mkdir()
+        (workspace / "outputs").mkdir()
+
+        state = {
+            "location_current": "Norwalk, CT",
+            "time_of_day": "morning",
+            "date_or_day_count": "Day 1",
+            "elapsed_time_since_last_scene": "0 minutes",
+            "who_present": ["Phoenix"],
+        }
+        with open(workspace / "state.yaml", "w") as f:
+            yaml.dump(state, f)
+
+        rules = {"hard_rules": {}, "soft_preferences": {}}
+        with open(workspace / "style_rules.yaml", "w") as f:
+            yaml.dump(rules, f)
+
+        banned = {"banned_regex": [], "warn_regex": []}
+        with open(workspace / "banned_phrases.yaml", "w") as f:
+            yaml.dump(banned, f)
+
+        return workspace
+
+    @patch("harness.pipelines.draft.get_provider")
+    @patch("harness.config.settings")
+    def test_draft_summary_returns_result(self, mock_settings, mock_get_provider, tmp_path):
+        workspace = self._setup_workspace(tmp_path)
+
+        mock_settings.workspace_root = workspace
+        mock_settings.max_tokens = 1000
+        mock_settings.provider = "anthropic"
+        mock_settings.anthropic_api_key = "test"
+        mock_settings.openai_api_key = ""
+        mock_settings.model_name = "claude-3"
+
+        mock_provider = MagicMock()
+        mock_provider.generate.return_value = (
+            "The van pulled up at 6:14 a.m. Two men in utility vests. "
+            "Phoenix was in the back seat before the engine cooled."
+        )
+        mock_get_provider.return_value = mock_provider
+
+        from harness.pipelines.draft import draft_summary
+        result = draft_summary(
+            "Pick her up in a fake work van\nDrive to private airport\nFly to Russia",
+            workspace_root=workspace,
+            use_lore=False,
+        )
+
+        assert "draft_text" in result
+        assert "style_violations" in result
+        assert "continuity_violations" in result
+        assert result["continuity_violations"] == []
+        assert "van" in result["draft_text"].lower()
+
+    @patch("harness.pipelines.draft.get_provider")
+    @patch("harness.config.settings")
+    def test_draft_summary_skips_scene_containment(self, mock_settings, mock_get_provider, tmp_path):
+        workspace = self._setup_workspace(tmp_path)
+
+        mock_settings.workspace_root = workspace
+        mock_settings.max_tokens = 1000
+        mock_settings.provider = "anthropic"
+        mock_settings.anthropic_api_key = "test"
+        mock_settings.openai_api_key = ""
+        mock_settings.model_name = "claude-3"
+
+        # Return text with a flashback-like pattern
+        mock_provider = MagicMock()
+        mock_provider.generate.return_value = "In a flashback she saw the house."
+        mock_get_provider.return_value = mock_provider
+
+        from harness.pipelines.draft import draft_summary
+        result = draft_summary("Beat one", workspace_root=workspace, use_lore=False)
+
+        # Flashback should NOT be flagged because scene_containment is skipped
+        assert not any(
+            "Flashback" in v.message for v in result["style_violations"]
+        )

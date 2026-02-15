@@ -284,3 +284,19 @@ class TestLintStyle:
         vs = lint_style(text, bp, scene_location="Library")
         # no scene containment errors for clean text
         assert all("containment" not in v.message.lower() for v in vs)
+
+    def test_skip_categories_scene_containment(self):
+        bp = _bp()
+        text = "In a flashback, she remembered the house."
+        # Without skip, should detect flashback
+        vs_normal = lint_style(text, bp)
+        assert any("Flashback" in v.message for v in vs_normal)
+        # With skip, should NOT detect flashback
+        vs_skip = lint_style(text, bp, skip_categories=["scene_containment"])
+        assert not any("Flashback" in v.message for v in vs_skip)
+
+    def test_skip_categories_empty_list(self):
+        bp = _bp()
+        text = "In a flashback, she remembered the house."
+        vs = lint_style(text, bp, skip_categories=[])
+        assert any("Flashback" in v.message for v in vs)

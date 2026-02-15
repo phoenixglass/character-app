@@ -284,11 +284,18 @@ def lint_pov_consistency(text: str) -> List[LintViolation]:
     return violations
 
 
-def lint_style(text: str, banned_phrases: BannedPhrases, scene_location: str = None) -> List[LintViolation]:
-    """Run all style checks."""
+def lint_style(
+    text: str,
+    banned_phrases: BannedPhrases,
+    scene_location: str = None,
+    skip_categories: List[str] = None,
+) -> List[LintViolation]:
+    """Run all style checks. Pass skip_categories to omit specific checks."""
+    skip = set(skip_categories or [])
     violations = []
     violations.extend(lint_banned_phrases(text, banned_phrases))
-    violations.extend(lint_scene_containment(text, scene_location))
+    if "scene_containment" not in skip:
+        violations.extend(lint_scene_containment(text, scene_location))
     violations.extend(lint_meta_narrative(text))
     violations.extend(lint_pov_and_address(text))
     violations.extend(lint_editorializing(text))

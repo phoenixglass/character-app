@@ -15,6 +15,7 @@ class TestContinuityLedger:
         assert ledger.who_present == []
         assert ledger.location_previous is None
         assert ledger.devices_and_objects_in_scene == []
+        assert ledger.persistent_objects == []
 
     def test_full_construction(self):
         ledger = ContinuityLedger(
@@ -29,6 +30,7 @@ class TestContinuityLedger:
             relationship_last_contact="yesterday",
             relationship_status_note="tense",
             physical_constraints={"injuries": [], "restraints": []},
+            persistent_objects=["passport", "phone"],
             devices_and_objects_in_scene=["phone", "glass"],
             scene_goal="Confrontation",
             tone_profile="cold, restrained",
@@ -36,6 +38,7 @@ class TestContinuityLedger:
         assert ledger.who_present == ["Alice", "Bob"]
         assert ledger.transport_last_leg["vehicle"] == "car"
         assert ledger.scene_goal == "Confrontation"
+        assert ledger.persistent_objects == ["passport", "phone"]
 
     def test_defaults(self):
         ledger = ContinuityLedger(

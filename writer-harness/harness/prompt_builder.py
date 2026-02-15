@@ -132,13 +132,23 @@ SCENE CONTAINMENT (CRITICAL):
 - If backstory is necessary, it must emerge through dialogue, not narration.
 
 STYLE:
-- Clean sentences. Minimal adjectives.
+- Clean sentences. Minimal adjectives. Zero adverbs unless they change meaning.
 - Prefer micro-actions: pauses, gaze timing, stillness, proximity.
 - If luxury appears, render it via precision and logistics, not spectacle.
 - When in doubt, stay in-scene. Show behavior. Let implication stand.
+- Every sentence must advance the scene. If removing a sentence loses no action or dialogue, cut it.
+- Never describe what is NOT happening. Never describe silence, air, or atmosphere as if they act.
+- No sentences about tension, weight, mood, or unspoken things.
+- Delete metaphors. Write what actually happened.
+- Err on the side of too sparse, not too rich. Fewer words is always better.
+- No adverbs of manner (carefully, slowly, quietly, deliberately, softly).
+- No "the way he/she..." constructions.
+- No portentous final lines. End mid-action or mid-dialogue if needed.
 
 ANTI-META RULE: Never step outside the scene to explain, summarize, or name emotional/relational states.
-Every sentence must be observable action or dialogue. No author voice."""
+Every sentence must be observable action or dialogue. No author voice.
+
+ANTI-BLOAT RULE: LLMs over-write by default. Fight this. Your first instinct will be too long, too descriptive, too literary. When you think a paragraph needs three sentences, use two. When a sentence could be shorter, make it shorter. Resist the urge to describe. Dialogue and action carry the scene — description is dead weight."""
     )
 
     builder.add_continuity_ledger(ledger)
@@ -168,8 +178,59 @@ REQUIREMENTS:
 - Focus on: behavior, timing, control, micro-actions, what is observable.
 - Do not introduce new locations, major plot twists, or characters without justification.
 - Keep the scene TIGHT. Every beat advances the current moment, not context.
+- Paragraphs: 1–3 sentences max. Mostly 1–2.
+- Do NOT pad with description. If nothing is happening, skip to the next action.
+- No atmospheric filler between dialogue lines.
+- Dialogue tags: "said" only. No "murmured", "intoned", "observed", "noted".
 
 Output clean prose. Nothing else."""
+    )
+    return builder.build()
+
+
+def build_summary_prompt(
+    ledger: ContinuityLedger,
+    rules: StyleRules,
+    beats: str,
+    lore_snippets: Optional[List[str]] = None,
+) -> str:
+    """Build a prompt for a summary/montage scene."""
+    builder = PromptBuilder()
+    builder.add_system(
+        """You are a writing assistant producing compressed transitional prose.
+
+Your job: compress a sequence of story beats into tight, procedural summary.
+
+CONSTRAINTS:
+- Output prose only. No headers, no bullets, no meta-commentary.
+- This is a SUMMARY: cover all beats in 150–400 words.
+- Each beat gets 1–3 sentences maximum.
+- Jump-cut between moments. No transition phrases ("meanwhile", "hours later").
+- Physical actions and logistics only. What happens, where, in what vehicle.
+- No inner monologue. No atmosphere. No literary embellishment.
+- No descriptions of scenery, weather, or light unless a character interacts with it.
+- Location changes and time jumps ARE expected — this is transit/montage.
+- Write like a surveillance log with prose rhythm.
+- Every sentence states a fact about what happened. Nothing else.
+- Do NOT pad. If a beat is "they drove to X", write one sentence."""
+    )
+
+    builder.add_continuity_ledger(ledger)
+    builder.add_style_rules(rules)
+    builder.add_lore_snippets(lore_snippets or [])
+    builder.add_user_seed(beats)
+    builder.add_task(
+        """Compress the beats above into 150–400 words of transitional prose.
+
+RULES:
+- Cover every beat. Skip nothing.
+- 1–3 sentences per beat. No more.
+- Cut between moments. No bridging language.
+- Physical actions and logistics only.
+- No literary description. No atmosphere. No interiority.
+- If a character speaks, one line max.
+- End at the final destination.
+- Prose only. No headers, no bullet points, no commentary."""
     )
     return builder.build()
 

@@ -3,7 +3,7 @@ import yaml
 
 import harness.config as _cfg
 from harness.models import ContinuityLedger
-from harness.prompt_builder import build_draft_prompt
+from harness.prompt_builder import build_draft_prompt, build_summary_prompt
 from harness.providers import get_provider
 from harness.lore.retrieve import retrieve_lore, extract_keywords
 from harness.lint.rules import load_style_rules, load_banned_phrases
@@ -94,4 +94,49 @@ def draft_scene(
         "draft_text": draft_text,
         "style_violations": style_violations,
         "continuity_violations": continuity_violations,
+    }
+
+
+def draft_summary(
+    beats: str,
+    workspace_root: Path = _cfg.settings.workspace_root,
+    lore_k: int = 8,
+    use_lore: bool = True,
+) -> dict:
+    """Generate a compressed summary/montage from a list of beats."""
+    state_path = workspace_root / "state.yaml"
+    ledger = load_continuity_ledger(state_path)
+
+    rules_path = workspace_root / "style_rules.yaml"
+    rules = load_style_rules(rules_path)
+
+    banned_path = workspace_root / "banned_phrases.yaml"
+    banned = load_banned_phrases(banned_path)
+
+    lore_snippets = []
+    if use_lore:
+        keywords = extract_keywords(beats + " " + ledger.location_current)
+        lore_dir = workspace_root / "lore"
+        lore_snippets = retrieve_lore(keywords, lore_dir, top_k=lore_k)
+
+    prompt = build_summary_prompt(ledger, rules, beats, lore_snippets)
+
+    _cfg.settings.validate_provider()
+    provider = get_provider(
+        _cfg.settings.provider,
+        _cfg.settings.anthropic_api_key or _cfg.settings.openai_api_key,
+        _cfg.settings.model_name,
+    )
+    draft_text = provider.generate(prompt, max_tokens=_cfg.settings.max_tokens)
+
+    # Skip scene_containment and continuity for summaries (location changes expected)
+    style_violations = lint_style(
+        draft_text, banned, scene_location=ledger.location_current,
+        skip_categories=["scene_containment"],
+    )
+
+    return {
+        "draft_text": draft_text,
+        "style_violations": style_violations,
+        "continuity_violations": [],
     }

@@ -13,7 +13,7 @@ class TestSettings:
         )
         assert s.provider == "anthropic"
         assert s.max_tokens == 4000
-        assert s.model_name == "claude-3-5-sonnet-20241022"
+        assert s.model_name == "gpt-4o"
 
     def test_validate_provider_anthropic_missing_key(self):
         s = Settings(

@@ -14,7 +14,12 @@ os.environ.setdefault("WORKSPACE_ROOT", str(WORKSPACE_ROOT))
 
 from harness.config import Settings
 from harness.models import ContinuityLedger, LintViolation
-from harness.pipelines.draft import draft_scene, load_continuity_ledger, extract_seed_text
+from harness.pipelines.draft import (
+    draft_scene,
+    draft_summary,
+    load_continuity_ledger,
+    extract_seed_text,
+)
 from harness.pipelines.revise import revise_draft
 from harness.lint.rules import load_style_rules, load_banned_phrases
 from harness.lint.style import lint_style
@@ -144,7 +149,7 @@ with tab_write:
             f"Goal: {ledger.scene_goal}\n"
             f"Tone: {ledger.tone_profile}\n"
             f"-->\n\n"
-            f"# Scene {next_num:04d} — {title}\n\n"
+            f"# Scene {next_num:04d} \u2014 {title}\n\n"
         )
         scene_path.write_text(header, encoding="utf-8")
         st.success(f"Created `{scene_path.name}`")
@@ -172,7 +177,12 @@ _TOD_OPTIONS = [
 
 def _load_adv_from_file():
     """Read state.yaml and push every value into session_state so widgets
-    reflect the file contents (not stale user edits)."""
+    reflect the file contents (not stale user edits).
+
+    IMPORTANT: This must only be called BEFORE widget rendering (i.e. before
+    the tab_advance block), never after — Streamlit forbids setting widget-
+    bound session_state keys after the widget has been rendered.
+    """
     state_path = WORKSPACE_ROOT / "state.yaml"
     ledger = load_continuity_ledger(state_path)
     transport = ledger.transport_last_leg or {}
@@ -196,13 +206,14 @@ def _load_adv_from_file():
     st.session_state["adv_injuries"] = ", ".join(phys.get("injuries", []))
     st.session_state["adv_restraints"] = ", ".join(phys.get("restraints", []))
     st.session_state["adv_fatigue"] = ", ".join(phys.get("fatigue", []))
+    st.session_state["adv_persistent_objects"] = "\n".join(ledger.persistent_objects)
     st.session_state["adv_objects"] = "\n".join(ledger.devices_and_objects_in_scene)
     st.session_state["adv_goal"] = ledger.scene_goal
     st.session_state["adv_tone"] = ledger.tone_profile
     st.session_state["_adv_loaded"] = True
 
 
-# Seed session state from file on first run.
+# Seed session state from file on first run, or after a save/reload request.
 if "_adv_loaded" not in st.session_state:
     _load_adv_from_file()
 
@@ -211,7 +222,8 @@ with tab_advance:
     st.caption("Update what changed after the last scene. This writes to state.yaml.")
 
     if st.button("Reload from file", key="adv_reload"):
-        _load_adv_from_file()
+        # Delete the loaded flag so the pre-widget loader re-runs on rerun.
+        del st.session_state["_adv_loaded"]
         st.rerun()
 
     # -- Location --
@@ -296,10 +308,16 @@ with tab_advance:
     )
 
     # -- Objects --
-    st.markdown("#### Objects in scene")
+    st.markdown("#### Persistent objects (carry between scenes)")
+    adv_persistent_objects = st.text_area(
+        "Items characters carry across scenes (one per line)",
+        height=80,
+        key="adv_persistent_objects",
+    )
+    st.markdown("#### Scene objects (local to this scene)")
     adv_objects = st.text_area(
-        "One per line",
-        height=120,
+        "Items specific to this location (one per line)",
+        height=100,
         key="adv_objects",
     )
 
@@ -340,6 +358,9 @@ with tab_advance:
                 "restraints": _split_csv(adv_restraints),
                 "fatigue": _split_csv(adv_fatigue),
             },
+            "persistent_objects": [
+                line.strip() for line in adv_persistent_objects.split("\n") if line.strip()
+            ],
             "devices_and_objects_in_scene": [
                 line.strip() for line in adv_objects.split("\n") if line.strip()
             ],
@@ -349,56 +370,118 @@ with tab_advance:
 
         with open(state_path, "w") as f:
             yaml.dump(new_state, f, default_flow_style=False)
-        # Reload session state from the file we just wrote so
-        # everything stays in sync.
-        _load_adv_from_file()
-        st.success("State saved. Ready for next scene.")
+        # Delete flag and rerun — the pre-widget loader will re-read the file.
+        del st.session_state["_adv_loaded"]
         st.rerun()
 
 # ---- Draft ---------------------------------------------------------------
 with tab_draft:
     st.subheader("Generate a draft")
 
-    scenes = list_scenes()
-    if not scenes:
-        st.info("No scenes yet. Create one in the **New Scene** tab.")
-    else:
-        scene_choice = st.selectbox("Scene file", scenes, format_func=lambda p: p.name, key="draft_scene")
-        lore_k = st.slider("Lore snippets (k)", 0, 20, 8)
-        no_lore = st.checkbox("Disable lore retrieval")
+    draft_mode = st.radio(
+        "Mode",
+        ["Full scene", "Summary / montage"],
+        horizontal=True,
+        key="draft_mode",
+        help="Full scene: 600\u20131200 words of prose. Summary: 150\u2013400 words compressing a list of beats.",
+    )
 
-        if st.button("Draft scene"):
+    if draft_mode == "Full scene":
+        scenes = list_scenes()
+        if not scenes:
+            st.info("No scenes yet. Create one in the **New Scene** tab.")
+        else:
+            scene_choice = st.selectbox("Scene file", scenes, format_func=lambda p: p.name, key="draft_scene")
+            lore_k = st.slider("Lore snippets (k)", 0, 20, 8)
+            no_lore = st.checkbox("Disable lore retrieval")
+
+            if st.button("Draft scene"):
+                if not st.session_state.get("api_key"):
+                    st.error("Enter your API key in the sidebar first.")
+                else:
+                    with st.spinner("Drafting (calling LLM)..."):
+                        try:
+                            result = draft_scene(
+                                scene_choice,
+                                WORKSPACE_ROOT,
+                                lore_k=lore_k,
+                                use_lore=not no_lore,
+                            )
+
+                            # Save outputs
+                            scene_num = scene_choice.stem.split("_")[0]
+                            output_dir = WORKSPACE_ROOT / "outputs"
+                            output_dir.mkdir(exist_ok=True)
+
+                            draft_path = output_dir / f"{scene_num}_scene_draft.md"
+                            draft_path.write_text(result["draft_text"], encoding="utf-8")
+
+                            st.success(f"Draft saved to `{draft_path.name}`")
+                            st.markdown("### Draft")
+                            st.markdown(result["draft_text"])
+
+                            col1, col2 = st.columns(2)
+                            with col1:
+                                render_violations(result["style_violations"], "style")
+                            with col2:
+                                render_violations(result["continuity_violations"], "continuity")
+                        except Exception as e:
+                            st.error(f"Draft failed: {e}")
+
+    else:
+        # Summary / montage mode
+        st.markdown(
+            "Enter one beat per line. Each beat is a story event to compress "
+            "into 1\u20133 sentences of tight transitional prose."
+        )
+        beats = st.text_area(
+            "Beats",
+            height=250,
+            key="summary_beats",
+            placeholder=(
+                "Operatives pick her up from her house in a fake work van\n"
+                "Drive to private airport\n"
+                "Fly on private jet across the Atlantic\n"
+                "Land at military airstrip, transfer to black sedan\n"
+                "Drive to compound\n"
+                "Deposit her in interrogation room"
+            ),
+        )
+        lore_k_s = st.slider("Lore snippets (k)", 0, 20, 8, key="summary_lore_k")
+        no_lore_s = st.checkbox("Disable lore retrieval", key="summary_no_lore")
+
+        if st.button("Generate summary"):
             if not st.session_state.get("api_key"):
                 st.error("Enter your API key in the sidebar first.")
+            elif not beats.strip():
+                st.error("Enter at least one beat.")
             else:
-                with st.spinner("Drafting (calling LLM)..."):
+                with st.spinner("Generating summary (calling LLM)..."):
                     try:
-                        result = draft_scene(
-                            scene_choice,
+                        result = draft_summary(
+                            beats,
                             WORKSPACE_ROOT,
-                            lore_k=lore_k,
-                            use_lore=not no_lore,
+                            lore_k=lore_k_s,
+                            use_lore=not no_lore_s,
                         )
 
-                        # Save outputs
-                        scene_num = scene_choice.stem.split("_")[0]
                         output_dir = WORKSPACE_ROOT / "outputs"
                         output_dir.mkdir(exist_ok=True)
 
-                        draft_path = output_dir / f"{scene_num}_scene_draft.md"
-                        draft_path.write_text(result["draft_text"], encoding="utf-8")
+                        # Number the summary output
+                        existing = list(output_dir.glob("*_summary.md"))
+                        next_num = len(existing) + 1
+                        summary_path = output_dir / f"{next_num:04d}_summary.md"
+                        summary_path.write_text(result["draft_text"], encoding="utf-8")
 
-                        st.success(f"Draft saved to `{draft_path.name}`")
-                        st.markdown("### Draft")
+                        st.success(f"Summary saved to `{summary_path.name}`")
+                        st.markdown("### Summary")
                         st.markdown(result["draft_text"])
 
-                        col1, col2 = st.columns(2)
-                        with col1:
+                        if result["style_violations"]:
                             render_violations(result["style_violations"], "style")
-                        with col2:
-                            render_violations(result["continuity_violations"], "continuity")
                     except Exception as e:
-                        st.error(f"Draft failed: {e}")
+                        st.error(f"Summary failed: {e}")
 
 # ---- Revise --------------------------------------------------------------
 with tab_revise:

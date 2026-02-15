@@ -1,5 +1,6 @@
 # Banned phrases — hard errors during lint
 banned_regex:
+  # Classic LLM cliches
   - "\\bsteely gaze\\b"
   - "\\bjaw tightened\\b"
   - "\\bbreath hitched\\b"
@@ -17,12 +18,34 @@ banned_regex:
   - "\\blow growl\\b"
   - "\\bferal\\b"
   - "\\bprimal\\b"
+  # Atmospheric padding
+  - "\\bhung\\s+(?:heavy|thick)\\s+in\\s+the\\s+air\\b"
+  - "\\bthe\\s+(?:air|silence|room)\\s+(?:shifted|changed|thickened|grew)\\b"
+  - "\\bsomething\\s+(?:shifted|changed|passed)\\s+(?:in|between|across)\\b"
+  - "\\bunspoken\\b"
+  - "\\bpalpable\\b"
+  - "\\btangible\\b"
+  # Over-literary verbs
+  - "\\bmurmured\\b"
+  - "\\bintoned\\b"
+  - "\\bobserved\\b(?!.*(?:camera|lens|video|monitor))"
+  - "\\bnoted\\b(?!.*(?:file|pad|paper|document))"
+  - "\\bbreathed\\b(?=.*(?:words?|name))"
+  # Adverbs of manner (LLM favorites)
+  - "\\bcarefully\\b"
+  - "\\bdeliberately\\b"
+  - "\\bsoftly\\b"
+  - "\\bgently\\b"
+  # Portentous constructions
+  - "\\bthe\\s+weight\\s+of\\b"
+  - "\\bin\\s+that\\s+moment\\b"
+  - "\\bfor\\s+a\\s+long\\s+moment\\b"
+  - "\\bsomething\\s+unreadable\\b"
+  - "\\bthe\\s+way\\s+(?:he|she|they)\\b"
 
 # Warn-level phrases — flagged but not blocking
 warn_regex:
   - "\\bhis eyes\\b.*\\b(?:bore|burned|pierced|drilled)\\b"
-  - "\\bthe weight of\\b"
-  - "\\bhung in the air\\b"
   - "\\btime (?:seemed to )?(?:slow|stop|freeze)\\b"
   - "\\bas if\\b"
   - "\\balmost\\b"
@@ -31,3 +54,7 @@ warn_regex:
   - "\\bnearly\\b"
   - "\\bsuggesting\\b"
   - "\\bimplying\\b"
+  - "\\bslowly\\b"
+  - "\\bquietly\\b"
+  - "\\b(?:she|he)\\s+couldn't\\s+(?:help|resist|stop)\\b"
+  - "\\b(?:a|the)\\s+silence\\s+(?:fell|settled|descended)\\b"
