@@ -512,11 +512,7 @@ with tab_write:
 # ---- Advance State -------------------------------------------------------
 
 # Time-of-day options used by the Advance State form.
-_TOD_OPTIONS = [
-    "early morning", "morning", "late morning", "midday",
-    "early afternoon", "afternoon", "late afternoon",
-    "evening", "late evening", "night", "late night", "pre-dawn",
-]
+from harness.time_utils import TOD_OPTIONS as _TOD_OPTIONS, advance_tod as _advance_tod, increment_day as _increment_day
 
 
 def _load_adv_from_file():
@@ -764,20 +760,105 @@ with tab_draft:
                             draft_path.write_text(result["draft_text"], encoding="utf-8")
 
                             st.success(f"Draft saved to `{draft_path.name}`")
-                            st.divider()
-                            st.markdown("### Draft")
-                            st.markdown(result["draft_text"])
 
-                            st.divider()
-                            col1, col2 = st.columns(2)
-                            with col1:
-                                st.markdown("### Style")
-                                render_violations(result["style_violations"], "style")
-                            with col2:
-                                st.markdown("### Continuity")
-                                render_violations(result["continuity_violations"], "continuity")
+                            # Stash for post-draft advance form (rendered outside callback)
+                            st.session_state["_post_draft"] = {
+                                "draft_text": result["draft_text"],
+                                "style_violations": result["style_violations"],
+                                "continuity_violations": result["continuity_violations"],
+                            }
                         except Exception as e:
                             st.error(f"Draft failed: {e}")
+
+            # --- Post-draft display + quick-advance (outside the button callback) ---
+            if "_post_draft" in st.session_state:
+                pd = st.session_state["_post_draft"]
+                st.divider()
+                st.markdown("### Draft")
+                st.markdown(pd["draft_text"])
+
+                st.divider()
+                col1, col2 = st.columns(2)
+                with col1:
+                    st.markdown("### Style")
+                    render_violations(pd["style_violations"], "style")
+                with col2:
+                    st.markdown("### Continuity")
+                    render_violations(pd["continuity_violations"], "continuity")
+
+                # Quick-advance state for the next scene
+                st.divider()
+                _qa_state_path = WORKSPACE_ROOT / "state.yaml"
+                _qa_ledger = load_continuity_ledger(_qa_state_path)
+                _next_tod = _advance_tod(_qa_ledger.time_of_day, steps=2)
+                _wrapped = (
+                    _TOD_OPTIONS.index(_next_tod)
+                    < _TOD_OPTIONS.index(_qa_ledger.time_of_day)
+                    if _qa_ledger.time_of_day in _TOD_OPTIONS and _next_tod in _TOD_OPTIONS
+                    else False
+                )
+                _next_day = _increment_day(_qa_ledger.date_or_day_count) if _wrapped else _qa_ledger.date_or_day_count
+
+                with st.expander("Advance state for next scene", expanded=True):
+                    with st.form("quick_advance_form"):
+                        st.caption(
+                            "Pre-filled from current state. Edit anything, then save. "
+                            "Time of day advances ~2 slots per scene by default."
+                        )
+                        qa_c1, qa_c2, qa_c3 = st.columns(3)
+                        with qa_c1:
+                            qa_tod = st.selectbox(
+                                "Time of day",
+                                _TOD_OPTIONS,
+                                index=_TOD_OPTIONS.index(_next_tod) if _next_tod in _TOD_OPTIONS else 0,
+                                key="qa_tod",
+                            )
+                        with qa_c2:
+                            qa_day = st.text_input("Day count", value=_next_day, key="qa_day")
+                        with qa_c3:
+                            qa_elapsed = st.text_input(
+                                "Elapsed since this scene",
+                                value="30 minutes",
+                                key="qa_elapsed",
+                            )
+
+                        qa_loc = st.text_input(
+                            "Location (next scene)",
+                            value=_qa_ledger.location_current,
+                            key="qa_location",
+                        )
+                        qa_who = st.text_input(
+                            "Who present (comma-separated)",
+                            value=", ".join(_qa_ledger.who_present),
+                            key="qa_who",
+                        )
+                        qa_goal = st.text_input(
+                            "Next scene goal",
+                            value=_qa_ledger.scene_goal,
+                            key="qa_goal",
+                        )
+
+                        if st.form_submit_button("Save state", type="primary"):
+                            state_path = WORKSPACE_ROOT / "state.yaml"
+                            with open(state_path, "r") as f:
+                                existing_state = yaml.safe_load(f) or {}
+                            existing_state["location_previous"] = existing_state.get("location_current", "")
+                            existing_state["location_current"] = qa_loc.strip()
+                            existing_state["time_of_day"] = qa_tod
+                            existing_state["date_or_day_count"] = qa_day.strip()
+                            existing_state["elapsed_time_since_last_scene"] = qa_elapsed.strip()
+                            existing_state["who_present"] = [
+                                x.strip() for x in qa_who.split(",") if x.strip()
+                            ]
+                            existing_state["scene_goal"] = qa_goal.strip()
+                            with open(state_path, "w") as f:
+                                yaml.dump(existing_state, f, default_flow_style=False)
+                            # Invalidate advance-state cache so that tab re-reads
+                            if "_adv_loaded" in st.session_state:
+                                del st.session_state["_adv_loaded"]
+                            del st.session_state["_post_draft"]
+                            st.success("State advanced.")
+                            st.rerun()
 
     else:
         # Summary / montage mode
