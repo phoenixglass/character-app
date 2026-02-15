@@ -62,6 +62,18 @@ class TestLoadLoreEntries:
         titles = [t for t, _ in entries]
         assert titles == ["alpha", "bravo", "charlie"]
 
+    def test_loads_from_subdirectories(self, tmp_path):
+        lore_dir = tmp_path / "lore"
+        lore_dir.mkdir()
+        sub = lore_dir / "locations"
+        sub.mkdir()
+        (lore_dir / "top_level.txt").write_text("Top level content")
+        (sub / "valdai.txt").write_text("Valdai Hills compound")
+        entries = load_lore_entries(lore_dir)
+        titles = [t for t, _ in entries]
+        assert "top_level" in titles
+        assert "valdai" in titles
+
 
 # ── extract_keywords ────────────────────────────────────────────────
 class TestExtractKeywords:

@@ -466,9 +466,15 @@ st.markdown("# Writing Harness")
 # ---------------------------------------------------------------------------
 # Tabs
 # ---------------------------------------------------------------------------
-tab_write, tab_advance, tab_draft, tab_revise, tab_lint, tab_config, tab_outputs = st.tabs(
-    ["New Scene", "Advance State", "Draft", "Revise", "Lint", "Config", "Outputs"]
-)
+(
+    tab_write, tab_advance, tab_draft, tab_revise,
+    tab_lore, tab_characters, tab_locations,
+    tab_lint, tab_config, tab_outputs,
+) = st.tabs([
+    "New Scene", "Advance State", "Draft", "Revise",
+    "Lore", "Characters", "Locations",
+    "Lint", "Config", "Outputs",
+])
 
 # ---- New Scene -----------------------------------------------------------
 with tab_write:
@@ -1005,6 +1011,210 @@ with tab_revise:
                             st.error(f"Strict mode: {remaining} violation(s) remain.")
                     except Exception as e:
                         st.error(f"Revise failed: {e}")
+
+# ---- Lore ----------------------------------------------------------------
+with tab_lore:
+    st.subheader("Lore entries")
+    st.caption(
+        "General world-building notes, rules, and reference material. "
+        "These are retrieved by keyword during drafting."
+    )
+
+    _lore_dir = WORKSPACE_ROOT / "lore"
+    _lore_dir.mkdir(parents=True, exist_ok=True)
+
+    # Exclude character files (shown in Characters tab) and locations.txt
+    _lore_files = sorted(
+        p for p in _lore_dir.glob("*")
+        if p.suffix in (".txt", ".md")
+        and "_character" not in p.stem
+        and p.stem != "locations"
+    )
+
+    if _lore_files:
+        _lore_choice = st.selectbox(
+            "Entry", _lore_files,
+            format_func=lambda p: p.stem.replace("_", " ").title(),
+            key="lore_select",
+        )
+        _lore_raw = _lore_choice.read_text(encoding="utf-8", errors="replace")
+        _lore_edited = st.text_area(
+            "Content", value=_lore_raw, height=400, key="lore_edit",
+        )
+        col_ls, col_ld = st.columns([1, 1])
+        with col_ls:
+            if st.button("Save", key="lore_save"):
+                _lore_choice.write_text(_lore_edited, encoding="utf-8")
+                st.success(f"Saved `{_lore_choice.name}`.")
+        with col_ld:
+            if st.button("Delete", key="lore_delete"):
+                _lore_choice.unlink()
+                st.success(f"Deleted `{_lore_choice.name}`.")
+                st.rerun()
+    else:
+        st.info("No lore entries yet. Create one below.")
+
+    st.divider()
+    st.markdown("#### New entry")
+    _new_lore_name = st.text_input(
+        "Filename (without extension)", key="new_lore_name",
+        placeholder="e.g. kremlin_protocol",
+    )
+    _new_lore_body = st.text_area(
+        "Content", height=200, key="new_lore_body",
+        placeholder="Write lore notes here...",
+    )
+    if st.button("Create entry", key="lore_create"):
+        if not _new_lore_name.strip():
+            st.error("Enter a filename.")
+        else:
+            slug = _new_lore_name.strip().lower().replace(" ", "_")
+            dest = _lore_dir / f"{slug}.txt"
+            if dest.exists():
+                st.error(f"`{dest.name}` already exists.")
+            else:
+                dest.write_text(_new_lore_body, encoding="utf-8")
+                st.success(f"Created `{dest.name}`.")
+                st.rerun()
+
+# ---- Characters ----------------------------------------------------------
+with tab_characters:
+    st.subheader("Character profiles")
+    st.caption(
+        "Each character gets a lore file (`name_character.txt`) that is "
+        "retrieved during drafting when the character's name appears."
+    )
+
+    _char_dir = WORKSPACE_ROOT / "lore"
+    _char_dir.mkdir(parents=True, exist_ok=True)
+
+    _char_files = sorted(_char_dir.glob("*_character.*"))
+
+    if _char_files:
+        _char_choice = st.selectbox(
+            "Character", _char_files,
+            format_func=lambda p: p.stem.replace("_character", "").replace("_", " ").title(),
+            key="char_select",
+        )
+        _char_raw = _char_choice.read_text(encoding="utf-8", errors="replace")
+        _char_edited = st.text_area(
+            "Profile", value=_char_raw, height=400, key="char_edit",
+        )
+        col_cs, col_cd = st.columns([1, 1])
+        with col_cs:
+            if st.button("Save", key="char_save"):
+                _char_choice.write_text(_char_edited, encoding="utf-8")
+                st.success(f"Saved `{_char_choice.name}`.")
+        with col_cd:
+            if st.button("Delete", key="char_delete"):
+                _char_choice.unlink()
+                st.success(f"Deleted `{_char_choice.name}`.")
+                st.rerun()
+    else:
+        st.info("No character profiles yet. Create one below.")
+
+    st.divider()
+    st.markdown("#### New character")
+    _new_char_name = st.text_input(
+        "Character name", key="new_char_name",
+        placeholder="e.g. Petrov",
+    )
+    _new_char_body = st.text_area(
+        "Profile", height=200, key="new_char_body",
+        placeholder="About this character:\nKey traits, background, behavioral notes...",
+    )
+    if st.button("Create character", key="char_create"):
+        if not _new_char_name.strip():
+            st.error("Enter a character name.")
+        else:
+            slug = _new_char_name.strip().lower().replace(" ", "_")
+            dest = _char_dir / f"{slug}_character.txt"
+            if dest.exists():
+                st.error(f"`{dest.name}` already exists.")
+            else:
+                dest.write_text(_new_char_body, encoding="utf-8")
+                st.success(f"Created `{dest.name}`.")
+                st.rerun()
+
+# ---- Locations -----------------------------------------------------------
+with tab_locations:
+    st.subheader("Locations")
+    st.caption(
+        "Named places used in the story. Each location is stored as a "
+        "separate file in the lore directory so it can be retrieved by keyword."
+    )
+
+    _loc_dir = WORKSPACE_ROOT / "lore" / "locations"
+    _loc_dir.mkdir(parents=True, exist_ok=True)
+
+    # Migrate legacy locations.txt into per-file entries on first run
+    _legacy_loc = WORKSPACE_ROOT / "lore" / "locations.txt"
+    if _legacy_loc.exists() and not list(_loc_dir.glob("*.txt")):
+        _blocks = _legacy_loc.read_text(encoding="utf-8").strip().split("\n\n")
+        for _block in _blocks:
+            _lines = _block.strip().split("\n", 1)
+            if _lines:
+                _loc_name = _lines[0].strip()
+                _loc_body = _lines[1].strip() if len(_lines) > 1 else ""
+                _loc_slug = _loc_name.lower().replace(" ", "_").replace("\u2014", "-")
+                _loc_slug = "".join(c for c in _loc_slug if c.isalnum() or c in "_-")
+                (_loc_dir / f"{_loc_slug}.txt").write_text(
+                    f"{_loc_name}\n{_loc_body}", encoding="utf-8",
+                )
+        _legacy_loc.rename(_legacy_loc.with_suffix(".txt.bak"))
+        st.info("Migrated legacy `locations.txt` into individual files.")
+        st.rerun()
+
+    _loc_files = sorted(_loc_dir.glob("*.txt"))
+
+    if _loc_files:
+        _loc_choice = st.selectbox(
+            "Location", _loc_files,
+            format_func=lambda p: p.read_text(encoding="utf-8").split("\n", 1)[0].strip(),
+            key="loc_select",
+        )
+        _loc_raw = _loc_choice.read_text(encoding="utf-8", errors="replace")
+        _loc_edited = st.text_area(
+            "Details", value=_loc_raw, height=300, key="loc_edit",
+        )
+        col_lo_s, col_lo_d = st.columns([1, 1])
+        with col_lo_s:
+            if st.button("Save", key="loc_save"):
+                _loc_choice.write_text(_loc_edited, encoding="utf-8")
+                st.success(f"Saved `{_loc_choice.name}`.")
+        with col_lo_d:
+            if st.button("Delete", key="loc_delete"):
+                _loc_choice.unlink()
+                st.success(f"Deleted `{_loc_choice.name}`.")
+                st.rerun()
+    else:
+        st.info("No locations yet. Create one below.")
+
+    st.divider()
+    st.markdown("#### New location")
+    _new_loc_name = st.text_input(
+        "Location name", key="new_loc_name",
+        placeholder="e.g. Valdai Residence",
+    )
+    _new_loc_body = st.text_area(
+        "Description", height=150, key="new_loc_body",
+        placeholder="Physical description, mood, what scenes happen here...",
+    )
+    if st.button("Create location", key="loc_create"):
+        if not _new_loc_name.strip():
+            st.error("Enter a location name.")
+        else:
+            slug = _new_loc_name.strip().lower().replace(" ", "_").replace("\u2014", "-")
+            slug = "".join(c for c in slug if c.isalnum() or c in "_-")
+            dest = _loc_dir / f"{slug}.txt"
+            if dest.exists():
+                st.error(f"`{dest.name}` already exists.")
+            else:
+                dest.write_text(
+                    f"{_new_loc_name.strip()}\n{_new_loc_body}", encoding="utf-8",
+                )
+                st.success(f"Created `{dest.name}`.")
+                st.rerun()
 
 # ---- Lint ----------------------------------------------------------------
 with tab_lint:
