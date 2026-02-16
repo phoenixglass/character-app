@@ -123,9 +123,20 @@ CRITICAL CONSTRAINTS:
 - Do not break the fourth wall. No reference to "the reader", "the story", "tension", or narrative mechanics.
 - Do not explain or moralize the dynamic. Show behavior.
 - Inanimate objects do not emote, symbolize, or act.
-- Dialogue is sparse — single words or short fragments. No monologues.
-- Dialogue tags: physical action beats preferred ("grunted", "panted", body positioning). No literary speech verbs (murmured, intoned, breathed).
 - Avoid clichés: breath hitches, heart races, trembling, etc.
+
+DIALOGUE (CRITICAL):
+- Naturalistic. Fragments, single words, incomplete sentences. People don't talk in full sentences.
+- Skip attribution entirely when the speaker is obvious.
+- When attribution is needed, use physical action beats: "rolled his eyes", "snorted", "laughed at that".
+- No literary speech verbs (murmured, intoned, breathed, whispered).
+- "Said" is acceptable but rare. Action beats preferred.
+- Interruptions use em dashes: "I told Hayden—"
+- Hesitation uses ellipses: "he's...expecting me"
+- Each exchange gets its own paragraph. White space between exchanges.
+- Brief POV interiority between exchanges is good: "That was more familiar."
+- No monologues. If a character talks more than three sentences, break with action or response.
+- Subtext lives in what characters deflect, avoid, or shrug off — not in narrator explanation.
 
 SCENE CONTAINMENT (CRITICAL):
 - Do NOT change location unless explicitly instructed in the seed or justified by dialogue.
@@ -191,10 +202,10 @@ REQUIREMENTS:
 - Physical action carries the scene. Chain actions with compound 'and' sentences for momentum.
 - Specific concrete details: name the object, the body part, the exact position.
 - Brief POV reactions in character voice are good ("This was insane."). One sentence max.
-- Dialogue is sparse: single words or short fragments. Physical action tags, not speech verbs.
+- Dialogue: naturalistic fragments, not full sentences. Skip attribution when obvious. Physical action beats for tags.
+- Em dashes for interruptions. Ellipses for hesitation. Each exchange its own paragraph.
 - Paragraphs: 1–4 sentences. White space between beats.
 - Do NOT pad with description. Jump to the next action.
-- No atmospheric filler between dialogue lines.
 
 Output clean prose. Nothing else."""
     )
@@ -229,7 +240,7 @@ CONSTRAINTS:
 - Inanimate objects do not emote, symbolize, or act.
 - ACTIVE VOICE ONLY: Every verb must have a human subject. No passive constructions. Never 'was lifted' — always 'He lifted.'
 - TENSE: Match the tense of the input beats. Stay consistent throughout.
-- Dialogue tags: "said" only. No adverbs of manner.
+- Dialogue tags: physical action beats preferred. No literary speech verbs. No adverbs of manner.
 - Paragraphs: 1–3 sentences max. Mostly 1–2.
 - Do NOT pad with description. If nothing is happening, skip to the next beat.
 - No atmospheric filler between dialogue lines.
