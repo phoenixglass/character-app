@@ -3,6 +3,7 @@
 import os
 import yaml
 import streamlit as st
+from datetime import date
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -49,7 +50,7 @@ if not all(p.exists() for p in _required):
     create_workspace(WORKSPACE_ROOT)
 
 # ---------------------------------------------------------------------------
-# Editorial CSS — inspired by The Atlantic / NYT / New Yorker
+# Editorial CSS — dark grayscale editorial
 # ---------------------------------------------------------------------------
 st.markdown("""
 <style>
@@ -57,39 +58,71 @@ st.markdown("""
 
 /* ── Global ─────────────────────────────────────────────── */
 .stApp {
-    background-color: #faf9f6;
+    background-color: #1a1a1a;
 }
 
 /* Main content area — tighter max-width for readability */
 .main .block-container {
     max-width: 1100px;
-    padding-top: 2rem;
+    padding-top: 1rem;
     padding-bottom: 4rem;
     padding-left: 3rem;
     padding-right: 3rem;
+}
+
+/* ── Masthead ──────────────────────────────────────────── */
+.masthead {
+    text-align: center;
+    padding: 1.25rem 0 0.75rem 0;
+    border-bottom: 2px solid #e0e0e0;
+    margin-bottom: 1.25rem;
+}
+.masthead .date-line {
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: 0.7rem;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: #808080;
+    margin-bottom: 0.35rem;
+}
+.masthead .title {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 2.4rem;
+    font-weight: 700;
+    color: #e0e0e0;
+    letter-spacing: 0.04em;
+    line-height: 1.1;
+    margin: 0;
+}
+.masthead .rule-top {
+    border: none;
+    border-top: 1px solid #333333;
+    margin: 0 0 0.5rem 0;
 }
 
 /* ── Typography ─────────────────────────────────────────── */
 
 /* Page title area */
 .stApp header {
-    background-color: #faf9f6 !important;
-    border-bottom: 1px solid #e0ddd6;
+    background-color: #1a1a1a !important;
+    border-bottom: 1px solid #2a2a2a;
 }
 
 /* All headings: editorial serif */
 h1, h2, h3 {
     font-family: 'Playfair Display', Georgia, 'Times New Roman', serif !important;
-    color: #1a1a1a !important;
+    color: #e0e0e0 !important;
     font-weight: 500 !important;
     letter-spacing: -0.01em;
 }
 
 h1 {
     font-size: 2rem !important;
-    border-bottom: 2px solid #1a1a1a;
+    border-bottom: 2px solid #e0e0e0;
     padding-bottom: 0.5rem;
     margin-bottom: 1.5rem !important;
+    color: #e0e0e0 !important;
 }
 
 h2, [data-testid="stSubheader"] {
@@ -97,6 +130,7 @@ h2, [data-testid="stSubheader"] {
     font-weight: 500 !important;
     margin-top: 0.25rem !important;
     margin-bottom: 0.75rem !important;
+    color: #cccccc !important;
 }
 
 h4 {
@@ -105,22 +139,23 @@ h4 {
     font-weight: 500 !important;
     text-transform: uppercase !important;
     letter-spacing: 0.1em !important;
-    color: #6b6560 !important;
+    color: #808080 !important;
     margin-top: 1.5rem !important;
     margin-bottom: 0.5rem !important;
-    border-bottom: 1px solid #e8e5df;
+    border-bottom: 1px solid #2a2a2a;
     padding-bottom: 0.35rem;
 }
 
 /* Body text */
 p, li, span, div {
     font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+    color: #c0c0c0;
 }
 
 /* Captions and small text */
 .stCaption, [data-testid="stCaptionContainer"] {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
-    color: #8a857e !important;
+    color: #707070 !important;
     font-size: 0.78rem !important;
     letter-spacing: 0.01em;
 }
@@ -128,7 +163,7 @@ p, li, span, div {
 /* ── Tabs ───────────────────────────────────────────────── */
 .stTabs [data-baseweb="tab-list"] {
     gap: 0;
-    border-bottom: 1px solid #d4d0c8;
+    border-bottom: 1px solid #333333;
     background: transparent;
     padding: 0;
 }
@@ -139,7 +174,7 @@ p, li, span, div {
     font-weight: 400;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #8a857e;
+    color: #707070;
     padding: 0.65rem 1.25rem;
     border: none;
     background: transparent !important;
@@ -148,20 +183,20 @@ p, li, span, div {
 }
 
 .stTabs [data-baseweb="tab"]:hover {
-    color: #1a1a1a;
+    color: #e0e0e0;
     background: transparent !important;
 }
 
 .stTabs [aria-selected="true"] {
-    color: #1a1a1a !important;
+    color: #e0e0e0 !important;
     font-weight: 500;
-    border-bottom: 2px solid #1a1a1a !important;
+    border-bottom: 2px solid #e0e0e0 !important;
     background: transparent !important;
 }
 
 /* Tab highlight bar */
 .stTabs [data-baseweb="tab-highlight"] {
-    background-color: #1a1a1a !important;
+    background-color: #e0e0e0 !important;
 }
 
 /* Tab panel */
@@ -171,8 +206,8 @@ p, li, span, div {
 
 /* ── Sidebar ────────────────────────────────────────────── */
 [data-testid="stSidebar"] {
-    background-color: #f3f1ec !important;
-    border-right: 1px solid #d4d0c8;
+    background-color: #222222 !important;
+    border-right: 1px solid #333333;
 }
 
 [data-testid="stSidebar"] h1,
@@ -183,10 +218,11 @@ p, li, span, div {
     text-transform: uppercase;
     letter-spacing: 0.08em;
     font-weight: 500 !important;
+    color: #cccccc !important;
 }
 
 [data-testid="stSidebar"] .stDivider {
-    border-color: #d4d0c8;
+    border-color: #333333;
 }
 
 /* ── Form elements ──────────────────────────────────────── */
@@ -194,15 +230,15 @@ p, li, span, div {
 .stTextInput input, .stTextArea textarea, .stSelectbox [data-baseweb="select"] {
     font-family: 'Source Serif 4', Georgia, serif !important;
     font-size: 0.9rem !important;
-    background-color: #ffffff !important;
-    border: 1px solid #d4d0c8 !important;
+    background-color: #222222 !important;
+    border: 1px solid #333333 !important;
     border-radius: 2px !important;
-    color: #1a1a1a !important;
+    color: #c0c0c0 !important;
     transition: border-color 0.15s ease;
 }
 
 .stTextInput input:focus, .stTextArea textarea:focus {
-    border-color: #1a1a1a !important;
+    border-color: #e0e0e0 !important;
     box-shadow: none !important;
 }
 
@@ -212,7 +248,7 @@ p, li, span, div {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
     font-size: 0.75rem !important;
     font-weight: 400 !important;
-    color: #6b6560 !important;
+    color: #808080 !important;
     text-transform: uppercase;
     letter-spacing: 0.06em;
 }
@@ -221,23 +257,25 @@ p, li, span, div {
 .stNumberInput input {
     font-family: 'Inter', -apple-system, sans-serif !important;
     font-size: 0.9rem !important;
-    background-color: #ffffff !important;
-    border: 1px solid #d4d0c8 !important;
+    background-color: #222222 !important;
+    border: 1px solid #333333 !important;
     border-radius: 2px !important;
+    color: #c0c0c0 !important;
 }
 
 /* Selectbox dropdown */
 .stSelectbox [data-baseweb="select"] > div {
-    background-color: #ffffff !important;
+    background-color: #222222 !important;
     border-radius: 2px !important;
 }
 
 /* Slider */
 .stSlider [data-baseweb="slider"] [role="slider"] {
-    background-color: #1a1a1a !important;
+    background-color: #e0e0e0 !important;
 }
 .stSlider [data-testid="stThumbValue"] {
     font-family: 'Inter', sans-serif !important;
+    color: #c0c0c0 !important;
 }
 
 /* Checkbox */
@@ -246,7 +284,7 @@ p, li, span, div {
     font-size: 0.82rem !important;
     text-transform: none !important;
     letter-spacing: normal !important;
-    color: #3d3a36 !important;
+    color: #c0c0c0 !important;
 }
 
 /* Radio buttons */
@@ -258,7 +296,7 @@ p, li, span, div {
     font-size: 0.82rem !important;
     text-transform: none !important;
     letter-spacing: normal !important;
-    color: #3d3a36 !important;
+    color: #c0c0c0 !important;
 }
 
 /* ── Buttons ────────────────────────────────────────────── */
@@ -268,30 +306,30 @@ p, li, span, div {
     font-weight: 500 !important;
     text-transform: uppercase;
     letter-spacing: 0.1em;
-    border: 1px solid #1a1a1a !important;
+    border: 1px solid #e0e0e0 !important;
     border-radius: 2px !important;
     background-color: transparent !important;
-    color: #1a1a1a !important;
+    color: #e0e0e0 !important;
     padding: 0.45rem 1.5rem !important;
     transition: all 0.15s ease;
 }
 
 .stButton button:hover {
-    background-color: #1a1a1a !important;
-    color: #faf9f6 !important;
+    background-color: #e0e0e0 !important;
+    color: #1a1a1a !important;
 }
 
 /* Primary button */
 .stButton button[kind="primary"],
 .stButton button[data-testid="stBaseButton-primary"] {
-    background-color: #1a1a1a !important;
-    color: #faf9f6 !important;
-    border-color: #1a1a1a !important;
+    background-color: #e0e0e0 !important;
+    color: #1a1a1a !important;
+    border-color: #e0e0e0 !important;
 }
 
 .stButton button[kind="primary"]:hover,
 .stButton button[data-testid="stBaseButton-primary"]:hover {
-    background-color: #3d3a36 !important;
+    background-color: #ffffff !important;
 }
 
 /* ── Alerts & status ────────────────────────────────────── */
@@ -308,23 +346,23 @@ p, li, span, div {
 
 /* ── Expander ───────────────────────────────────────────── */
 .stExpander {
-    border: 1px solid #e0ddd6 !important;
+    border: 1px solid #333333 !important;
     border-radius: 2px !important;
-    background-color: #ffffff;
+    background-color: #222222;
 }
 
 .stExpander summary {
     font-family: 'Inter', -apple-system, sans-serif !important;
     font-size: 0.82rem !important;
     font-weight: 400;
-    color: #6b6560;
+    color: #808080;
     text-transform: uppercase;
     letter-spacing: 0.06em;
 }
 
 /* ── Divider ────────────────────────────────────────────── */
 hr, .stDivider [data-testid="stDivider"] {
-    border-color: #e0ddd6 !important;
+    border-color: #333333 !important;
 }
 
 /* ── Markdown rendered in output areas ──────────────────── */
@@ -332,7 +370,7 @@ hr, .stDivider [data-testid="stDivider"] {
     font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif;
     font-size: 1rem;
     line-height: 1.7;
-    color: #1a1a1a;
+    color: #c0c0c0;
 }
 
 /* Draft/revision output gets extra readability treatment */
@@ -340,7 +378,7 @@ hr, .stDivider [data-testid="stDivider"] {
     font-size: 1.1rem !important;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #6b6560 !important;
+    color: #808080 !important;
     font-family: 'Inter', -apple-system, sans-serif !important;
     font-weight: 500 !important;
     margin-top: 1.5rem !important;
@@ -350,7 +388,7 @@ hr, .stDivider [data-testid="stDivider"] {
 .stSpinner > div {
     font-family: 'Inter', -apple-system, sans-serif !important;
     font-size: 0.82rem !important;
-    color: #6b6560 !important;
+    color: #808080 !important;
 }
 
 /* ── Scrollbar (subtle) ─────────────────────────────────── */
@@ -362,11 +400,26 @@ hr, .stDivider [data-testid="stDivider"] {
     background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-    background: #d4d0c8;
+    background: #333333;
     border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-    background: #b5b0a8;
+    background: #555555;
+}
+
+/* ── Dialog / modal ────────────────────────────────────── */
+[data-testid="stDialog"] [data-testid="stMarkdownContainer"] p {
+    color: #c0c0c0;
+}
+
+/* ── Form submit buttons ───────────────────────────────── */
+.stFormSubmitButton button {
+    font-family: 'Inter', -apple-system, sans-serif !important;
+    font-size: 0.75rem !important;
+    font-weight: 500 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    border-radius: 2px !important;
 }
 </style>
 """, unsafe_allow_html=True)
@@ -460,9 +513,16 @@ with st.sidebar:
 _apply_settings(get_settings())
 
 # ---------------------------------------------------------------------------
-# Title
+# Masthead header
 # ---------------------------------------------------------------------------
-st.markdown("# Writing Harness")
+_today = date.today().strftime("%A, %B %-d, %Y").upper()
+st.markdown(f"""
+<div class="masthead">
+    <hr class="rule-top">
+    <div class="date-line">{_today}</div>
+    <div class="title">Writing Harness</div>
+</div>
+""", unsafe_allow_html=True)
 
 # ---------------------------------------------------------------------------
 # Help dialog
@@ -481,7 +541,7 @@ in the scene, and physical constraints. This becomes the ground truth for
 drafting and linting.
 
 **Draft** — Generate prose from a scene file. The AI reads your seed text,
-story state, style rules, and retrieved lore, then writes 600–1200 words
+story state, style rules, and retrieved lore, then writes 600\u20131200 words
 continuing the scene. You can also draft compressed summaries for montage
 sequences. After generation you can quick-advance the state for the next
 scene.
@@ -510,8 +570,8 @@ or warnings). Validates YAML before saving.
 markdown inline and export to TXT, DOCX, or PDF.
 """)
 
-col_title, col_help = st.columns([10, 1])
-with col_help:
+_col_spacer, _col_help = st.columns([10, 1])
+with _col_help:
     if st.button("Help", type="secondary"):
         show_help()
 
