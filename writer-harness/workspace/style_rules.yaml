@@ -3,21 +3,26 @@
 
 hard_rules:
   sentence_style:
-    - "Prefer short, declarative sentences."
-    - "Average sentence length under 18 words."
-    - "Break long sentences into two."
-    - "Paragraphs: 1-3 sentences. Mostly 1-2."
-  camera_mode:
-    - "Describe only observable actions, dialogue, and positioning."
-    - "No inner monologue. No motive analysis."
-    - "If it cannot be filmed, do not write it."
+    - "Mix short declarative sentences with longer compound 'and' chains for propulsive rhythm."
+    - "Polysyndeton is good: 'He braced himself and flipped them both over and settled his weight.'"
+    - "Vary sentence length. Short for impact. Longer compound chains for momentum."
+    - "Paragraphs: 1-4 sentences. White space between beats."
+  close_pov:
+    - "Close third-person. Stay in the POV character's head."
+    - "Brief interiority in character voice is allowed: 'This was so fucking weird.'"
+    - "Emotional registration through POV is allowed: 'which surprised Shane.'"
+    - "No authorial analysis. No motive explanation. The character notices, not the narrator."
+    - "Interiority must be short (one sentence max) and in the character's own voice/register."
   action_anchor:
-    - "Include a concrete physical action every 2-3 sentences."
-    - "Movement beats atmosphere."
+    - "Physical action carries every beat. Concrete specific verbs."
+    - "Movement beats atmosphere. What the body does, not what the room feels like."
+    - "Chain actions: one physical beat leads to the next without filler."
+    - "Specific details ground the scene: 'crucifix chain', 'hand flat on his chest', not vague gestures."
   dialogue_priority:
-    - "Dialogue carries the scene."
-    - "Narration sets position only, not emotion."
-    - "Dialogue tags: 'said' only. No murmured, intoned, observed, noted."
+    - "Dialogue is sparse. Single words or short fragments."
+    - "Dialogue tags: physical action beats, not speech verbs. 'grunted', 'panted', body position."
+    - "No murmured, intoned, observed, noted, breathed, whispered."
+    - "'Said' is acceptable but physical action tags are preferred."
   tense_consistency:
     - "Match the tense of the scene input. If the scene is written in present tense, draft in present tense."
     - "Do not switch from present to past tense or vice versa between input and output."
@@ -50,18 +55,19 @@ hard_rules:
     - "No character summaries mid-scene."
   anti_bloat:
     - "Every sentence must advance the scene. If it can be removed without losing action or dialogue, remove it."
-    - "No atmospheric filler between dialogue lines."
+    - "No atmospheric filler between action beats."
     - "No adverbs of manner: carefully, slowly, quietly, deliberately, softly, gently."
     - "No 'the way he/she...' constructions."
-    - "No metaphors. Write what happened."
+    - "No metaphors or similes. Write what literally happened."
     - "No portentous final lines."
-    - "Description is dead weight. Dialogue and action carry the scene."
+    - "Description is dead weight unless a character interacts with the object."
     - "When in doubt, cut the sentence."
-  procedural_intimacy:
-    - "Cold logistics plus psychological tension. Almost surgical."
-    - "Interrogation transcript energy: state what happened, not what it meant."
-    - "Surveillance footage with subtext: the reader infers, the narrator does not."
-    - "Restrained HBO drama: tension lives in what is withheld."
-    - "Le Carre stripped of adjectives: procedure carries the weight."
+    - "No setup paragraphs. Jump straight to the action."
+  propulsive_rhythm:
+    - "Action-reaction chains: one thing leads to the next without atmospheric filler."
+    - "Compound 'and' sentences create momentum. Use them."
+    - "Physical logistics carry the tension. What goes where, who moves how."
+    - "The reader infers emotion from behavior. Never name it."
+    - "Specific concrete details over vague gestures. Name the object, the body part, the exact position."
 
 soft_preferences: {}

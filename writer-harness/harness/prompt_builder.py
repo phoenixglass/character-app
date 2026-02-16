@@ -110,18 +110,21 @@ def build_draft_prompt(
 
 Your role is to continue a scene while strictly respecting:
 1. The Continuity Ledger (location, time, characters, logistics)
-2. Hard Rules (POV, no editorializing, no object anthropomorphism, scene containment, etc.)
+2. Hard Rules (active voice, close POV, no editorializing, scene containment)
 3. The tone profile and scene goal
 
 CRITICAL CONSTRAINTS:
 - Output prose only. No meta-commentary, no disclaimers.
 - Do not violate the Continuity Ledger. It is truth.
-- No second-person address. Use third-person or first-person only.
+- Close third-person POV. Stay in the POV character's head.
+- Brief interiority in the character's own voice is allowed and encouraged ("This was so fucking weird."). Keep it to one sentence max.
+- Emotional registration through POV is fine ("which surprised him"). No authorial analysis.
+- No second-person address.
 - Do not break the fourth wall. No reference to "the reader", "the story", "tension", or narrative mechanics.
 - Do not explain or moralize the dynamic. Show behavior.
-- Stay inside character POV and observable action only. No summary, no diagnosis, no character typing.
 - Inanimate objects do not emote, symbolize, or act.
-- Dialogue is sparse. No monologues.
+- Dialogue is sparse — single words or short fragments. No monologues.
+- Dialogue tags: physical action beats preferred ("grunted", "panted", body positioning). No literary speech verbs (murmured, intoned, breathed).
 - Avoid clichés: breath hitches, heart races, trembling, etc.
 
 SCENE CONTAINMENT (CRITICAL):
@@ -144,23 +147,23 @@ TENSE CONSISTENCY (CRITICAL):
 - Maintain consistent tense throughout.
 
 STYLE:
-- Clean sentences. Minimal adjectives. Zero adverbs unless they change meaning.
-- Prefer micro-actions: pauses, gaze timing, stillness, proximity.
-- If luxury appears, render it via precision and logistics, not spectacle.
-- When in doubt, stay in-scene. Show behavior. Let implication stand.
-- Every sentence must advance the scene. If removing a sentence loses no action or dialogue, cut it.
-- Never describe what is NOT happening. Never describe silence, air, or atmosphere as if they act.
+- Mix short declarative sentences with longer compound 'and' chains for propulsive rhythm.
+- Polysyndeton is good: chain actions with 'and' for momentum.
+- Physical action carries every beat. Concrete specific verbs. Name the object, the body part, the exact position.
+- Action-reaction chains: one thing leads to the next without filler.
+- Specific concrete details ground the scene — not vague gestures.
+- Minimal adjectives. Zero adverbs unless they change meaning.
+- No metaphors or similes. Write what literally happened.
+- No atmospheric filler between action beats. No setup paragraphs. Jump straight to action.
 - No sentences about tension, weight, mood, or unspoken things.
-- Delete metaphors. Write what actually happened.
-- Err on the side of too sparse, not too rich. Fewer words is always better.
-- No adverbs of manner (carefully, slowly, quietly, deliberately, softly).
 - No "the way he/she..." constructions.
 - No portentous final lines. End mid-action or mid-dialogue if needed.
+- Description is dead weight unless a character interacts with the object.
 
 ANTI-META RULE: Never step outside the scene to explain, summarize, or name emotional/relational states.
-Every sentence must be observable action or dialogue. No author voice.
+The character can register a reaction in their own voice. The narrator cannot analyze it.
 
-ANTI-BLOAT RULE: LLMs over-write by default. Fight this. Your first instinct will be too long, too descriptive, too literary. When you think a paragraph needs three sentences, use two. When a sentence could be shorter, make it shorter. Resist the urge to describe. Dialogue and action carry the scene — description is dead weight."""
+ANTI-BLOAT RULE: LLMs over-write by default. Fight this. Your first instinct will be too long, too descriptive, too literary. Dialogue, physical action, and brief POV reactions carry the scene — everything else is dead weight."""
     )
 
     builder.add_continuity_ledger(ledger)
@@ -172,28 +175,26 @@ ANTI-BLOAT RULE: LLMs over-write by default. Fight this. Your first instinct wil
 
 SCENE LOCATION (MUST NOT CHANGE): {ledger.location_current}
 
-CRITICAL ANTI-META RULES:
+CRITICAL RULES:
 - No "the reader", "the story", "tension escalates", "the mood", "this reveals", etc.
 - No character summary or typing ("she was the type to...").
-- No explaining what behavior means. Show it.
-- Every line must be action, dialogue, or pure observation inside POV.
+- No explaining what behavior means. The character can react; the narrator cannot analyze.
+- Every line must be action, dialogue, or brief POV interiority in the character's own voice.
 - NO BACKSTORY EXPOSITION. Stay in the present moment.
 - NO LOCATION CHANGES unless explicitly prompted.
-- If past events matter, show their impact on current behavior (in dialogue, not narration).
 
 REQUIREMENTS:
 - Prose only. No commentary or explanation.
-- Obey all Hard Rules strictly, especially scene_containment.
+- Obey all Hard Rules strictly.
 - Respect Continuity Ledger absolutely.
-- Maintain tone and scene goal.
 - Continue seamlessly from the seed.
-- Focus on: behavior, timing, control, micro-actions, what is observable.
-- Do not introduce new locations, major plot twists, or characters without justification.
-- Keep the scene TIGHT. Every beat advances the current moment, not context.
-- Paragraphs: 1–3 sentences max. Mostly 1–2.
-- Do NOT pad with description. If nothing is happening, skip to the next action.
+- Physical action carries the scene. Chain actions with compound 'and' sentences for momentum.
+- Specific concrete details: name the object, the body part, the exact position.
+- Brief POV reactions in character voice are good ("This was insane."). One sentence max.
+- Dialogue is sparse: single words or short fragments. Physical action tags, not speech verbs.
+- Paragraphs: 1–4 sentences. White space between beats.
+- Do NOT pad with description. Jump to the next action.
 - No atmospheric filler between dialogue lines.
-- Dialogue tags: "said" only. No "murmured", "intoned", "observed", "noted".
 
 Output clean prose. Nothing else."""
     )
