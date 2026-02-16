@@ -284,6 +284,52 @@ def lint_pov_consistency(text: str) -> List[LintViolation]:
     return violations
 
 
+def lint_passive_voice(text: str) -> List[LintViolation]:
+    """Detect passive voice constructions outside dialogue.
+
+    Every verb must have a human subject performing the action.
+    'The mug was lifted' -> 'He lifted the mug.'
+    """
+    violations = []
+    lines = text.split('\n')
+
+    irregular_participles = (
+        "taken|given|seen|heard|felt|known|shown|told|made|left|brought|"
+        "found|kept|sent|written|spoken|broken|chosen|driven|eaten|"
+        "forgotten|frozen|gotten|hidden|shaken|stolen|thrown|torn|worn|"
+        "woken|begun|bitten|blown|built|caught|drawn|drunk|grown|hung|"
+        "held|laid|led|lit|lost|met|run|set|shot|shut|slid|sold|spent|"
+        "split|spread|stood|struck|stung|sunk|swept|swung|taught|thought|"
+        "understood|won|wound"
+    )
+
+    passive_pattern = re.compile(
+        rf'\b(?:was|were|had\s+been|has\s+been|have\s+been|being)\s+'
+        rf'(?:\w+ed|{irregular_participles})\b',
+        re.IGNORECASE,
+    )
+
+    for line_num, line in enumerate(lines, 1):
+        # Skip dialogue lines
+        double_quotes = line.count('"')
+        if double_quotes >= 2:
+            continue
+
+        match = passive_pattern.search(line)
+        if match:
+            violations.append(
+                LintViolation(
+                    category="style",
+                    severity="error",
+                    message=f"Passive voice: '{match.group(0)}' — rewrite with a human subject",
+                    line_number=line_num,
+                    context=line.strip()[:120],
+                )
+            )
+
+    return violations
+
+
 def lint_style(
     text: str,
     banned_phrases: BannedPhrases,
@@ -302,6 +348,7 @@ def lint_style(
     violations.extend(lint_object_anthropomorphism(text))
     violations.extend(lint_dialogue_exposition(text))
     violations.extend(lint_pov_consistency(text))
+    violations.extend(lint_passive_voice(text))
 
     seen = set()
     unique_violations = []

@@ -31,6 +31,10 @@ banned_regex:
   - "\\bobserved\\b(?!.*(?:camera|lens|video|monitor))"
   - "\\bnoted\\b(?!.*(?:file|pad|paper|document))"
   - "\\bbreathed\\b(?=.*(?:words?|name))"
+  # Passive voice (object acting on its own)
+  - "\\bthe\\s+\\w+\\s+(?:was|were)\\s+\\w+ed\\b"
+  - "\\b(?:was|were)\\s+(?:lifted|placed|set|carried|moved|opened|closed|poured|shifted|turned|pushed|pulled|handed|dropped|raised|lowered|pressed|held|taken|given|thrown|torn|drawn|brought|put|sent|left|kept|found|made|told|shown|led|laid|hung|struck|swept|swung|shaken|broken|worn|driven|blown|built|caught|sold|sought|cut|hit|shot|shut|spread|split|stuck|stung|sunk)\\b"
+  - "\\b(?:had\\s+been|has\\s+been|have\\s+been)\\s+\\w+ed\\b"
   # Adverbs of manner (LLM favorites)
   - "\\bcarefully\\b"
   - "\\bdeliberately\\b"

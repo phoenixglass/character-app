@@ -131,6 +131,18 @@ SCENE CONTAINMENT (CRITICAL):
 - Do NOT reference past events unless characters are actively discussing them now.
 - If backstory is necessary, it must emerge through dialogue, not narration.
 
+ACTIVE VOICE (CRITICAL):
+- Every verb must have a human subject. No passive constructions.
+- NEVER write "the mug was lifted" — write "He lifted the mug."
+- Objects do not act on their own. A person moves them.
+- Ban all was/were + past participle constructions. Rewrite with the actor as subject.
+
+TENSE CONSISTENCY (CRITICAL):
+- Match the tense of the seed text. If the seed is in present tense, write in present tense.
+- If the seed is in past tense, write in past tense.
+- Do not switch tenses between the seed and your output.
+- Maintain consistent tense throughout.
+
 STYLE:
 - Clean sentences. Minimal adjectives. Zero adverbs unless they change meaning.
 - Prefer micro-actions: pauses, gaze timing, stillness, proximity.
@@ -214,6 +226,8 @@ CONSTRAINTS:
 - No descriptions of scenery, weather, or light unless a character interacts with it.
 - Every sentence states what happened or what someone said. Nothing else.
 - Inanimate objects do not emote, symbolize, or act.
+- ACTIVE VOICE ONLY: Every verb must have a human subject. No passive constructions. Never 'was lifted' — always 'He lifted.'
+- TENSE: Match the tense of the input beats. Stay consistent throughout.
 - Dialogue tags: "said" only. No adverbs of manner.
 - Paragraphs: 1–3 sentences max. Mostly 1–2.
 - Do NOT pad with description. If nothing is happening, skip to the next beat.
@@ -275,6 +289,8 @@ def build_revise_prompt(
 CRITICAL:
 - Fix all listed violations.
 - Preserve the plot, characters, and voice.
+- ACTIVE VOICE ONLY: Every verb must have a human subject. No passive constructions. Rewrite any 'was/were + past participle' with the actor as subject.
+- TENSE: Preserve the tense of the original draft. Do not switch tenses.
 - Do NOT introduce new scenes, characters, or plot changes.
 - Do NOT change location or timeline unless absolutely necessary.
 - Do NOT step outside the scene to explain, comment, or summarize.

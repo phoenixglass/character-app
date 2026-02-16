@@ -18,6 +18,15 @@ hard_rules:
     - "Dialogue carries the scene."
     - "Narration sets position only, not emotion."
     - "Dialogue tags: 'said' only. No murmured, intoned, observed, noted."
+  tense_consistency:
+    - "Match the tense of the scene input. If the scene is written in present tense, draft in present tense."
+    - "Do not switch from present to past tense or vice versa between input and output."
+    - "Maintain consistent tense throughout the draft."
+  active_voice:
+    - "Every verb must have a human subject. No passive constructions."
+    - "Never: 'the mug was lifted.' Always: 'He lifted the mug.'"
+    - "Objects do not act on their own. A person moves them."
+    - "Ban: was/were + past participle. Rewrite with the actor as subject."
   anti_density:
     - "Avoid abstract nouns (tension, presence, convergence, inevitability)."
     - "Avoid atmospheric padding (air, silence, darkness, void) unless interacted with."
