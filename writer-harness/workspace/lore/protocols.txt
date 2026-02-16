@@ -1,0 +1,108 @@
+Operational Protocols
+
+About high-value acquisition protocol:
+Targets are moved using compartmentalized assets with no direct link to central command.
+Multiple transport methods are layered to obscure origin and destination.
+Operational participants know only their specific segment.
+Timing windows are selected to minimize surveillance density.
+Contingencies exist for extraction failure at every stage.
+No operation relies on a single point of success.
+Official channels are bypassed unless plausible cover is required.
+Evidence of coercion is minimized in favor of ambiguity.
+After-action traces are erased within hours.
+
+About containment protocol:
+High-value individuals are housed in comfort conditions to reduce resistance.
+Surveillance is continuous but discreet.
+Access is controlled through layered clearance rather than physical barriers alone.
+Communication channels are monitored without appearing restricted.
+Isolation is calibrated to prevent panic or rebellion.
+Environmental stability is maintained to distort time perception.
+Movement permissions are framed as privileges rather than rights.
+Direct confrontation is avoided unless necessary.
+
+About internal communication protocol:
+Sensitive information is conveyed verbally whenever possible.
+Written records are minimized or deliberately vague.
+Instructions are framed as suggestions to preserve deniability.
+Redundant confirmation is required for irreversible actions.
+Silence may function as approval.
+Disagreement is expressed through alternative proposals rather than refusal.
+Urgency is communicated through timing rather than tone.
+Information is distributed on a need-to-know basis only.
+
+About denial protocol:
+All operations must have a plausible alternative explanation.
+Public narratives are prepared before actions occur.
+Contradictory information is released to dilute certainty.
+Responsibility is diffused across multiple actors.
+Official responses emphasize confusion rather than justification.
+Evidence is reframed rather than directly refuted.
+Outrage cycles are allowed to dissipate naturally.
+Long-term memory of events is expected to fade.
+
+Security Protocols
+
+About perimeter security protocol:
+Outer defenses are visible; inner defenses are concealed.
+Movement is tracked continuously within secure zones.
+Security personnel rotate to prevent familiarity.
+Routes are varied to avoid pattern detection.
+Electronic surveillance supplements physical presence.
+Emergency lockdown procedures override all other commands.
+Access points are designed to funnel movement.
+Escape routes exist but are restricted.
+
+About personal protection protocol:
+Close protection operates without visible display unless necessary.
+Food and drink are verified before consumption.
+Sleeping locations vary unpredictably.
+Travel plans are disclosed only shortly before execution.
+Medical support remains on standby at all times.
+Communication devices are monitored for interference.
+Potential threats are evaluated continuously.
+Trust is treated as a vulnerability.
+
+Behavioral Protocols
+
+About authority protocol:
+Direct orders are rare and used only for decisive moments.
+Most directives are implied rather than stated.
+Subordinates anticipate needs rather than await instruction.
+Failure to act may be interpreted as disloyalty.
+Initiative is permitted only within understood boundaries.
+Correction is delivered privately.
+Public unity is mandatory.
+Ambiguity preserves flexibility.
+
+About interrogation protocol:
+Questions are layered to test consistency.
+Silence is used as a pressure tool.
+Contradictory information may be presented deliberately.
+Emotional responses are monitored for leverage points.
+Concessions are framed as voluntary.
+Time is used to erode resistance.
+Physical coercion is avoided when psychological methods suffice.
+Outcomes prioritize usable information over confession.
+
+Narrative-Specific Protocols (the secret sauce for your engine)
+
+About proximity protocol between adversarial individuals:
+Physical distance reflects current power balance.
+Movement toward exits signals withdrawal of engagement.
+Shared space implies temporary ceasefire.
+Touch is a deliberate escalation, not an accident.
+Objects between individuals function as barriers.
+Eye contact duration indicates dominance or concession.
+Silence may represent negotiation rather than hostility.
+Departure order carries symbolic meaning.
+
+About private meeting protocol:
+Rooms are selected to control acoustics and visibility.
+Seating positions establish hierarchy before conversation begins.
+Refreshments signal duration expectations.
+Interruptions are minimized by design.
+Exit routes are pre-planned.
+Documentation is avoided unless required.
+Third-party presence alters tone and content.
+Lighting is adjusted to reduce visual tells.
