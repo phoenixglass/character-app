@@ -794,7 +794,7 @@ with tab_draft:
             with col_d2:
                 no_lore = st.checkbox("Disable lore retrieval")
 
-            if st.button("Draft scene"):
+            if st.button("Draft scene", type="primary"):
                 if not st.session_state.get("api_key"):
                     st.error("Enter your API key in the sidebar first.")
                 else:
@@ -960,7 +960,7 @@ with tab_draft:
         with col_s2:
             no_lore_s = st.checkbox("Disable lore retrieval", key="summary_no_lore")
 
-        if st.button("Generate summary"):
+        if st.button("Generate summary", type="primary"):
             if not st.session_state.get("api_key"):
                 st.error("Enter your API key in the sidebar first.")
             elif not beats.strip():
@@ -1027,7 +1027,7 @@ with tab_revise:
         with st.expander("Preview draft"):
             st.markdown(draft_choice.read_text(encoding="utf-8", errors="replace"))
 
-        if st.button("Revise draft"):
+        if st.button("Revise draft", type="primary"):
             if not st.session_state.get("api_key"):
                 st.error("Enter your API key in the sidebar first.")
             else:
@@ -1291,7 +1291,7 @@ with tab_lint:
         else:
             st.info("No files in workspace yet.")
 
-    if st.button("Run lint") and text_to_lint:
+    if st.button("Run lint", type="primary") and text_to_lint:
         state_path = WORKSPACE_ROOT / "state.yaml"
         ledger = load_continuity_ledger(state_path)
 
