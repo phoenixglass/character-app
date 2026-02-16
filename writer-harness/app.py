@@ -50,7 +50,7 @@ if not all(p.exists() for p in _required):
     create_workspace(WORKSPACE_ROOT)
 
 # ---------------------------------------------------------------------------
-# Editorial CSS — dark grayscale editorial
+# Editorial CSS — light grayscale editorial
 # ---------------------------------------------------------------------------
 st.markdown("""
 <style>
@@ -58,7 +58,7 @@ st.markdown("""
 
 /* ── Global ─────────────────────────────────────────────── */
 .stApp {
-    background-color: #1a1a1a;
+    background-color: #ffffff;
 }
 
 /* Main content area — tighter max-width for readability */
@@ -74,7 +74,7 @@ st.markdown("""
 .masthead {
     text-align: center;
     padding: 1.25rem 0 0.75rem 0;
-    border-bottom: 2px solid #e0e0e0;
+    border-bottom: 2px solid #1a1a1a;
     margin-bottom: 1.25rem;
 }
 .masthead .date-line {
@@ -83,21 +83,21 @@ st.markdown("""
     font-weight: 400;
     text-transform: uppercase;
     letter-spacing: 0.15em;
-    color: #808080;
+    color: #888888;
     margin-bottom: 0.35rem;
 }
 .masthead .title {
     font-family: 'Playfair Display', Georgia, serif;
     font-size: 2.4rem;
     font-weight: 700;
-    color: #e0e0e0;
+    color: #1a1a1a;
     letter-spacing: 0.04em;
     line-height: 1.1;
     margin: 0;
 }
 .masthead .rule-top {
     border: none;
-    border-top: 1px solid #333333;
+    border-top: 1px solid #d0d0d0;
     margin: 0 0 0.5rem 0;
 }
 
@@ -105,24 +105,23 @@ st.markdown("""
 
 /* Page title area */
 .stApp header {
-    background-color: #1a1a1a !important;
-    border-bottom: 1px solid #2a2a2a;
+    background-color: #ffffff !important;
+    border-bottom: 1px solid #e0e0e0;
 }
 
 /* All headings: editorial serif */
 h1, h2, h3 {
     font-family: 'Playfair Display', Georgia, 'Times New Roman', serif !important;
-    color: #e0e0e0 !important;
+    color: #1a1a1a !important;
     font-weight: 500 !important;
     letter-spacing: -0.01em;
 }
 
 h1 {
     font-size: 2rem !important;
-    border-bottom: 2px solid #e0e0e0;
+    border-bottom: 2px solid #1a1a1a;
     padding-bottom: 0.5rem;
     margin-bottom: 1.5rem !important;
-    color: #e0e0e0 !important;
 }
 
 h2, [data-testid="stSubheader"] {
@@ -130,7 +129,7 @@ h2, [data-testid="stSubheader"] {
     font-weight: 500 !important;
     margin-top: 0.25rem !important;
     margin-bottom: 0.75rem !important;
-    color: #cccccc !important;
+    color: #2a2a2a !important;
 }
 
 h4 {
@@ -139,23 +138,23 @@ h4 {
     font-weight: 500 !important;
     text-transform: uppercase !important;
     letter-spacing: 0.1em !important;
-    color: #808080 !important;
+    color: #777777 !important;
     margin-top: 1.5rem !important;
     margin-bottom: 0.5rem !important;
-    border-bottom: 1px solid #2a2a2a;
+    border-bottom: 1px solid #e0e0e0;
     padding-bottom: 0.35rem;
 }
 
 /* Body text */
 p, li, span, div {
     font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif;
-    color: #c0c0c0;
+    color: #2a2a2a;
 }
 
 /* Captions and small text */
 .stCaption, [data-testid="stCaptionContainer"] {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
-    color: #707070 !important;
+    color: #888888 !important;
     font-size: 0.78rem !important;
     letter-spacing: 0.01em;
 }
@@ -163,7 +162,7 @@ p, li, span, div {
 /* ── Tabs ───────────────────────────────────────────────── */
 .stTabs [data-baseweb="tab-list"] {
     gap: 0;
-    border-bottom: 1px solid #333333;
+    border-bottom: 1px solid #d0d0d0;
     background: transparent;
     padding: 0;
 }
@@ -174,7 +173,7 @@ p, li, span, div {
     font-weight: 400;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #707070;
+    color: #888888;
     padding: 0.65rem 1.25rem;
     border: none;
     background: transparent !important;
@@ -183,20 +182,20 @@ p, li, span, div {
 }
 
 .stTabs [data-baseweb="tab"]:hover {
-    color: #e0e0e0;
+    color: #1a1a1a;
     background: transparent !important;
 }
 
 .stTabs [aria-selected="true"] {
-    color: #e0e0e0 !important;
+    color: #1a1a1a !important;
     font-weight: 500;
-    border-bottom: 2px solid #e0e0e0 !important;
+    border-bottom: 2px solid #1a1a1a !important;
     background: transparent !important;
 }
 
 /* Tab highlight bar */
 .stTabs [data-baseweb="tab-highlight"] {
-    background-color: #e0e0e0 !important;
+    background-color: #1a1a1a !important;
 }
 
 /* Tab panel */
@@ -206,8 +205,8 @@ p, li, span, div {
 
 /* ── Sidebar ────────────────────────────────────────────── */
 [data-testid="stSidebar"] {
-    background-color: #222222 !important;
-    border-right: 1px solid #333333;
+    background-color: #f5f5f5 !important;
+    border-right: 1px solid #d0d0d0;
 }
 
 [data-testid="stSidebar"] h1,
@@ -218,11 +217,11 @@ p, li, span, div {
     text-transform: uppercase;
     letter-spacing: 0.08em;
     font-weight: 500 !important;
-    color: #cccccc !important;
+    color: #2a2a2a !important;
 }
 
 [data-testid="stSidebar"] .stDivider {
-    border-color: #333333;
+    border-color: #d0d0d0;
 }
 
 /* ── Form elements ──────────────────────────────────────── */
@@ -230,15 +229,15 @@ p, li, span, div {
 .stTextInput input, .stTextArea textarea, .stSelectbox [data-baseweb="select"] {
     font-family: 'Source Serif 4', Georgia, serif !important;
     font-size: 0.9rem !important;
-    background-color: #222222 !important;
-    border: 1px solid #333333 !important;
+    background-color: #ffffff !important;
+    border: 1px solid #c0c0c0 !important;
     border-radius: 2px !important;
-    color: #c0c0c0 !important;
+    color: #2a2a2a !important;
     transition: border-color 0.15s ease;
 }
 
 .stTextInput input:focus, .stTextArea textarea:focus {
-    border-color: #e0e0e0 !important;
+    border-color: #1a1a1a !important;
     box-shadow: none !important;
 }
 
@@ -248,7 +247,7 @@ p, li, span, div {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
     font-size: 0.75rem !important;
     font-weight: 400 !important;
-    color: #808080 !important;
+    color: #777777 !important;
     text-transform: uppercase;
     letter-spacing: 0.06em;
 }
@@ -257,25 +256,25 @@ p, li, span, div {
 .stNumberInput input {
     font-family: 'Inter', -apple-system, sans-serif !important;
     font-size: 0.9rem !important;
-    background-color: #222222 !important;
-    border: 1px solid #333333 !important;
+    background-color: #ffffff !important;
+    border: 1px solid #c0c0c0 !important;
     border-radius: 2px !important;
-    color: #c0c0c0 !important;
+    color: #2a2a2a !important;
 }
 
 /* Selectbox dropdown */
 .stSelectbox [data-baseweb="select"] > div {
-    background-color: #222222 !important;
+    background-color: #ffffff !important;
     border-radius: 2px !important;
 }
 
 /* Slider */
 .stSlider [data-baseweb="slider"] [role="slider"] {
-    background-color: #e0e0e0 !important;
+    background-color: #1a1a1a !important;
 }
 .stSlider [data-testid="stThumbValue"] {
     font-family: 'Inter', sans-serif !important;
-    color: #c0c0c0 !important;
+    color: #2a2a2a !important;
 }
 
 /* Checkbox */
@@ -284,7 +283,7 @@ p, li, span, div {
     font-size: 0.82rem !important;
     text-transform: none !important;
     letter-spacing: normal !important;
-    color: #c0c0c0 !important;
+    color: #3a3a3a !important;
 }
 
 /* Radio buttons */
@@ -296,40 +295,60 @@ p, li, span, div {
     font-size: 0.82rem !important;
     text-transform: none !important;
     letter-spacing: normal !important;
-    color: #c0c0c0 !important;
+    color: #3a3a3a !important;
 }
 
 /* ── Buttons ────────────────────────────────────────────── */
+/* Secondary (outline) buttons: dark border + dark text on white */
 .stButton button {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
     font-size: 0.75rem !important;
     font-weight: 500 !important;
     text-transform: uppercase;
     letter-spacing: 0.1em;
-    border: 1px solid #e0e0e0 !important;
+    border: 1px solid #1a1a1a !important;
     border-radius: 2px !important;
-    background-color: transparent !important;
-    color: #e0e0e0 !important;
+    background-color: #ffffff !important;
+    color: #1a1a1a !important;
     padding: 0.45rem 1.5rem !important;
     transition: all 0.15s ease;
 }
 
 .stButton button:hover {
-    background-color: #e0e0e0 !important;
-    color: #1a1a1a !important;
+    background-color: #1a1a1a !important;
+    color: #ffffff !important;
 }
 
-/* Primary button */
+/* Primary buttons: solid dark bg, white text — high contrast */
 .stButton button[kind="primary"],
 .stButton button[data-testid="stBaseButton-primary"] {
-    background-color: #e0e0e0 !important;
-    color: #1a1a1a !important;
-    border-color: #e0e0e0 !important;
+    background-color: #1a1a1a !important;
+    color: #ffffff !important;
+    border-color: #1a1a1a !important;
 }
 
 .stButton button[kind="primary"]:hover,
 .stButton button[data-testid="stBaseButton-primary"]:hover {
-    background-color: #ffffff !important;
+    background-color: #333333 !important;
+    color: #ffffff !important;
+}
+
+/* Form submit buttons: match primary style */
+.stFormSubmitButton button {
+    font-family: 'Inter', -apple-system, sans-serif !important;
+    font-size: 0.75rem !important;
+    font-weight: 500 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    border-radius: 2px !important;
+    background-color: #1a1a1a !important;
+    color: #ffffff !important;
+    border-color: #1a1a1a !important;
+}
+
+.stFormSubmitButton button:hover {
+    background-color: #333333 !important;
+    color: #ffffff !important;
 }
 
 /* ── Alerts & status ────────────────────────────────────── */
@@ -346,23 +365,23 @@ p, li, span, div {
 
 /* ── Expander ───────────────────────────────────────────── */
 .stExpander {
-    border: 1px solid #333333 !important;
+    border: 1px solid #d0d0d0 !important;
     border-radius: 2px !important;
-    background-color: #222222;
+    background-color: #fafafa;
 }
 
 .stExpander summary {
     font-family: 'Inter', -apple-system, sans-serif !important;
     font-size: 0.82rem !important;
     font-weight: 400;
-    color: #808080;
+    color: #777777;
     text-transform: uppercase;
     letter-spacing: 0.06em;
 }
 
 /* ── Divider ────────────────────────────────────────────── */
 hr, .stDivider [data-testid="stDivider"] {
-    border-color: #333333 !important;
+    border-color: #d0d0d0 !important;
 }
 
 /* ── Markdown rendered in output areas ──────────────────── */
@@ -370,7 +389,7 @@ hr, .stDivider [data-testid="stDivider"] {
     font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif;
     font-size: 1rem;
     line-height: 1.7;
-    color: #c0c0c0;
+    color: #2a2a2a;
 }
 
 /* Draft/revision output gets extra readability treatment */
@@ -378,7 +397,7 @@ hr, .stDivider [data-testid="stDivider"] {
     font-size: 1.1rem !important;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #808080 !important;
+    color: #777777 !important;
     font-family: 'Inter', -apple-system, sans-serif !important;
     font-weight: 500 !important;
     margin-top: 1.5rem !important;
@@ -388,7 +407,7 @@ hr, .stDivider [data-testid="stDivider"] {
 .stSpinner > div {
     font-family: 'Inter', -apple-system, sans-serif !important;
     font-size: 0.82rem !important;
-    color: #808080 !important;
+    color: #777777 !important;
 }
 
 /* ── Scrollbar (subtle) ─────────────────────────────────── */
@@ -400,26 +419,16 @@ hr, .stDivider [data-testid="stDivider"] {
     background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-    background: #333333;
+    background: #c0c0c0;
     border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-    background: #555555;
+    background: #999999;
 }
 
 /* ── Dialog / modal ────────────────────────────────────── */
 [data-testid="stDialog"] [data-testid="stMarkdownContainer"] p {
-    color: #c0c0c0;
-}
-
-/* ── Form submit buttons ───────────────────────────────── */
-.stFormSubmitButton button {
-    font-family: 'Inter', -apple-system, sans-serif !important;
-    font-size: 0.75rem !important;
-    font-weight: 500 !important;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    border-radius: 2px !important;
+    color: #2a2a2a;
 }
 </style>
 """, unsafe_allow_html=True)
