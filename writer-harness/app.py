@@ -430,6 +430,61 @@ hr, .stDivider [data-testid="stDivider"] {
 [data-testid="stDialog"] [data-testid="stMarkdownContainer"] p {
     color: #2a2a2a;
 }
+
+/* ── Force all Streamlit text to dark on white ────────── */
+/* Catch-all: override Streamlit default dark-mode text colors */
+.stApp, .stApp .main, .stApp [data-testid="stAppViewContainer"],
+.stApp [data-testid="stVerticalBlock"],
+.stApp [data-testid="stHorizontalBlock"] {
+    color: #2a2a2a !important;
+}
+
+/* Tab panels — make sure all children render dark text */
+.stTabs [data-baseweb="tab-panel"] p,
+.stTabs [data-baseweb="tab-panel"] span,
+.stTabs [data-baseweb="tab-panel"] li,
+.stTabs [data-baseweb="tab-panel"] div,
+.stTabs [data-baseweb="tab-panel"] code {
+    color: #2a2a2a !important;
+}
+
+/* Markdown containers everywhere */
+[data-testid="stMarkdownContainer"],
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stMarkdownContainer"] span,
+[data-testid="stMarkdownContainer"] li,
+[data-testid="stMarkdownContainer"] code,
+[data-testid="stMarkdownContainer"] blockquote {
+    color: #2a2a2a !important;
+}
+
+/* Info / status boxes keep their own colours but dark-text fallback */
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] span {
+    color: inherit !important;
+}
+
+/* Selectbox selected value text */
+.stSelectbox [data-baseweb="select"] span {
+    color: #2a2a2a !important;
+}
+
+/* Download button: dark bg, white text for good contrast */
+.stDownloadButton button {
+    font-family: 'Inter', -apple-system, sans-serif !important;
+    font-size: 0.75rem !important;
+    font-weight: 500 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    background-color: #1a1a1a !important;
+    color: #ffffff !important;
+    border: 1px solid #1a1a1a !important;
+    border-radius: 2px !important;
+}
+.stDownloadButton button:hover {
+    background-color: #333333 !important;
+    color: #ffffff !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
