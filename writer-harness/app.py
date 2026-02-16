@@ -25,7 +25,6 @@ from harness.lint.rules import load_style_rules, load_banned_phrases
 from harness.lint.style import lint_style
 from harness.lint.continuity import lint_continuity
 from harness.cli import create_workspace
-from harness.export import to_txt, to_docx, to_pdf
 
 # ---------------------------------------------------------------------------
 # Page config
@@ -1297,31 +1296,39 @@ with tab_outputs:
 
         st.divider()
 
-        _exp_fmt = st.radio(
-            "Export format", ["txt", "docx", "pdf"],
-            horizontal=True, key="export_fmt",
-        )
+        try:
+            from harness.export import to_txt, to_docx, to_pdf
 
-        if _exp_fmt == "txt":
-            _exp_data = to_txt(_out_text)
-            _exp_mime = "text/plain"
-            _exp_ext = "txt"
-        elif _exp_fmt == "docx":
-            _exp_data = to_docx(_out_text, title=_out_stem)
-            _exp_mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            _exp_ext = "docx"
-        else:
-            _exp_data = to_pdf(_out_text, title=_out_stem)
-            _exp_mime = "application/pdf"
-            _exp_ext = "pdf"
+            _exp_fmt = st.radio(
+                "Export format", ["txt", "docx", "pdf"],
+                horizontal=True, key="export_fmt",
+            )
 
-        st.download_button(
-            label=f"Download as .{_exp_ext}",
-            data=_exp_data,
-            file_name=f"{_out_stem}.{_exp_ext}",
-            mime=_exp_mime,
-            key="export_btn",
-        )
+            if _exp_fmt == "txt":
+                _exp_data = to_txt(_out_text)
+                _exp_mime = "text/plain"
+                _exp_ext = "txt"
+            elif _exp_fmt == "docx":
+                _exp_data = to_docx(_out_text, title=_out_stem)
+                _exp_mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                _exp_ext = "docx"
+            else:
+                _exp_data = to_pdf(_out_text, title=_out_stem)
+                _exp_mime = "application/pdf"
+                _exp_ext = "pdf"
+
+            st.download_button(
+                label=f"Download as .{_exp_ext}",
+                data=_exp_data,
+                file_name=f"{_out_stem}.{_exp_ext}",
+                mime=_exp_mime,
+                key="export_btn",
+            )
+        except ImportError:
+            st.warning(
+                "Export requires `python-docx` and `reportlab`. "
+                "Install them with: `pip install python-docx reportlab`"
+            )
 
         st.divider()
         st.markdown(_out_text)
