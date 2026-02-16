@@ -464,6 +464,57 @@ _apply_settings(get_settings())
 st.markdown("# Writing Harness")
 
 # ---------------------------------------------------------------------------
+# Help dialog
+# ---------------------------------------------------------------------------
+@st.dialog("How to use the Writing Harness", width="large")
+def show_help():
+    st.markdown("""
+**New Scene** — Create and edit scene files. Each scene gets a numbered
+markdown file pre-filled with your current story state (location, time,
+characters present). Write your seed text here — the starting material
+the AI will continue from.
+
+**Advance State** — Update your story's continuity ledger after each scene.
+Change location, time of day, who's present, relationship status, objects
+in the scene, and physical constraints. This becomes the ground truth for
+drafting and linting.
+
+**Draft** — Generate prose from a scene file. The AI reads your seed text,
+story state, style rules, and retrieved lore, then writes 600–1200 words
+continuing the scene. You can also draft compressed summaries for montage
+sequences. After generation you can quick-advance the state for the next
+scene.
+
+**Revise** — Run a generated draft back through the AI with its lint
+violations attached. The revision pass fixes style and continuity errors
+while preserving your scene. Saves the polished output as a new file.
+
+**World** — Manage your story bible. Three sections: **Lore** (general
+world-building notes), **Characters** (profiles auto-retrieved by name
+during drafting), and **Locations** (descriptions auto-retrieved by
+keyword). Create, edit, and delete entries here.
+
+**Lint** — Check any text against your style rules and continuity state
+without generating new content. Paste text or pick a file. Shows style
+violations (banned phrases, passive voice, meta-narrative, etc.) and
+continuity violations (wrong location, missing characters, time
+mismatches) side by side.
+
+**Config** — Edit the three core YAML files directly: `state.yaml`
+(continuity ledger), `style_rules.yaml` (hard rules and preferences),
+and `banned_phrases.yaml` (regex patterns that trigger lint errors
+or warnings). Validates YAML before saving.
+
+**Outputs** — Browse all generated drafts and summaries. Preview the
+markdown inline and export to TXT, DOCX, or PDF.
+""")
+
+col_title, col_help = st.columns([10, 1])
+with col_help:
+    if st.button("Help", type="secondary"):
+        show_help()
+
+# ---------------------------------------------------------------------------
 # Tabs
 # ---------------------------------------------------------------------------
 (
