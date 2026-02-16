@@ -9,7 +9,8 @@ from pathlib import Path
 # Bootstrap: resolve workspace root BEFORE importing harness internals so the
 # settings singleton picks up any env-var override we set here.
 # ---------------------------------------------------------------------------
-WORKSPACE_ROOT = Path(os.environ.get("WORKSPACE_ROOT", "./workspace"))
+_default_workspace = Path(__file__).resolve().parent / "workspace"
+WORKSPACE_ROOT = Path(os.environ.get("WORKSPACE_ROOT", str(_default_workspace)))
 os.environ.setdefault("WORKSPACE_ROOT", str(WORKSPACE_ROOT))
 
 from harness.config import Settings
