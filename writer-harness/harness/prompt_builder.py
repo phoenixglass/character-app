@@ -77,7 +77,7 @@ class PromptBuilder:
         return self
 
     def build(self) -> str:
-        """Assemble final prompt."""
+        """Assemble final prompt (legacy: everything in one string)."""
         prompt = ""
         order = [
             "SYSTEM",
@@ -89,12 +89,38 @@ class PromptBuilder:
             "SEED",
             "TASK",
         ]
-
         for key in order:
             if key in self.sections:
                 prompt += f"\n## {key}\n\n{self.sections[key]}\n"
-
         return prompt
+
+    def build_split(self) -> tuple:
+        """Return (system_message, user_message) for proper role separation.
+
+        System message gets SYSTEM + STYLE_RULES (binding instructions).
+        User message gets everything else (scene data, task).
+        """
+        system = self.sections.get("SYSTEM", "")
+
+        # Style rules go in system message — these are binding instructions
+        if "STYLE_RULES" in self.sections:
+            system += f"\n\n{self.sections['STYLE_RULES']}"
+
+        user = ""
+        user_order = [
+            "CONTINUITY_LEDGER",
+            "VIOLATIONS",
+            "DRAFT_TEXT",
+            "LORE",
+            "SEED",
+            "TASK",
+        ]
+
+        for key in user_order:
+            if key in self.sections:
+                user += f"\n## {key}\n\n{self.sections[key]}\n"
+
+        return system.strip(), user.strip()
 
 
 def build_draft_prompt(
@@ -174,7 +200,15 @@ STYLE:
 ANTI-META RULE: Never step outside the scene to explain, summarize, or name emotional/relational states.
 The character can register a reaction in their own voice. The narrator cannot analyze it.
 
-ANTI-BLOAT RULE: LLMs over-write by default. Fight this. Your first instinct will be too long, too descriptive, too literary. Dialogue, physical action, and brief POV reactions carry the scene — everything else is dead weight."""
+ANTI-BLOAT RULE: LLMs over-write by default. Fight this. Your first instinct will be too long, too descriptive, too literary. Dialogue, physical action, and brief POV reactions carry the scene — everything else is dead weight.
+
+NEGATIVE EXAMPLE — NEVER write like this:
+"The office remains sterile and controlled, each detail purposeful, each necessity already serving its predetermined function. Each impression, echo, and consequence boils down to a familiar decision patina—the same brittle veneer hardening around his resolve. Dusk slides in unnoticed when the file comes to an end."
+This is WRONG because: passive atmospheric filler, objects acting on their own ("dusk slides in"), abstract nouns doing nothing ("decision patina"), sentences that mean nothing. Every word is wasted.
+
+POSITIVE EXAMPLE — write like this:
+"He put both hands on the desk and pushed himself up. The phone rang. He picked it up, listened, set it back down. 'Get the plane ready,' he said. Patrushev looked up from his file. 'When?' 'Tonight.'"
+This is RIGHT because: human subjects, active verbs, concrete actions, sparse dialogue, no filler."""
     )
 
     builder.add_continuity_ledger(ledger)
@@ -209,7 +243,7 @@ REQUIREMENTS:
 
 Output clean prose. Nothing else."""
     )
-    return builder.build()
+    return builder.build_split()
 
 
 def build_summary_prompt(
@@ -283,7 +317,7 @@ RULES:
 - End at the final destination.
 - Prose only. No headers, no bullet points, no commentary."""
     )
-    return builder.build()
+    return builder.build_split()
 
 
 def build_revise_prompt(
@@ -343,4 +377,4 @@ Fix violations by rewriting prose only. Stay inside the scene. Stay inside chara
 
 Output the revised prose only. No commentary."""
     )
-    return builder.build()
+    return builder.build_split()

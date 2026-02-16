@@ -3,7 +3,7 @@ import yaml
 
 import harness.config as _cfg
 from harness.models import ContinuityLedger
-from harness.prompt_builder import build_draft_prompt, build_summary_prompt
+from harness.prompt_builder import build_draft_prompt, build_summary_prompt, build_revise_prompt
 from harness.providers import get_provider
 from harness.lore.retrieve import retrieve_lore, extract_keywords
 from harness.lint.rules import load_style_rules, load_banned_phrases
@@ -77,7 +77,7 @@ def draft_scene(
         lore_dir = workspace_root / "lore"
         lore_snippets = retrieve_lore(keywords, lore_dir, top_k=lore_k)
 
-    prompt = build_draft_prompt(ledger, rules, seed_text, lore_snippets)
+    system_msg, user_msg = build_draft_prompt(ledger, rules, seed_text, lore_snippets)
 
     _cfg.settings.validate_provider()
     provider = get_provider(
@@ -85,10 +85,28 @@ def draft_scene(
         _cfg.settings.anthropic_api_key or _cfg.settings.openai_api_key,
         _cfg.settings.model_name,
     )
-    draft_text = provider.generate(prompt, max_tokens=_cfg.settings.max_tokens)
+    draft_text = provider.generate(
+        user_msg, max_tokens=_cfg.settings.max_tokens,
+        system=system_msg, temperature=0.7,
+    )
 
     style_violations = lint_style(draft_text, banned, scene_location=ledger.location_current)
     continuity_violations = lint_continuity(draft_text, ledger)
+
+    # Auto-revise: if violations found, run one revision pass automatically
+    errors = [v for v in style_violations if v.severity == "error"]
+    if errors:
+        style_msgs = [v.message for v in style_violations]
+        cont_msgs = [v.message for v in continuity_violations]
+        rev_system, rev_user = build_revise_prompt(
+            draft_text, style_msgs, cont_msgs, ledger, rules,
+        )
+        draft_text = provider.generate(
+            rev_user, max_tokens=_cfg.settings.max_tokens,
+            system=rev_system, temperature=0.6,
+        )
+        style_violations = lint_style(draft_text, banned, scene_location=ledger.location_current)
+        continuity_violations = lint_continuity(draft_text, ledger)
 
     return {
         "draft_text": draft_text,
@@ -121,7 +139,7 @@ def draft_summary(
         lore_dir = workspace_root / "lore"
         lore_snippets = retrieve_lore(keywords, lore_dir, top_k=lore_k)
 
-    prompt = build_summary_prompt(
+    system_msg, user_msg = build_summary_prompt(
         ledger, rules, beats, lore_snippets,
         start_location=start_location,
         end_location=end_location,
@@ -133,13 +151,32 @@ def draft_summary(
         _cfg.settings.anthropic_api_key or _cfg.settings.openai_api_key,
         _cfg.settings.model_name,
     )
-    draft_text = provider.generate(prompt, max_tokens=_cfg.settings.max_tokens)
+    draft_text = provider.generate(
+        user_msg, max_tokens=_cfg.settings.max_tokens,
+        system=system_msg, temperature=0.7,
+    )
 
     # Skip scene_containment and continuity for summaries (location changes expected)
     style_violations = lint_style(
         draft_text, banned, scene_location=ledger.location_current,
         skip_categories=["scene_containment"],
     )
+
+    # Auto-revise: if violations found, run one revision pass automatically
+    errors = [v for v in style_violations if v.severity == "error"]
+    if errors:
+        style_msgs = [v.message for v in style_violations]
+        rev_system, rev_user = build_revise_prompt(
+            draft_text, style_msgs, [], ledger, rules,
+        )
+        draft_text = provider.generate(
+            rev_user, max_tokens=_cfg.settings.max_tokens,
+            system=rev_system, temperature=0.6,
+        )
+        style_violations = lint_style(
+            draft_text, banned, scene_location=ledger.location_current,
+            skip_categories=["scene_containment"],
+        )
 
     return {
         "draft_text": draft_text,

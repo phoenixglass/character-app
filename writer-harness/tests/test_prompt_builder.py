@@ -29,6 +29,12 @@ def _rules():
     )
 
 
+def _combined(result):
+    """Join a (system, user) tuple into one string for content checks."""
+    system, user = result
+    return f"{system}\n\n{user}"
+
+
 # ── PromptBuilder ───────────────────────────────────────────────────
 class TestPromptBuilder:
     def test_empty_build(self):
@@ -92,154 +98,186 @@ class TestPromptBuilder:
         result = pb.add_system("sys").add_user_seed("seed").add_task("task")
         assert result is pb  # returns self for chaining
 
+    def test_build_split_system_contains_system_text(self):
+        pb = PromptBuilder()
+        pb.add_system("You are a writer.")
+        system, user = pb.build_split()
+        assert "You are a writer." in system
+
+    def test_build_split_style_rules_in_system(self):
+        pb = PromptBuilder()
+        pb.add_system("sys")
+        pb.add_style_rules(_rules())
+        system, user = pb.build_split()
+        assert "HARD RULES" in system
+        assert "No second person" in system
+
+    def test_build_split_user_contains_task(self):
+        pb = PromptBuilder()
+        pb.add_task("Generate prose.")
+        system, user = pb.build_split()
+        assert "TASK" in user
+        assert "Generate prose." in user
+
 
 # ── build_draft_prompt ──────────────────────────────────────────────
 class TestBuildDraftPrompt:
     def test_contains_all_sections(self):
-        prompt = build_draft_prompt(_ledger(), _rules(), "She entered the room.")
-        assert "SYSTEM" in prompt
-        assert "CONTINUITY_LEDGER" in prompt
-        assert "STYLE_RULES" in prompt
-        assert "SEED" in prompt
-        assert "TASK" in prompt
+        system, user = build_draft_prompt(_ledger(), _rules(), "She entered the room.")
+        combined = f"{system}\n\n{user}"
+        assert "writing assistant" in combined
+        assert "CONTINUITY_LEDGER" in combined
+        assert "HARD RULES" in combined
+        assert "SEED" in combined
+        assert "TASK" in combined
 
     def test_contains_location(self):
-        prompt = build_draft_prompt(_ledger(), _rules(), "She looked around.")
-        assert "Library" in prompt
+        combined = _combined(build_draft_prompt(_ledger(), _rules(), "She looked around."))
+        assert "Library" in combined
 
     def test_with_lore(self):
-        prompt = build_draft_prompt(
+        combined = _combined(build_draft_prompt(
             _ledger(), _rules(), "seed text",
             lore_snippets=["**Note**\nSome lore"],
-        )
-        assert "Some lore" in prompt
+        ))
+        assert "Some lore" in combined
 
     def test_without_lore(self):
-        prompt = build_draft_prompt(_ledger(), _rules(), "seed text")
-        assert "No lore retrieved" in prompt
+        combined = _combined(build_draft_prompt(_ledger(), _rules(), "seed text"))
+        assert "No lore retrieved" in combined
 
     def test_contains_anti_meta_rules(self):
-        prompt = build_draft_prompt(_ledger(), _rules(), "seed")
-        assert "ANTI-META" in prompt
+        combined = _combined(build_draft_prompt(_ledger(), _rules(), "seed"))
+        assert "ANTI-META" in combined
 
     def test_contains_anti_bloat_rules(self):
-        prompt = build_draft_prompt(_ledger(), _rules(), "seed")
-        assert "ANTI-BLOAT" in prompt
+        combined = _combined(build_draft_prompt(_ledger(), _rules(), "seed"))
+        assert "ANTI-BLOAT" in combined
+
+    def test_system_separate_from_user(self):
+        system, user = build_draft_prompt(_ledger(), _rules(), "seed")
+        assert "writing assistant" in system
+        assert "SEED" in user
+        assert "TASK" in user
+
+    def test_style_rules_in_system(self):
+        system, user = build_draft_prompt(_ledger(), _rules(), "seed")
+        assert "HARD RULES" in system
 
 
 # ── build_summary_prompt ───────────────────────────────────────────
 class TestBuildSummaryPrompt:
     def test_contains_all_sections(self):
         beats = "Pick her up from house\nDrive to airport\nFly to Russia"
-        prompt = build_summary_prompt(_ledger(), _rules(), beats)
-        assert "SYSTEM" in prompt
-        assert "CONTINUITY_LEDGER" in prompt
-        assert "STYLE_RULES" in prompt
-        assert "SEED" in prompt
-        assert "TASK" in prompt
+        combined = _combined(build_summary_prompt(_ledger(), _rules(), beats))
+        assert "writing assistant" in combined
+        assert "CONTINUITY_LEDGER" in combined
+        assert "HARD RULES" in combined
+        assert "SEED" in combined
+        assert "TASK" in combined
 
     def test_contains_beats(self):
         beats = "Pick her up from house\nDrive to airport"
-        prompt = build_summary_prompt(_ledger(), _rules(), beats)
-        assert "Pick her up from house" in prompt
-        assert "Drive to airport" in prompt
+        combined = _combined(build_summary_prompt(_ledger(), _rules(), beats))
+        assert "Pick her up from house" in combined
+        assert "Drive to airport" in combined
 
     def test_mentions_montage(self):
         beats = "Some beat"
-        prompt = build_summary_prompt(_ledger(), _rules(), beats)
-        assert "MONTAGE" in prompt or "montage" in prompt
+        combined = _combined(build_summary_prompt(_ledger(), _rules(), beats))
+        assert "MONTAGE" in combined or "montage" in combined
 
     def test_mentions_word_target(self):
         beats = "Some beat"
-        prompt = build_summary_prompt(_ledger(), _rules(), beats)
-        assert "600" in prompt and "1200" in prompt
+        combined = _combined(build_summary_prompt(_ledger(), _rules(), beats))
+        assert "600" in combined and "1200" in combined
 
     def test_with_lore(self):
         beats = "Some beat"
-        prompt = build_summary_prompt(
+        combined = _combined(build_summary_prompt(
             _ledger(), _rules(), beats,
             lore_snippets=["**Note**\nSome lore"],
-        )
-        assert "Some lore" in prompt
+        ))
+        assert "Some lore" in combined
 
     def test_without_lore(self):
         beats = "Some beat"
-        prompt = build_summary_prompt(_ledger(), _rules(), beats)
-        assert "No lore retrieved" in prompt
+        combined = _combined(build_summary_prompt(_ledger(), _rules(), beats))
+        assert "No lore retrieved" in combined
 
     def test_with_start_and_end_locations(self):
         beats = "Drive to airport\nFly to Moscow"
-        prompt = build_summary_prompt(
+        combined = _combined(build_summary_prompt(
             _ledger(), _rules(), beats,
             start_location="Norwalk, CT",
             end_location="Valdai compound",
-        )
-        assert "STARTS AT: Norwalk, CT" in prompt
-        assert "ENDS AT: Valdai compound" in prompt
-        assert "Multiple locations" in prompt
+        ))
+        assert "STARTS AT: Norwalk, CT" in combined
+        assert "ENDS AT: Valdai compound" in combined
+        assert "Multiple locations" in combined
 
     def test_with_end_location_only(self):
         beats = "Drive to compound"
-        prompt = build_summary_prompt(
+        combined = _combined(build_summary_prompt(
             _ledger(), _rules(), beats,
             end_location="Interrogation room",
-        )
-        assert "ENDS AT: Interrogation room" in prompt
-        assert "STARTS AT" not in prompt
+        ))
+        assert "ENDS AT: Interrogation room" in combined
+        assert "STARTS AT" not in combined
 
     def test_without_locations(self):
         beats = "Some beat"
-        prompt = build_summary_prompt(_ledger(), _rules(), beats)
-        assert "JOURNEY" not in prompt
+        combined = _combined(build_summary_prompt(_ledger(), _rules(), beats))
+        assert "JOURNEY" not in combined
 
 
 # ── build_revise_prompt ─────────────────────────────────────────────
 class TestBuildRevisePrompt:
     def test_contains_violations(self):
-        prompt = build_revise_prompt(
+        combined = _combined(build_revise_prompt(
             "draft text here",
             ["Banned: breath hitch"],
             ["Location missing"],
             _ledger(),
             _rules(),
-        )
-        assert "breath hitch" in prompt
-        assert "Location missing" in prompt
+        ))
+        assert "breath hitch" in combined
+        assert "Location missing" in combined
 
     def test_no_violations(self):
-        prompt = build_revise_prompt(
+        combined = _combined(build_revise_prompt(
             "clean draft", [], [], _ledger(), _rules(),
-        )
-        assert "No violations found" in prompt
+        ))
+        assert "No violations found" in combined
 
     def test_contains_draft_text(self):
-        prompt = build_revise_prompt(
+        combined = _combined(build_revise_prompt(
             "She looked out the window.",
             [], [], _ledger(), _rules(),
-        )
-        assert "She looked out the window." in prompt
+        ))
+        assert "She looked out the window." in combined
 
     def test_system_mentions_revision(self):
-        prompt = build_revise_prompt("draft", [], [], _ledger(), _rules())
-        assert "revision assistant" in prompt
+        system, user = build_revise_prompt("draft", [], [], _ledger(), _rules())
+        assert "revision assistant" in system
 
     def test_task_mentions_location(self):
-        prompt = build_revise_prompt("draft", [], [], _ledger(), _rules())
-        assert "Library" in prompt
+        combined = _combined(build_revise_prompt("draft", [], [], _ledger(), _rules()))
+        assert "Library" in combined
 
     def test_task_mentions_anti_meta(self):
-        prompt = build_revise_prompt("draft", [], [], _ledger(), _rules())
-        assert "ANTI-META" in prompt
+        combined = _combined(build_revise_prompt("draft", [], [], _ledger(), _rules()))
+        assert "ANTI-META" in combined
 
     def test_section_ordering(self):
-        prompt = build_revise_prompt(
+        system, user = build_revise_prompt(
             "draft text",
             ["some violation"],
             [],
             _ledger(),
             _rules(),
         )
-        # VIOLATIONS should appear before TASK
-        assert prompt.index("VIOLATIONS") < prompt.index("TASK")
-        # DRAFT_TEXT should appear before TASK
-        assert prompt.index("DRAFT_TEXT") < prompt.index("TASK")
+        # VIOLATIONS should appear before TASK in user message
+        assert user.index("VIOLATIONS") < user.index("TASK")
+        # DRAFT_TEXT should appear before TASK in user message
+        assert user.index("DRAFT_TEXT") < user.index("TASK")

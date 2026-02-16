@@ -1,12 +1,26 @@
 from abc import ABC, abstractmethod
+from typing import Optional
 
 
 class LLMProvider(ABC):
     """Abstract base for LLM providers."""
 
     @abstractmethod
-    def generate(self, prompt: str, max_tokens: int) -> str:
-        """Generate text from prompt."""
+    def generate(
+        self,
+        prompt: str,
+        max_tokens: int,
+        system: Optional[str] = None,
+        temperature: float = 0.7,
+    ) -> str:
+        """Generate text from prompt.
+
+        Args:
+            prompt: User-role message content.
+            max_tokens: Maximum tokens to generate.
+            system: Optional system-role message (binding instructions).
+            temperature: Sampling temperature (lower = more controlled).
+        """
         pass
 
 

@@ -29,7 +29,9 @@ def revise_draft(
     style_msgs = [v.message for v in style_violations]
     continuity_msgs = [v.message for v in continuity_violations]
 
-    prompt = build_revise_prompt(draft_text, style_msgs, continuity_msgs, ledger, rules)
+    system_msg, user_msg = build_revise_prompt(
+        draft_text, style_msgs, continuity_msgs, ledger, rules,
+    )
 
     _cfg.settings.validate_provider()
     provider = get_provider(
@@ -37,7 +39,10 @@ def revise_draft(
         _cfg.settings.anthropic_api_key or _cfg.settings.openai_api_key,
         _cfg.settings.model_name,
     )
-    revised_text = provider.generate(prompt, max_tokens=_cfg.settings.max_tokens)
+    revised_text = provider.generate(
+        user_msg, max_tokens=_cfg.settings.max_tokens,
+        system=system_msg, temperature=0.6,
+    )
 
     style_violations_after = lint_style(revised_text, banned, scene_location=ledger.location_current)
     continuity_violations_after = lint_continuity(revised_text, ledger)
