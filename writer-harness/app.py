@@ -1095,7 +1095,8 @@ with tab_world:
             )
             _lore_raw = _lore_choice.read_text(encoding="utf-8", errors="replace")
             _lore_edited = st.text_area(
-                "Content", value=_lore_raw, height=400, key="lore_edit",
+                "Content", value=_lore_raw, height=400,
+                key=f"lore_edit_{_lore_choice.stem}",
             )
             col_ls, col_ld = st.columns([1, 1])
             with col_ls:
@@ -1151,7 +1152,8 @@ with tab_world:
             )
             _char_raw = _char_choice.read_text(encoding="utf-8", errors="replace")
             _char_edited = st.text_area(
-                "Profile", value=_char_raw, height=400, key="char_edit",
+                "Profile", value=_char_raw, height=400,
+                key=f"char_edit_{_char_choice.stem}",
             )
             col_cs, col_cd = st.columns([1, 1])
             with col_cs:
@@ -1228,7 +1230,8 @@ with tab_world:
             )
             _loc_raw = _loc_choice.read_text(encoding="utf-8", errors="replace")
             _loc_edited = st.text_area(
-                "Details", value=_loc_raw, height=300, key="loc_edit",
+                "Details", value=_loc_raw, height=300,
+                key=f"loc_edit_{_loc_choice.stem}",
             )
             col_lo_s, col_lo_d = st.columns([1, 1])
             with col_lo_s:
