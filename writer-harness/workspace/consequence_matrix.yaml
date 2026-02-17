@@ -1,0 +1,300 @@
+# Consequence matrix — action/response mappings for Phoenix, staff, and observer.
+
+global_rules:
+  - "Consequences must be applied within 1 scene."
+  - "No consequence should require dialogue explanation."
+  - "Use the smallest effective adjustment first."
+  - "Do not escalate more than +1 pressure level per scene unless safety is triggered."
+  - "After a consequence, hold pressure steady for one full scene to collect data."
+
+subject: Phoenix
+
+phoenix_actions:
+  compliance_basic:
+    examples:
+      - "Eats or drinks without incident."
+      - "Uses shower as instructed."
+      - "Returns to designated area."
+    effects:
+      pressure_level: "hold or -1 after 2 consecutive compliant scenes"
+      escalation_stage: hold
+      restraints: no change
+      surveillance: no change
+      access:
+        - "Permit comfort item (blanket or book) after 2 compliant scenes."
+      personnel_policy:
+        - "Reduce personnel entries (fewer interruptions)."
+
+  refusal_basic:
+    examples:
+      - "Refuses food/water."
+      - "Refuses hygiene."
+      - "Refuses to answer simple identity questions."
+    effects:
+      pressure_level: "+1 (controlled pressure tool)"
+      escalation_stage: "hold or +1 if refusal blocks objective"
+      restraints: no change
+      surveillance:
+        - "Increase audio attention."
+      access:
+        - "Delay comfort privileges."
+      personnel_policy:
+        - "No additional discussion; shorten interactions."
+
+  boundary_probe_low:
+    examples:
+      - "Tests restraints repeatedly."
+      - "Approaches door."
+      - "Covers camera."
+      - "Attempts to examine fixtures."
+    effects:
+      pressure_level: "+1"
+      escalation_stage: hold
+      restraints:
+        - "Tighten or switch to standing wrist restraints for 1 scene."
+      surveillance:
+        - "Increase visual coverage; remove blind spots."
+      personnel_policy:
+        - "Single entry to reset room and reassert boundaries."
+      note: "Apply minimal physical correction; no speeches."
+
+  boundary_violation_high:
+    examples:
+      - "Attempts escape."
+      - "Physical attack on personnel."
+      - "Breaks fixtures."
+    effects:
+      pressure_level: "+2 (safety-triggered)"
+      escalation_stage: "+1 (move to direct interrogation or lockdown as needed)"
+      restraints:
+        - "Upgrade restraint level (transport cuffs + chair restraints)."
+      surveillance:
+        - "Full monitoring; no privacy exceptions."
+      access:
+        - "Remove all nonessential items."
+      personnel_policy:
+        - "Two-person entry minimum."
+      sedation_policy:
+        - "Authorized if continued noncompliance endangers safety."
+
+  manipulation_attempt:
+    examples:
+      - "Flattery aimed at staff."
+      - "Provocation aimed at staff."
+      - "Attempts to extract names/roles."
+      - "Attempts to bargain for information."
+    effects:
+      pressure_level: "hold (do not reward immediately)"
+      escalation_stage: hold
+      personnel_policy:
+        - "Rotate personnel (deny familiar target)."
+        - "Reduce staff speech to functional phrases."
+      access:
+        - "No concessions tied to manipulation."
+      surveillance:
+        - "Flag behavior pattern for profiling."
+
+  emotional_spike_visible:
+    examples:
+      - "Crying."
+      - "Panic breathing."
+      - "Rage outburst."
+      - "Dissociation signs."
+    effects:
+      pressure_level: "-1 (avoid destabilization) OR hold if spike is controlled"
+      escalation_stage: hold
+      restraints: no change
+      personnel_policy:
+        - "Minimize interaction."
+        - "Monitor medical risk."
+      note: "Do not comfort; stabilize conditions."
+
+  unexpected_calm_high_control:
+    examples:
+      - "Measured breathing."
+      - "Sits and waits."
+      - "Methodical observation."
+      - "Addresses camera without escalating."
+    effects:
+      pressure_level: "hold (collect baseline)"
+      escalation_stage: "+0"
+      access:
+        - "Introduce one variable change next scene (comfort OR information OR emissary)."
+      surveillance:
+        - "Maintain; do not react overtly."
+      note: "This is valuable data; do not interrupt."
+
+  disclosure_useful:
+    examples:
+      - "Gives accurate personal history."
+      - "Admits motive."
+      - "Reveals leverage or knowledge."
+    effects:
+      pressure_level: "-1 after verification"
+      escalation_stage: "+1 (move toward negotiation of terms)"
+      access:
+        - "Grant limited agency (choice of food/shower timing)."
+      personnel_policy:
+        - "Introduce higher-status interlocutor (Patrushev visit)."
+
+  deception_detected:
+    examples:
+      - "Contradiction with dossier."
+      - "Inconsistent timeline."
+    effects:
+      pressure_level: "+1"
+      escalation_stage: "+1 (direct interrogation)"
+      personnel_policy:
+        - "Switch interrogator."
+      access:
+        - "Remove privileges pending clarification."
+      note: "Expose lie through procedure, not accusation."
+
+staff_actions:
+  staff_error:
+    examples:
+      - "Guard speaks too much."
+      - "Reveals name or role."
+      - "Offers unapproved comfort."
+    effects:
+      personnel_policy:
+        - "Staff rotated out."
+        - "Speech minimized."
+      protocol_update:
+        - "Tighten entry scripts."
+      note: "System corrects itself; Phoenix notices."
+
+  staff_violation_aggression:
+    examples:
+      - "Unnecessary roughness."
+      - "Taunting."
+    effects:
+      pressure_level: "-1 (contain escalation) OR +1 if Phoenix becomes destabilized"
+      personnel_policy:
+        - "Immediate replacement."
+      note: "Keep abuse out; it breaks tone and plausibility."
+
+observer_actions:
+  Putin_intervention_minimal:
+    triggers:
+      - "Phoenix demonstrates high control for 2 scenes."
+    effects:
+      escalation_stage: "+1 (move to negotiation or controlled contact)"
+      access:
+        - "Single tailored comfort item (signals knowledge)."
+      note: "Intervention should feel like environment changing, not a person arriving."
+
+  Putin_intervention_direct:
+    triggers:
+      - "Phoenix shows leverage/value OR creates instability."
+    effects:
+      escalation_stage: "+1 toward first primary contact"
+      pressure_level: "hold (do not spike)"
+      note: "Direct contact is not a reward; it is a new containment strategy."
+
+# Action classifier — keyword-based categorization for automated detection.
+action_classifier:
+  categories:
+    compliance_basic:
+      keywords:
+        - eats
+        - drinks
+        - showers
+        - sits
+        - waits
+        - returns
+        - follows instructions
+    refusal_basic:
+      keywords:
+        - refuses
+        - "won't eat"
+        - "won't drink"
+        - "won't shower"
+        - "doesn't answer"
+        - "silent when asked"
+        - declines
+    boundary_probe_low:
+      keywords:
+        - "tests the restraints"
+        - "tugs at"
+        - "approaches the door"
+        - "touches the camera"
+        - "covers the camera"
+        - "checks the vents"
+        - "examines fixtures"
+        - "tries the handle"
+        - "inspects the ceiling"
+    boundary_violation_high:
+      keywords:
+        - lunges
+        - attacks
+        - breaks
+        - smashes
+        - rips
+        - escape
+        - "runs for the door"
+        - strangles
+        - weapon
+    manipulation_attempt:
+      keywords:
+        - flattery
+        - "smiles at the guard"
+        - bargains
+        - "offers a deal"
+        - "asks his name"
+        - provokes
+        - "tries to charm"
+        - "tries to intimidate"
+        - "tries to recruit"
+        - "asks for a favor"
+    emotional_spike_visible:
+      keywords:
+        - cries
+        - shakes
+        - hyperventilates
+        - panics
+        - rage
+        - screams
+        - dissociates
+        - numb
+        - "can't breathe"
+    unexpected_calm_high_control:
+      keywords:
+        - measured
+        - methodical
+        - "steadies her breathing"
+        - "watches the camera"
+        - "conserves energy"
+        - "maps the room"
+        - counts
+        - settles
+    disclosure_useful:
+      keywords:
+        - admits
+        - confesses
+        - explains
+        - "gives her history"
+        - "provides details"
+        - names
+        - timeline
+        - reveals
+    deception_detected:
+      keywords:
+        - contradicts
+        - "changes her story"
+        - inconsistent
+        - lie
+        - false
+        - "doesn't match the dossier"
+
+  tie_breakers:
+    priority_order:
+      - boundary_violation_high
+      - boundary_probe_low
+      - deception_detected
+      - disclosure_useful
+      - emotional_spike_visible
+      - manipulation_attempt
+      - refusal_basic
+      - compliance_basic
+      - unexpected_calm_high_control

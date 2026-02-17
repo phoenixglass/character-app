@@ -1,0 +1,113 @@
+# Continuity engine — state tracking, sanity checks, and consistency rules.
+
+continuity_state_fields:
+  must_carry_forward:
+    - date_or_day_count
+    - time_of_day
+    - elapsed_time_since_last_scene
+    - location_current
+    - location_previous
+    - who_present
+    - pressure_level
+    - escalation_stage
+    - physical_constraints
+    - persistent_objects
+    - relationship_elapsed_time
+    - relationship_last_contact
+    - relationship_status_note
+    - visibility_constraints
+  detainee_state_fields:
+    - hunger_level
+    - hydration_level
+    - hygiene_status
+    - clothing_status
+    - restraint_status
+    - sedation_status
+  environment_state_fields:
+    - items_consumed
+    - items_removed
+    - wetness_state
+    - room_reset_events
+
+logistics_sanity_check:
+  contradictions:
+    restraints_vs_movement:
+      condition: "restrained AND independent_movement"
+      flag: true
+      message: "Subject cannot move freely while restrained."
+    unconscious_vs_dialogue:
+      condition: "unconscious AND speaking"
+      flag: true
+    location_without_transport:
+      condition: "location_changed AND no_transport_recorded"
+      flag: true
+    unattended_unrestrained_detainee:
+      condition: "unrestrained AND no_personnel_present"
+      flag: true
+    time_jump_without_marker:
+      condition: "elapsed_time_unknown AND state_changed"
+      flag: true
+  recommended_fix:
+    - insert bridging action
+    - update state file
+
+behavioral_consistency:
+  distrust_food:
+    triggers:
+      - unknown_source
+      - captivity_context
+    behaviors:
+      - hesitation
+      - testing
+      - delayed consumption
+  survival_override:
+    triggers:
+      - dehydration
+      - prolonged fasting
+    effect:
+      - suspicion decreases
+      - consumption permitted
+  consistency_rules:
+    - behavior_shift_requires_cause: true
+    - include_internal_logic_line: true
+
+surveillance_protocol:
+  visual:
+    - main camera
+    - blind spots minimal
+  audio:
+    - continuous monitoring
+  observer_visibility:
+    subject_cannot_see_observers: true
+    observers_can_see_subject: true
+  camera_awareness_effect:
+    subject_may_address_camera: true
+    observers_do_not_respond_directly: true
+
+personnel_entry_protocol:
+  entry_requires:
+    - operational reason
+    - authorization
+  entry_behavior:
+    - minimal speech
+    - no improvisation
+    - no personal interaction
+  exit_condition:
+    - task completed
+    - restraints verified
+    - room secure
+  repeated_entries_allowed: true
+
+scene_continuity:
+  persistent_state_carries_over:
+    - restraints_status
+    - fatigue
+    - injuries
+    - hunger
+    - hydration
+    - clothing_condition
+  environment_state:
+    - objects_used_remain_used
+    - food_consumed_remains_consumed
+    - wet_hair_remains_wet_until_dry
+  reset_not_allowed_without_event: true

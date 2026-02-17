@@ -1,0 +1,85 @@
+# Escalation ladder — 8-stage progression system.
+
+ladder:
+  - stage: 0
+    name: "Observation"
+    entry_conditions:
+      - "Subject contained."
+    exits_to: [1]
+    permitted:
+      - "Remote monitoring."
+      - "Silence protocol."
+
+  - stage: 1
+    name: "Isolation"
+    entry_conditions:
+      - "No direct contact."
+    exits_to: [2, 0]
+    permitted:
+      - "Basic needs."
+      - "Controlled mobility."
+      - "Time pressure."
+
+  - stage: 2
+    name: "Controlled Contact"
+    entry_conditions:
+      - "Emissary or staff enters."
+    exits_to: [3, 1]
+    permitted:
+      - "Limited information."
+      - "Short interactions."
+      - "Behavior sampling."
+
+  - stage: 3
+    name: "Direct Interrogation"
+    entry_conditions:
+      - "Questioning begins."
+    exits_to: [4, 2]
+    permitted:
+      - "Layered questions."
+      - "Silence as tool."
+      - "Constraint adjustment."
+
+  - stage: 4
+    name: "Negotiation of Terms"
+    entry_conditions:
+      - "Subject demonstrates leverage or value."
+    exits_to: [5, 3]
+    permitted:
+      - "Conditional concessions."
+      - "Explicit rules."
+      - "Limited agency."
+
+  - stage: 5
+    name: "First Primary Contact"
+    entry_conditions:
+      - "Putin and Phoenix share physical space."
+    exits_to: [6, 4]
+    permitted:
+      - "Procedural meeting."
+      - "Controlled proximity."
+      - "No emotional declarations."
+
+  - stage: 6
+    name: "Irreversible Shift"
+    entry_conditions:
+      - "Physical escalation OR explicit refusal OR strategic concession."
+    exits_to: [7]
+    permitted:
+      - "Commitment point."
+      - "Aftershock consequences."
+
+  - stage: 7
+    name: "Aftermath / Recalibration"
+    entry_conditions:
+      - "Post-shift."
+    exits_to: [3, 4, 5]
+    permitted:
+      - "Behavioral changes."
+      - "Access changes."
+      - "Surveillance changes."
+
+ladder_rules:
+  - "Default movement is +1 stage per 1-3 scenes."
+  - "Backslide only if pressure decreases AND subject stabilizes."
+  - "Stage 5 (First Primary Contact) occurs once. Treat as irreversible in tone."

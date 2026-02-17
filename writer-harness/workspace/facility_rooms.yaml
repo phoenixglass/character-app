@@ -1,0 +1,116 @@
+# Named facility rooms with function labels and compound assignments.
+# These represent fictional operational spaces within canon locations.
+
+interrogation_control_spaces:
+  the_white_room:
+    description: "Soundproof interview chamber with matte white walls, concealed lighting, and a single table bolted to the floor."
+    features: "No visible cameras."
+  the_archive_room:
+    description: "Windowless questioning space lined with locked cabinets containing inactive files."
+    purpose: "Psychological pressure through implication of surveillance."
+  the_protocol_chamber:
+    description: "Formal interrogation room used for high-value detainees."
+    features: "Dual observation panels and biometric monitoring built into the chair arms."
+  the_transit_room:
+    description: "Holding space used immediately after transport."
+    features: "Minimal furniture, medical equipment concealed behind sliding panels."
+  the_glass_room:
+    description: "Interview space with one mirrored wall overlooking the compound courtyard."
+    features: "Daylight used deliberately to unsettle subjects."
+  the_quiet_office:
+    description: "Nominally an administrative room, repurposed for informal questioning without official record."
+  the_calibration_suite:
+    description: "Psychological assessment room used to determine leverage points before formal interrogation begins."
+
+private_bedrooms:
+  the_south_bedroom:
+    description: "Reserved guest suite used only for controlled overnight stays."
+    features: "Neutral decor, monitored but not visibly secured."
+  the_winter_bedroom:
+    description: "Smaller private sleeping quarters used during security lockdowns."
+    location_note: "Located deeper within the residence."
+  the_upper_suite:
+    description: "Main private bedroom, acoustically isolated."
+    access: "Accessible only through a controlled corridor."
+  the_recovery_room:
+    description: "Medical-grade bedroom for post-travel or post-operation rest."
+    access: "Staffed access only."
+  the_pool_suite:
+    description: "Adjacent to the indoor pool complex."
+    use: "Used after swimming or hydrotherapy sessions."
+
+meeting_office_spaces:
+  the_working_office:
+    description: "Operational desk space used for daily briefings and calls."
+    features: "Minimal decoration, multiple secure communication lines."
+  the_study:
+    description: "Private reading room containing historical volumes and intelligence reports."
+    use: "Often used for one-on-one conversations."
+  the_briefing_room:
+    description: "Conference space with wall-mounted maps and digital displays."
+    use: "Used for strategic planning."
+  the_valdai_office:
+    description: "Lakeside office reserved for off-record meetings during retreats."
+  the_map_room:
+    description: "Legacy planning room retaining physical cartographic materials alongside digital systems."
+  the_inner_office:
+    description: "Secondary workspace behind the main office."
+    use: "Used for sensitive discussions."
+
+transition_spaces:
+  the_security_corridor:
+    description: "Monitored hallway connecting private quarters to operational areas."
+  the_service_elevator:
+    description: "Staff-only lift allowing discreet movement between floors."
+  the_arrival_hall:
+    description: "Controlled entry point used for helicopter transfers."
+  the_garage_vestibule:
+    description: "Secure transition space between vehicles and the residence interior."
+  the_pool_antechamber:
+    description: "Dressing area between pool complex and living quarters."
+
+compound_room_assignments:
+  kremlin:
+    tone: "Formal, procedural, watched."
+    rooms:
+      the_working_office: "Official presidential office used for formal duties, televised meetings, and controlled appearances."
+      the_inner_office: "Smaller adjoining workspace for sensitive discussions away from cameras."
+      the_map_room: "Planning room retaining physical maps for military and territorial briefings."
+      the_briefing_hall: "Formal conference room used for Security Council meetings."
+      the_quiet_office: "Administrative room repurposed for informal questioning without record."
+      security_corridor: "Restricted passage connecting the presidential office to private exits."
+
+  novo_ogaryovo:
+    tone: "Controlled domesticity, quiet authority, semi-private."
+    rooms:
+      the_study: "Private working library used for one-on-one conversations."
+      the_south_bedroom: "Controlled guest suite for overnight stays."
+      the_security_corridor: "Monitored hallway connecting private quarters to operations."
+      arrival_hall: "Controlled entry point for helicopter transfers."
+      service_elevator: "Discreet movement between floors."
+
+  black_sea_palace:
+    tone: "Decadent but clinical, untouchable, insulated from consequence. This is where the most intimate scenes plausibly occur."
+    rooms:
+      the_upper_suite: "Primary private bedroom, acoustically isolated."
+      pool_suite: "Post-swim recovery space connected to indoor aquatic complex."
+      pool_antechamber: "Dressing and transition space between pool and living quarters."
+      the_glass_room: "Daylight interrogation/interview space overlooking grounds."
+      protocol_chamber: "High-value interrogation room with biometric monitoring."
+      recovery_room: "Medical-grade private bedroom."
+      garage_vestibule: "Secure transition between vehicles and residence interior."
+
+  valdai:
+    tone: "Isolated, contemplative, dangerous because unwatched."
+    rooms:
+      valdai_office: "Lakeside workspace used during retreats."
+      archive_room: "Interrogation space lined with inactive files."
+      transit_room: "Holding space after transport arrival."
+      calibration_suite: "Psychological assessment room."
+
+  st_petersburg:
+    tone: "Nostalgia + calculation."
+    rooms:
+      konstantinovsky_office: "Ceremonial workspace for diplomatic meetings."
+      guest_wing_suite: "Temporary accommodations for controlled visits."
+      transit_interview_room: "Used for short-duration questioning during travel stops."

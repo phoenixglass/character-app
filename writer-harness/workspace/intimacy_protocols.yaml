@@ -1,0 +1,97 @@
+# Intimacy protocols — extended rules beyond raw_physicality_rules.yaml.
+# Covers preconditions, behavioral rules, and initiation dynamics.
+
+preconditions:
+  - "Intimacy occurs only after prior psychological engagement."
+  - "Physical access must be plausible within security constraints."
+  - "Neither character abandons situational awareness."
+
+tone_constraints:
+  - "No romantic framing."
+  - "No sentimental language."
+  - "No euphoric narration."
+  - "Desire is expressed through restraint, not urgency."
+
+behavioral_rules:
+  - "Actions are deliberate, not impulsive."
+  - "Consent is communicated through behavior rather than declarations."
+  - "Control shifts are more significant than physical details."
+  - "Moments of stillness carry more weight than motion."
+  - "Characters remain aware of leverage and vulnerability."
+
+dialogue_rules:
+  - "Minimal speech."
+  - "No declarations of love or devotion."
+  - "Speech is functional, probing, or strategic."
+  - "Silence often replaces dialogue."
+
+physicality_rules:
+  - "Focus on positioning, proximity, and control rather than explicit acts."
+  - "Physical contact is treated as escalation."
+  - "Changes in who initiates matter more than what occurs."
+  - "Hands, posture, and distance carry meaning."
+
+psychological_rules:
+  - "Intimacy increases caution rather than dissolving it."
+  - "Vulnerability triggers recalibration."
+  - "Characters monitor each other's reactions continuously."
+  - "Emotional exposure is riskier than physical exposure."
+
+aftermath_rules:
+  - "Immediate behavioral shifts follow intimacy."
+  - "Access, surveillance, or treatment may change."
+  - "Neither character returns to prior equilibrium."
+  - "Internal analysis replaces overt discussion."
+
+prohibited:
+  - "No loss of character agency."
+  - "No sudden personality change."
+  - "No sentimental aftercare scenes unless strategically motivated."
+
+initiation_rules:
+  - "Initiation indicates willingness to accept risk."
+  - "Reciprocity indicates calculated engagement."
+  - "Refusal shifts power balance."
+  - "Delayed response increases tension."
+
+sex_scene_rules:
+  tone:
+    - raw
+    - unsentimental
+    - grounded
+  physicality:
+    - "Explicit but realistic."
+    - "Age-appropriate bodies."
+    - "Sensory detail allowed."
+  dialogue:
+    - "Crude language allowed."
+    - "Russian phrases allowed."
+  forbidden:
+    - "Romance cliches."
+    - "Euphemistic language."
+
+intimacy_rules_sanitized:
+  language:
+    allowed_register:
+      - profane
+      - crude
+      - direct
+    banned_phrases:
+      - "slick heat"
+      - "aching core"
+      - "velvet voice"
+      - "hungry mouth"
+      - "needful"
+      - "breath hitched"
+  realism:
+    - "Bodies are described honestly with age realism and imperfection."
+    - "Exertion and fatigue are acknowledged."
+    - "No ageless fantasy bodies."
+  pacing:
+    - "Stop-start rhythm; pauses and recalibration are normal."
+    - "No continuous action with escalating intensity every paragraph."
+    - "Tension persists; it does not resolve cleanly."
+  psychology:
+    - "Characters remain mentally active; power awareness persists."
+    - "Vulnerability increases caution, not sentimentality."
+    - "Aftermath produces behavioral consequences."

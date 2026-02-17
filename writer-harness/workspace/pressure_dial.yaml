@@ -1,0 +1,55 @@
+# Pressure dial — global pressure management system (0-5 scale).
+
+global_pressure_level: 3
+
+scale:
+  0: "Neutral baseline; routine observation."
+  1: "Low pressure; mild constraint; informational uncertainty."
+  2: "Controlled pressure; isolation or mild deprivation; limited choices."
+  3: "Active pressure; probing; variable shifts; denials and delays."
+  4: "High pressure; direct confrontation; tightening constraints."
+  5: "Critical pressure; irreversible action; crisis containment."
+
+adjustment_rules:
+  increase_pressure_if:
+    - "Subject attempts boundary violation."
+    - "Subject lies or contradicts self."
+    - "Subject attempts to manipulate personnel."
+    - "Subject refuses basic cooperation."
+  decrease_pressure_if:
+    - "Subject demonstrates compliance without collapse."
+    - "Subject provides usable information."
+    - "Subject stabilizes and becomes predictable."
+  hold_pressure_if:
+    - "New variable introduced within last 30 minutes."
+    - "Observer is collecting baseline behavior."
+    - "Subject is medically compromised."
+
+allowed_pressure_tools:
+  level_0:
+    - "Simple observation."
+    - "Neutral environment."
+  level_1:
+    - "Food and water."
+    - "No engagement."
+  level_2:
+    - "Silence protocol."
+    - "Limited movement."
+    - "Delayed answers."
+  level_3:
+    - "Controlled contact via emissary."
+    - "Variable changes (restraints, comfort, timing)."
+    - "Partial information."
+  level_4:
+    - "Direct interrogation."
+    - "Tightened mobility."
+    - "Threat of consequence (implied)."
+  level_5:
+    - "Forced containment actions."
+    - "Medical sedation."
+    - "Hard lockdown."
+
+prohibitions:
+  - "Do not jump more than 1 level per scene unless a boundary violation occurs."
+  - "Do not decrease pressure immediately after escalation; hold for one full scene."
+  - "Do not use violence as pressure tool unless explicitly triggered by protocol."

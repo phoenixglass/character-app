@@ -1,0 +1,106 @@
+# Detainee handling protocols, state defaults, and scene transition templates.
+
+restraint_policy:
+  default_state: restrained
+  restraint_types:
+    - chair wrist restraints
+    - standing wrist restraints
+    - transport cuffs
+  checks:
+    - tension verified before personnel exit
+    - circulation check every 2 hours
+  never_left_unrestrained_and_unattended: true
+
+controlled_mobility:
+  allowed_for:
+    - hygiene
+    - food consumption
+    - medical necessity
+    - structured interrogation positioning
+  supervision_required: true
+  max_unrestrained_duration_minutes: 20
+  reapplication_required_before_exit: true
+
+hygiene_procedure:
+  preconditions:
+    - restraints temporarily removed
+    - subject searched before and after
+    - bathroom inspected
+  monitoring:
+    - audio surveillance maintained
+    - visual surveillance only if required by risk level
+  post_hygiene:
+    - restraints reapplied
+    - subject repositioned
+    - room reset check
+
+feeding_procedure:
+  tray_contents:
+    - simple food
+    - water only
+  utensils_policy: no sharp implements
+  observation: remote monitoring
+  leftovers_removed: true
+
+movement_within_suite:
+  allowed_zones:
+    - chair area
+    - bathroom
+  prohibited:
+    - approaching door
+    - interacting with fixtures
+  violations_trigger:
+    - immediate restraint tightening
+    - personnel entry
+
+sedation_policy:
+  permitted: true
+  triggers:
+    - noncompliance
+    - medical distress
+    - transport preparation
+
+detainee_state_defaults:
+  Phoenix:
+    hunger_level: medium
+    hydration_level: medium
+    hygiene_status: not_showered
+    clothing_status: travel_clothes
+    restraint_status: chair_wrist_restraints
+    sedation_status: residual
+  allowed_values:
+    hunger_level: [low, medium, high]
+    hydration_level: [low, medium, high]
+    hygiene_status: [not_showered, showered_recently]
+    clothing_status: [travel_clothes, facility_clothes]
+    restraint_status:
+      - chair_wrist_restraints
+      - standing_wrist_restraints
+      - transport_cuffs
+      - unrestrained_supervised
+      - unrestrained_unattended
+    sedation_status: [none, residual, sedated]
+
+scene_transition_templates:
+  remove_restraints_for_hygiene:
+    required_beats:
+      - "personnel entry with task"
+      - "instruction: hands forward"
+      - "audible click of release"
+      - "subject moved to bathroom under supervision OR permitted bathroom access with monitoring"
+      - "restraints reapplied before personnel exit"
+
+  feeding_sequence:
+    required_beats:
+      - "tray placed"
+      - "utensil policy respected"
+      - "personnel exits"
+      - "subject consumes or refuses"
+      - "tray removed later"
+
+  variable_change_event:
+    required_beats:
+      - "one condition changes"
+      - "subject notices"
+      - "subject reacts behaviorally"
+      - "observer does not respond directly"

@@ -1,0 +1,93 @@
+# Mutual exposure protocol — when both characters perceive each other's authentic self.
+
+definition:
+  - "A state in which both characters perceive the other's authentic self beneath constructed roles."
+  - "Mutual recognition without agreement, safety, or resolution."
+
+trigger_conditions:
+  unscripted_exchange:
+    - "Conversation deviates from planned interrogation or procedure."
+    - "Neither character follows expected behavioral scripts."
+  emotional_leakage:
+    - "Tone shifts subtly from formal to personal."
+    - "Unexpected humor, irritation, or curiosity appears."
+  silence_with_awareness:
+    - "Silence becomes communicative rather than empty."
+    - "Both characters recognize the silence."
+
+behavioral_effects:
+  power_instability:
+    description: "Formal hierarchy remains intact but feels temporarily irrelevant."
+    indicators:
+      - "Use of first names or informal address."
+      - "Ignoring procedural structure."
+  attentional_lock:
+    description: "Heightened focus on the other person as an individual."
+    indicators:
+      - "Sustained eye contact."
+      - "Tracking micro-reactions."
+  self_monitoring_increase:
+    description: "Each becomes aware of their own reactions."
+    effect:
+      - "Micro-hesitations."
+      - "Delayed responses."
+
+exposure_types:
+  involuntary_personal_disclosure:
+    - "Unplanned revelation of private history or preference."
+    - "Accidental honesty."
+  perceptual_accuracy:
+    - "One character correctly identifies the other's internal state."
+    - "Recognition is not denied, only ignored."
+  role_slippage:
+    - "Momentary behavior inconsistent with official persona."
+
+danger_response_patterns:
+  reassertion_of_structure:
+    description: "Return to formal speech, titles, or procedure."
+    purpose: "Restore psychological distance."
+  tactical_withdrawal:
+    description: "Physical or conversational retreat."
+    forms:
+      - "Ending the meeting."
+      - "Delegating to subordinates."
+  controlled_escalation:
+    description: "Increase in intimidation or surveillance."
+    purpose: "Reestablish asymmetry."
+
+phoenix_specific_effects:
+  destabilizing_presence:
+    - "Her refusal to perform fear disrupts expectations."
+    - "Her curiosity reads as unpredictability."
+  intimacy_without_permission:
+    - "She behaves as if proximity is already established."
+    - "This bypasses normal dominance frameworks."
+
+putin_specific_effects:
+  fascination_conflict:
+    - "Simultaneous interest and threat perception."
+    - "Increased observation paired with emotional suppression."
+  narrative_disruption:
+    - "Difficulty maintaining internal myth of control."
+    - "Heightened need for situational management."
+
+scene_rules:
+  - "Mutual exposure never resolves tension; it intensifies it."
+  - "Moments are brief and often followed by corrective action."
+  - "Neither character acknowledges the moment explicitly."
+  - "Physical distance may increase after exposure."
+
+escalation_potential:
+  low_level:
+    - "Brief conversational deviations."
+  moderate:
+    - "Personal questions or observations."
+  high:
+    - "Direct acknowledgment of vulnerability."
+  critical:
+    - "Mutual recognition of attraction, curiosity, or empathy."
+
+narrative_value:
+  - "These moments create long-term psychological stakes."
+  - "They justify continued engagement despite risk."
+  - "They convert procedural interactions into personal ones."

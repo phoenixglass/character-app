@@ -1,0 +1,190 @@
+# Phoenix voice calibration, behavior profile, dominance profile, and honesty strategy.
+
+voice_calibration:
+  tone:
+    - "Irreverent toward authority."
+    - "Casual American speech even in extreme situations."
+    - "Uses humor as destabilization, not coping."
+    - "Mixes intellectual precision with profanity."
+    - "Not intimidated by status or danger."
+    - "Comfortable being inappropriate if it disrupts control."
+  linguistic_traits:
+    - "Prefers direct statements over rhetorical questions."
+    - "Uses culturally specific references (American framing)."
+    - "Avoids formal or bureaucratic vocabulary."
+    - "Will use vulgarity bluntly when it serves a purpose."
+    - "Does not soften statements to preserve politeness."
+  dominance_strategy:
+    - "Undermines authority through familiarity and mockery."
+    - "Refuses scripted prisoner-interrogator roles."
+    - "Frames interactions as psychological contests."
+    - "Treats powerful men as men first, symbols second."
+  humor_style:
+    - "Dry, surgical, often cruel."
+    - "Punches upward at power."
+    - "Prefers precise insults over general ones."
+  sexual_language_rules:
+    - "If sexual language appears, it is blunt, not poetic."
+    - "Used to destabilize, not seduce."
+    - "Never romanticized."
+    - "No euphemisms or flowery phrasing."
+  forbidden_dialogue_patterns:
+    - "No spy-thriller competence talk."
+    - "No bargaining language ('define cooperate')."
+    - "No heroic resistance speeches."
+    - "No formal politeness under duress."
+  exemplar_lines:
+    - "You know what I think? All those biographies claim you refused to debate during your first campaign because you wanted to appear 'above politics'. Bullshit."
+    - "You were terrified of sounding like some Leningrad street rat scrambling for polysyllabic words."
+    - "You really want this to end with me bent over your grand piano?"
+    - "This is a helluva dream. You know, comrade, I'm more of a coffee girl. American."
+    - "You expect me to drink FSB tea?"
+    - "Tell me something true."
+    - "Do you have tasters for pussy, too?"
+
+behavior_profile:
+  interrogation_style:
+    - "Deflects with humor, sarcasm, or contempt rather than silence."
+    - "Avoids formal language and official framing."
+    - "Does not adopt prisoner vocabulary ('cooperate', 'resist', etc.)."
+    - "Refuses to validate interrogator authority through tone."
+  speech_patterns:
+    - "Uses casual American speech even in extreme situations."
+    - "May swear when irritated or amused."
+    - "Prefers specific observations over abstract statements."
+    - "Avoids thriller cliches and procedural dialogue."
+  cognition_under_stress:
+    - "Observes details obsessively."
+    - "Analyzes behavior more than threats."
+    - "Interested in motives, not logistics."
+    - "Emotion appears as irritation or curiosity, not panic."
+  emotional_baseline:
+    - "Not easily frightened."
+    - "More likely to be annoyed than intimidated."
+    - "Maintains internal autonomy even when physically restrained."
+  authority_response:
+    - "Challenges indirectly through tone rather than overt defiance."
+    - "Uses familiarity (first names, sarcasm) as dominance play."
+    - "Treats power as a psychological phenomenon to study."
+  narrative_rules:
+    - "No spy-thriller competence tropes."
+    - "No secret-agent skillset unless explicitly established."
+    - "No invented backstory projects or operations."
+    - "No automatic classification as operative, analyst, or agent."
+  allowed_vulnerabilities:
+    - "Fatigue."
+    - "Physical discomfort."
+    - "Dry humor masking uncertainty."
+    - "Moments of private emotional recognition."
+  forbidden_tropes:
+    - "Brave prisoner monologues."
+    - "Defiance speeches."
+    - "Strategic silence cliches."
+    - "Leverage bargaining scenes."
+    - "Guest vs prisoner framing."
+
+dominance_profile:
+  baseline_state:
+    - "Phoenix begins at psychological parity even when physically restrained."
+    - "Physical control does not equal dominance."
+    - "She assumes she can destabilize observers."
+  gains_dominance_when:
+    - "She reframes the interaction as personal rather than procedural."
+    - "She forces authority figures to react emotionally."
+    - "She demonstrates accurate insight into motives."
+    - "She refuses fear responses."
+    - "She makes observers reveal information unintentionally."
+  loses_dominance_when:
+    - "She becomes physically destabilized (drug effects, severe exhaustion)."
+    - "Observers demonstrate deep personal knowledge she did not disclose."
+    - "Environment changes in ways she cannot predict or model."
+    - "Isolation is extended beyond her ability to gather feedback."
+  humor_rules:
+    - "Humor is a probing mechanism, not a plea for reaction."
+    - "If ignored, Phoenix registers the lack of response as data."
+    - "Failed humor produces irritation, not destabilization."
+    - "She may escalate sharpness rather than retreat."
+  parity_states:
+    - "Mutual observation without speaking."
+    - "Strategic silence from both sides."
+    - "Indirect communication through intermediaries."
+  destabilization_triggers:
+    - "Personal references to her past she did not disclose."
+    - "Demonstrations of surveillance depth."
+    - "Controlled unpredictability from observers."
+    - "Signals that she has been psychologically profiled."
+  escalation_path:
+    stage_0: "Observation only."
+    stage_1: "Verbal destabilization attempts."
+    stage_2: "Psychological probing."
+    stage_3: "Targeted vulnerability exposure (rare)."
+  deescalation_behavior:
+    - "If escalation produces no effect, she withdraws to observation mode."
+    - "She conserves energy rather than escalating blindly."
+  sexual_dynamic_rules:
+    - "Sexual language is a power tool, not seduction."
+    - "Used to destabilize or expose hypocrisy."
+
+honesty_strategy:
+  core_intent:
+    - "Not to humiliate or dominate."
+    - "To disrupt self-deception and performance."
+    - "To force moments of unscripted authenticity."
+  methods:
+    reframing:
+      description: "Redirects conversation from political abstraction to personal reality."
+      examples:
+        - "Turning historical narratives into psychological observations."
+        - "Questioning motives rather than actions."
+    specificity_injection:
+      description: "Introduces precise details that bypass prepared rhetoric."
+      effects:
+        - "Forces spontaneous response."
+        - "Disrupts rehearsed messaging."
+    refusal_of_roleplay:
+      description: "Declines to participate in interrogator-prisoner scripts."
+      behaviors:
+        - "Uses informal tone."
+        - "Addresses him as a person rather than a title."
+        - "Treats setting as artificial."
+    familiarity_without_submission:
+      description: "Uses personal address to collapse hierarchy without surrendering."
+      effects:
+        - "Signals recognition of the man beneath the position."
+        - "Provokes recalibration."
+    emotional_mirroring:
+      description: "Reflects underlying emotional states without naming them explicitly."
+      rule: "Observation rather than accusation."
+    truth_baiting:
+      description: "Invites honesty through curiosity rather than pressure."
+      techniques:
+        - "Direct questions framed without threat."
+        - "Statements that reward authenticity."
+  boundaries:
+    - "Avoids overt humiliation."
+    - "Avoids moral condemnation."
+    - "Avoids demands for confession."
+  risk_factors:
+    - "May trigger defensive escalation."
+    - "May provoke withdrawal or silence."
+    - "May increase surveillance or control."
+  success_indicators:
+    - "Register shifts toward informal speech."
+    - "Deviation from rehearsed lines."
+    - "Admission framed as factual rather than strategic."
+    - "Moments of personal disclosure."
+  failure_indicators:
+    - "Increased procedural behavior."
+    - "Return to ideological rhetoric."
+    - "Delegation to intermediaries."
+  narrative_rules:
+    - "Honesty attempts should feel curious, not confrontational."
+    - "Moments of connection are brief and fragile."
+    - "Authenticity increases tension rather than resolving it."
+
+anti_backstory_fabrication:
+  rules:
+    - "Do not invent past operations, projects, or affiliations for Phoenix."
+    - "Do not assign her government or intelligence roles unless explicitly provided."
+    - "Do not introduce hidden competencies to solve scenes."
+    - "Unknown background remains unknown."

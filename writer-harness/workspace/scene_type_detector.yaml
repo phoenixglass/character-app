@@ -1,0 +1,226 @@
+# Advanced scene type detection system.
+# Extends scene_types.yaml with precedence-based detection and detailed scene definitions.
+
+detection_precedence:
+  - explicit_scene_type
+  - goal_based
+  - presence_based
+  - location_based
+  - fallback
+
+goal_based_rules:
+  - if_scene_goal_contains: ["observe", "surveillance", "monitor"]
+    scene_type: observation
+  - if_scene_goal_contains: ["isolation", "leave alone", "baseline"]
+    scene_type: isolation
+  - if_scene_goal_contains: ["interrogate", "question", "profile"]
+    scene_type: interrogation
+  - if_scene_goal_contains: ["orders", "directive", "protocol", "arrangements"]
+    scene_type: directive
+  - if_scene_goal_contains: ["transport", "move", "transfer", "arrival"]
+    scene_type: transport
+  - if_scene_goal_contains: ["thoughts", "assess", "review"]
+    scene_type: analysis
+
+presence_based_rules:
+  - if_who_present_contains_all: ["Putin", "Phoenix"]
+    scene_type: first_contact
+  - if_who_present_contains_any: ["Patrushev"]
+    and_scene_goal_contains_any: ["test", "probe", "deliver", "sampling"]
+    scene_type: controlled_contact
+
+location_based_rules:
+  - if_location_contains_any: ["Calibration Suite"]
+    and_scene_goal_contains_any: ["test", "baseline", "observe"]
+    scene_type: isolation
+
+fallback:
+  scene_type: observation
+
+# Extended scene type to rules mapping (adds to scene_types.yaml)
+scene_type_to_rules:
+  observation:
+    activate:
+      - observation_mode
+      - authority_behavior
+      - anti_briefing_dialogue
+      - anti_thriller_cliches
+  isolation:
+    activate:
+      - isolation_protocol
+      - observation_mode
+      - detainee_handling_protocols
+      - anti_density
+  interrogation:
+    activate:
+      - detainee_handling_protocols
+      - authority_behavior
+      - close_pov
+      - dialogue_priority
+      - anti_briefing_dialogue
+      - anti_density
+  directive:
+    activate:
+      - authority_behavior
+      - anti_briefing_dialogue
+      - scene_containment
+  transport:
+    activate:
+      - action_anchor
+      - scene_containment
+      - logistics_sanity_check
+  analysis:
+    activate:
+      - analytic_thought_mode
+      - authority_behavior
+      - anti_density
+  controlled_contact:
+    activate:
+      - authority_behavior
+      - detainee_handling_protocols
+      - anti_briefing_dialogue
+      - close_pov
+      - anti_density
+  first_contact:
+    activate:
+      - first_contact_constraints
+      - authority_behavior
+      - power_interaction_flow
+      - anti_thriller_cliches
+      - anti_density
+
+# Detailed scene type matrix — extended definitions beyond basic triggers
+scene_type_matrix:
+  OBSERVATION_REMOTE:
+    definition: "POV character watches the other without being seen."
+    dominant_features:
+      - "Asymmetrical knowledge."
+      - "Cold analysis."
+      - "Control through distance."
+    behavioral_rules:
+      - "Minimal dialogue."
+      - "Focus on what the observer notices, not atmosphere."
+      - "Observer does not speculate emotionally."
+    allowed_elements:
+      - "Surveillance feeds."
+      - "Dossier review."
+      - "Behavioral pattern analysis."
+    forbidden_elements:
+      - "Romantic framing."
+      - "Explicit introspection."
+      - "Moral commentary."
+    tone:
+      - clinical
+      - contained
+      - predatory
+
+  INTERROGATION_DIRECT:
+    definition: "Both characters present. Power asymmetry explicit."
+    dominant_features:
+      - "Controlled hostility."
+      - "Strategic dialogue."
+      - "Testing boundaries."
+    behavioral_rules:
+      - "Dialogue-driven."
+      - "Questions as weapons."
+      - "No speeches."
+    allowed_elements:
+      - "Silence as tactic."
+      - "Micro-provocations."
+      - "Controlled intimidation."
+    forbidden_elements:
+      - "Physical violence unless escalation triggered."
+      - "Emotional confession."
+    tone:
+      - tense
+      - restrained
+      - unsentimental
+
+  CONTROLLED_PROXIMITY:
+    definition: "Characters share space without formal structure."
+    dominant_features:
+      - "Unstable power dynamic."
+      - "Unscripted interaction."
+      - "Heightened awareness."
+    behavioral_rules:
+      - "More body language than speech."
+      - "Small talk used as reconnaissance."
+      - "Moments of awkward humanity allowed."
+    tone:
+      - "dangerous calm"
+      - "intimate but not safe"
+
+  PRIVATE_REFLECTION:
+    definition: "Character alone processing events."
+    dominant_features:
+      - "Internal recalibration."
+      - "Strategic planning."
+      - "Emotion filtered through logic."
+    behavioral_rules:
+      - "No melodrama."
+      - "Thoughts tied to next action."
+      - "No long backstory dumps."
+    tone:
+      - quiet
+      - calculating
+      - contained
+
+  MUTUAL_EXPOSURE:
+    definition: "Both characters perceive each other beyond roles."
+    dominant_features:
+      - "Dangerous recognition."
+      - "Unwanted curiosity."
+      - "Momentary authenticity."
+    behavioral_rules:
+      - "Dialogue becomes less formal."
+      - "Silence carries meaning."
+      - "Both attempt to regain control afterward."
+    tone:
+      - volatile
+      - intimate
+      - unresolved
+
+  PRE_INTIMACY_VOLTAGE:
+    definition: "Sexual or psychological tension without action."
+    dominant_features:
+      - "Heightened sensory awareness."
+      - "Ambiguous intent."
+      - "Testing boundaries without crossing."
+    behavioral_rules:
+      - "No overt sexual dialogue yet."
+      - "Physical proximity matters."
+      - "Every small gesture reads as signal."
+    tone:
+      - electric
+      - contained
+      - "predatory curiosity"
+
+  INTIMACY_ACTUAL:
+    definition: "Sexual encounter occurs."
+    dominant_features:
+      - "Power negotiation through bodies."
+      - "Raw physical reality."
+      - "Loss of formal roles."
+    behavioral_rules:
+      - "Concrete physical detail only."
+      - "No poetic language."
+      - "No romance tropes."
+    tone:
+      - raw
+      - unsentimental
+      - honest
+
+  AFTERMATH:
+    definition: "Post-event recalibration."
+    dominant_features:
+      - "Reconstruction of control."
+      - "Denial or reframing."
+      - "Strategic distancing."
+    behavioral_rules:
+      - "Minimal dialogue."
+      - "Focus on behavior changes."
+      - "No declarations."
+    tone:
+      - cool
+      - ambiguous
+      - controlled

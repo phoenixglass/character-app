@@ -1,0 +1,112 @@
+# Access control matrix — who belongs where.
+# Presence of unexpected figures automatically generates tension.
+
+kremlin:
+  working_office:
+    always_allowed:
+      - Anton Vaino
+      - Sergei Kiriyenko
+      - Yuri Ushakov
+      - Dmitry Peskov
+    allowed_with_purpose:
+      - Patrushev
+      - Bortnikov
+      - Naryshkin
+    rare_signals_crisis:
+      - Zolotov
+    note: "If security figures appear here unannounced, something is wrong."
+    tone: "Official, procedural, recorded."
+
+  inner_office:
+    allowed:
+      - Vaino
+      - Patrushev
+      - Ushakov
+    rare:
+      - Bortnikov
+      - Naryshkin
+    never_routine:
+      - Peskov
+    note: "Inner Office = sensitive decisions, not public messaging."
+
+novo_ogaryovo:
+  study:
+    primary_occupants:
+      - Patrushev
+      - Vaino
+    frequent:
+      - Bortnikov
+    occasional:
+      - Ushakov
+    unusual:
+      - Peskov
+    note: "This is where operational conversations happen off-camera."
+
+  arrival_hall:
+    routine:
+      - security chiefs
+      - aides
+    unusual:
+      - any major political figure
+    note: "If someone from the political core waits here personally, it is a high priority arrival."
+
+black_sea_palace:
+  upper_suite_private_areas:
+    allowed:
+      - personal security
+      - medical staff
+    rare:
+      - Zolotov
+    almost_never:
+      - political figures
+    note: "If Patrushev appears here, situation has escalated beyond normal channels."
+
+  protocol_chamber:
+    likely_present:
+      - security leadership
+      - intelligence figures
+    not_present:
+      - public-facing officials
+    note: "Peskov here would be deeply abnormal."
+
+  pool_suite_antechamber:
+    note: "Personal territory. Anyone other than security or medical staff appearing here signals deliberate invitation."
+
+valdai:
+  valdai_office:
+    primary:
+      - Patrushev
+      - Naryshkin
+    occasional:
+      - Bortnikov
+    rare:
+      - Vaino
+    note: "Valdai = long-term strategy, not administration."
+
+  archive_calibration_rooms:
+    note: "Security and intelligence only. Political staff almost never present."
+
+drama_generation_rules:
+  rule_1_cross_domain_presence:
+    description: "Cross-domain presence = tension"
+    triggers:
+      - "If a political figure appears in a security space, something has crossed boundaries."
+      - "If security figures appear in political spaces, urgency."
+
+  rule_2_location_determines_tone:
+    description: "Location determines tone"
+    mapping:
+      kremlin: official
+      novo_ogaryovo: operational
+      black_sea_palace: personal
+      valdai: strategic
+    note: "Characters behave differently in each."
+
+  rule_3_absence_matters:
+    description: "Who is NOT present can be as important as who is."
+
+location_anchor_rules:
+  - "Location entries prevent teleporting to random spaces."
+  - "Access rule entries automatically generate tension."
+  - "Character role entries define function, not biography."
+  - "Relationship facts stabilize emotional continuity."
