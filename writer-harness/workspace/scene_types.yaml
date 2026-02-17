@@ -1,0 +1,77 @@
+scene_types:
+
+  observation:
+    triggers:
+      - surveillance
+      - watching
+      - remote monitoring
+    activate_rules:
+      - observation_mode
+      - authority_behavior
+      - analytic_thought_mode
+
+  isolation:
+    triggers:
+      - subject alone
+      - controlled environment
+      - sensory deprivation or comfort without contact
+    activate_rules:
+      - isolation_protocol
+      - observation_mode
+
+  interrogation:
+    triggers:
+      - questioning
+      - psychological profiling
+      - restraints present
+    activate_rules:
+      - authority_behavior
+      - anti_briefing_dialogue
+      - close_pov
+
+  directive:
+    triggers:
+      - issuing orders
+      - changing conditions
+      - operational decisions
+    activate_rules:
+      - authority_behavior
+      - anti_briefing_dialogue
+
+  first_contact:
+    triggers:
+      - first meeting between primary characters
+    activate_rules:
+      - first_contact_constraints
+      - authority_behavior
+
+  consultation:
+    triggers:
+      - discussion between power figures
+    activate_rules:
+      - anti_briefing_dialogue
+      - authority_behavior
+
+  transport:
+    triggers:
+      - moving between locations
+      - vehicles
+    activate_rules:
+      - action_anchor
+      - scene_containment
+
+  aftermath:
+    triggers:
+      - immediately after confrontation
+      - processing events
+    activate_rules:
+      - analytic_thought_mode
+      - isolation_protocol
+
+  analysis:
+    triggers:
+      - thoughts only
+      - review of information
+    activate_rules:
+      - analytic_thought_mode
+      - authority_behavior
