@@ -118,5 +118,10 @@ hard_rules:
   - "No metaphors for memory or emotion."
   - "Analysis is brief and functional."
   - "If a thought would not be spoken aloud in a classified setting, cut it."
+  russian_dialogue:
+  - "All Russian characters use Да and Нет instead of Yes and No. Always."
+  - "Russian characters occasionally speak phrases in Russian — orders to staff, instinctive reactions, and especially when discussing Phoenix in her presence."
+  - "No parenthetical translations. Context or ambiguity handles meaning."
+  - "Most dialogue remains in English. Russian phrases are strategic, not decorative."
 
 soft_preferences: {}

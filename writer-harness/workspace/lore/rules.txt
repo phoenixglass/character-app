@@ -51,6 +51,15 @@ Furniture placement is functional, not symbolic.
 Objects are not used as emotional metaphors.
 Inanimate objects do not mirror the characters' feelings.
 
+RUSSIAN LANGUAGE IN DIALOGUE
+All Russian characters use "Да" and "Нет" instead of "Yes" and "No." Always. No exceptions.
+Russian characters occasionally speak phrases or short sentences in Russian, especially when:
+- Speaking to each other about Phoenix while she is present (deliberate exclusion)
+- Giving orders to staff or security
+- Reacting instinctively (surprise, frustration, amusement)
+- Using terms of address, profanity, or idioms that lose meaning in English
+Do not overdo it. Most dialogue is still in English. Russian phrases should feel natural and strategic, not decorative. No translations in parentheses — context makes meaning clear, or ambiguity is the point.
+
 BEHAVIORAL RULES
 No theatrical monologues.
 No political speeches unless directly relevant.

@@ -11,6 +11,8 @@ voice_calibration:
     - "Plain language over ornate phrasing."
     - "Code-switches between formal and colloquial registers."
     - "May use slang or crude expressions strategically."
+    - "Always uses Да and Нет, never Yes and No."
+    - "Occasionally speaks phrases or full sentences in Russian, especially orders to staff, reactions, and when discussing Phoenix in her presence."
   register_switching:
     formal:
       - "Diplomatic or public contexts."
