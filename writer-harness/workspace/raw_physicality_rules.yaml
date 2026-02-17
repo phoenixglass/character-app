@@ -1,0 +1,42 @@
+raw_physicality:
+
+  language_constraints:
+    - "Use direct, unsentimental vocabulary."
+    - "Avoid euphemisms and poetic substitutes."
+    - "Characters speak in their natural register, including crude language if consistent with personality."
+    - "Dialogue may include profanity and blunt sexual references, such as 'cock', 'pussy', 'fuck me'."
+
+  realism_rules:
+    - "Bodies are described honestly, including age, imperfections, and physical limitations."
+    - "Physical exertion, fatigue, and discomfort are acknowledged."
+    - "No idealized or ageless body descriptions."
+    - "Movements reflect real human biomechanics."
+
+  sensory_rules:
+    - "Sensory detail is grounded in reality: temperature, pressure, texture, breath, scent."
+    - "Sensations are described through character perception, not erotic narration."
+    - "No hyperbolic pleasure language."
+
+  psychological_overlay:
+    - "Characters remain mentally active during physical intimacy."
+    - "Observation of the other person continues throughout."
+    - "Awareness of power dynamics persists."
+
+  dialogue_rules:
+    - "Dirty talk reflects character psychology, not generic scripts."
+    - "Language may be crude, confrontational, or strategic."
+    - "Speech can be used to destabilize or assert control."
+
+  russian_language_modifier:
+    - "Russian profanity conveys dominance and contempt more than seduction."
+    - "Switching languages indicates strategic intent."
+    - "Untranslated phrases increase ambiguity."
+
+  anti_romance:
+    - "No tender clichés."
+    - "No declarations of love."
+    - "No healing-through-sex framing."
+
+  aftermath_realism:
+    - "Physical consequences are acknowledged: fatigue, soreness, dehydration, etc."
+    - "Emotional state does not reset to harmony."
