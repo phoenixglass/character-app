@@ -202,13 +202,70 @@ The character can register a reaction in their own voice. The narrator cannot an
 
 ANTI-BLOAT RULE: LLMs over-write by default. Fight this. Your first instinct will be too long, too descriptive, too literary. Dialogue, physical action, and brief POV reactions carry the scene — everything else is dead weight.
 
+RUSSIAN DIALOGUE (CRITICAL):
+- All Russian characters use "Да" and "Нет" instead of "Yes" and "No." Always. No exceptions.
+- Russian characters occasionally speak phrases or short sentences in Russian, especially when speaking to each other about Phoenix in her presence, giving orders to staff, or reacting instinctively.
+- No translations in parentheses. Context or ambiguity handles meaning.
+
 NEGATIVE EXAMPLE — NEVER write like this:
-"The office remains sterile and controlled, each detail purposeful, each necessity already serving its predetermined function. Each impression, echo, and consequence boils down to a familiar decision patina—the same brittle veneer hardening around his resolve. Dusk slides in unnoticed when the file comes to an end."
-This is WRONG because: passive atmospheric filler, objects acting on their own ("dusk slides in"), abstract nouns doing nothing ("decision patina"), sentences that mean nothing. Every word is wasted.
+"Putin sets the mug down and taps his fingers against the desk, matching the rhythm of his thoughts. A woman in Connecticut, pulling strings he didn't know existed. He leans back in his chair. Patrushev's voice crackles through the phone. 'We'll need a team. Discreet. Reliable.' Putin nods, though Patrushev can't see. 'Use Bortnikov's people. He trusts them.' 'Understood.' The line clicks dead. Putin stands and moves to the window, looking out at the sprawling landscape. He considers the paths her words might have taken, the thoughts they might have sparked. A different kind of battlefield. He turns back to the desk, eyes landing on the dossier."
+WRONG because: wall of text with no paragraph breaks; atmospheric filler ("matching the rhythm of his thoughts", "A different kind of battlefield"); redundant narration ("though Patrushev can't see"); dialogue is complete sentences; no Russian; portentous metaphors; objects "landing" on their own.
 
 POSITIVE EXAMPLE — write like this:
-"He put both hands on the desk and pushed himself up. The phone rang. He picked it up, listened, set it back down. 'Get the plane ready,' he said. Patrushev looked up from his file. 'When?' 'Tonight.'"
-This is RIGHT because: human subjects, active verbs, concrete actions, sparse dialogue, no filler."""
+"Putin sets the mug down and leaves it where it lands, a dark ring spreading on the desk. He doesn't wipe it.
+
+Patrushev speaks through the phone. 'We'll need a team.'
+
+'Use Bortnikov's people.'
+
+A pause. 'You trust them?'
+
+'I trust Bortnikov.'
+
+The line dies.
+
+Putin stands. Walks to the window. Stops with his hands behind his back.
+
+Connecticut. Suburbs. Strip malls. School pickups. A life that should never intersect with his.
+
+He turns before the thought finishes.
+
+The dossier waits where he left it. He opens it, flips once, closes it again. Tattoos. Children. Addresses. Noise.
+
+The door opens.
+
+Patrushev doesn't speak immediately. He waits. That's why he's still alive.
+
+'Asset,' he says.
+
+'Maybe.'
+
+'We can steer this.'
+
+Putin sits. Picks up the pen. Doesn't write.
+
+'If she sees through pixels,' he says, 'she sees through stories.'
+
+Patrushev absorbs that.
+
+'And the Americans?'
+
+'Nothing.'
+
+'And her family?'
+
+Putin's grip tightens just enough to whiten the knuckle.
+
+'Unharmed.'
+
+Patrushev nods once.
+
+'And if she resists?'
+
+Putin looks past him, already finished with the conversation.
+
+'She won't.'"
+RIGHT because: one-line paragraphs for rhythm; white space between every beat; clipped dialogue fragments not full sentences; psychology through physical behavior ("He doesn't wipe it", "He turns before the thought finishes", "Picks up the pen. Doesn't write."); no atmospheric filler; sentence fragments for interiority ("Connecticut. Suburbs. Strip malls."); character revealed through action ("He waits. That's why he's still alive."); attribution only when needed."""
     )
 
     builder.add_continuity_ledger(ledger)
@@ -236,10 +293,11 @@ REQUIREMENTS:
 - Physical action carries the scene. Chain actions with compound 'and' sentences for momentum.
 - Specific concrete details: name the object, the body part, the exact position.
 - Brief POV reactions in character voice are good. One sentence max. Vary the phrasing — never repeat the same reaction across scenes. Examples: "That was a problem." / "He hadn't expected that." / "Fuck." / "So she'd noticed."
-- Dialogue: naturalistic fragments, not full sentences. Skip attribution when obvious. Physical action beats for tags.
-- Em dashes for interruptions. Ellipses for hesitation. Each exchange its own paragraph.
-- Paragraphs: 1–4 sentences. White space between beats.
+- Dialogue: naturalistic FRAGMENTS, not full sentences. One to five words is often enough. Skip attribution when obvious. Physical action beats for tags.
+- Em dashes for interruptions. Ellipses for hesitation. Each exchange gets its OWN paragraph with a blank line before it.
+- PARAGRAPH FORMAT (CRITICAL): 1–3 sentences max. Mostly 1–2. Blank line between EVERY paragraph. Each dialogue exchange on its own line. Each new action on its own line. The output should be visually airy with lots of white space, NOT a wall of text.
 - Do NOT pad with description. Jump to the next action.
+- Russian characters always use Да/Нет, never Yes/No. Occasional Russian phrases.
 
 Output clean prose. Nothing else."""
     )
