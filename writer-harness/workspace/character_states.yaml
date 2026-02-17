@@ -1,0 +1,30 @@
+character_states:
+  Putin:
+    intent: assess_and_classify
+    control: high
+    risk_tolerance: medium
+    trust_other: none
+    pull: contained
+    physical:
+      fatigue: low
+      impairment: none
+      injuries: none
+
+  Phoenix:
+    intent: survive_and_observe
+    control: medium
+    risk_tolerance: medium
+    trust_other: none
+    pull: conflicted
+    physical:
+      fatigue: high
+      impairment: residual_sedation
+      injuries: none
+
+state_scale_notes:
+  control: [low, medium, high]
+  risk_tolerance: [low, medium, high]
+  trust_other: [none, low, medium, high]
+  pull: [none, muted, conflicted, contained, high]
+  fatigue: [low, medium, high]
+  impairment: [none, residual_sedation, sedated, intoxicated]
