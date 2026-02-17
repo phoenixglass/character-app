@@ -235,7 +235,7 @@ REQUIREMENTS:
 - Continue seamlessly from the seed.
 - Physical action carries the scene. Chain actions with compound 'and' sentences for momentum.
 - Specific concrete details: name the object, the body part, the exact position.
-- Brief POV reactions in character voice are good ("This was insane."). One sentence max.
+- Brief POV reactions in character voice are good. One sentence max. Vary the phrasing — never repeat the same reaction across scenes. Examples: "That was a problem." / "He hadn't expected that." / "Fuck." / "So she'd noticed."
 - Dialogue: naturalistic fragments, not full sentences. Skip attribution when obvious. Physical action beats for tags.
 - Em dashes for interruptions. Ellipses for hesitation. Each exchange its own paragraph.
 - Paragraphs: 1–4 sentences. White space between beats.

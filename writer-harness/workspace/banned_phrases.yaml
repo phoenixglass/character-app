@@ -62,3 +62,4 @@ warn_regex:
   - "\\bquietly\\b"
   - "\\b(?:she|he)\\s+couldn't\\s+(?:help|resist|stop)\\b"
   - "\\b(?:a|the)\\s+silence\\s+(?:fell|settled|descended)\\b"
+  - "\\b(?:this|that|it)\\s+was\\s+insane\\b"
