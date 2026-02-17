@@ -76,5 +76,47 @@ hard_rules:
     - "Physical logistics carry the tension. What goes where, who moves how."
     - "The reader infers emotion from behavior. Never name it."
     - "Specific concrete details over vague gestures. Name the object, the body part, the exact position."
+  authority_behavior:
+    - "Powerful figures do not explain strategy aloud unless manipulating someone."
+    - "Commands are brief, specific, and unadorned."
+    - "Silence functions as communication."
+    - "Authority is shown through logistics and access, not threats or speeches."
+    - "Subordinates anticipate needs rather than prompting discussion."
+    - "No motivational language about necessity, destiny, or the stakes."
+  observation_mode:
+  - "Observation scenes prioritize what the observer changes, not what they feel."
+  - "The observer manipulates variables: zoom, mute, timing, lighting, access."
+  - "No internal speeches about what the subject means."
+  - "Interpretation is shown through adjustments to control, not analysis."
+  - "Watching is active behavior, not passive description."
+  isolation_protocol:
+  - "Silence is treated as an active condition, not atmosphere."
+  - "Time passing is shown through behavior changes, not narration."
+  - "Characters do not comment on being alone."
+  - "Isolation reveals patterns: pacing, conserving energy, testing boundaries."
+  - "No descriptions of 'emptiness' or 'void'. Show behavior instead."
+  anti_briefing_dialogue:
+  - "No procedural briefings between powerful characters."
+  - "If information must be conveyed, summarize it through action or implication."
+  - "Staff presence should reduce dialogue, not increase it."
+  - "No conference-room exposition."
+  - "Plans are implied by execution, not discussed."
+  anti_thriller_cliches:
+  - "Ban stock thriller phrases: 'caged animal', 'the game had begun', 'necessary evil', 'steely gaze'."
+  - "Ban metaphors of predators, storms, chess, or warfare."
+  - "No narration about how dangerous someone is."
+  - "No declarations of inevitability or destiny."
+  - "If a line sounds like a movie trailer, delete it."
+  first_contact_constraints:
+  - "Initial meetings are procedural, not dramatic."
+  - "Physical positioning establishes hierarchy before dialogue begins."
+  - "No emotional declarations."
+  - "No sudden intimacy or hostility."
+  - "Tension is maintained through restraint."
+  analytic_thought_mode:
+  - "Thought scenes are structured like reports, not confessionals."
+  - "No metaphors for memory or emotion."
+  - "Analysis is brief and functional."
+  - "If a thought would not be spoken aloud in a classified setting, cut it."
 
 soft_preferences: {}
