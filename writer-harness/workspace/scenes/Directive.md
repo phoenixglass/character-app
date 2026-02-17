@@ -10,9 +10,9 @@ devices_and_objects_in_scene:
 
 elapsed_time_since_last_scene: 5 minutes
 
-location_current: "Valdai Residence — identical office #3"
+location_current: "Valdai Residence — Continuity Office"
 
-location_previous: "Valdai Residence — identical office #3"
+location_previous: "Valdai Residence — Continuity Office"
 
 physical_constraints:
   fatigue: []

@@ -6,7 +6,7 @@ devices_and_objects_in_scene:
 - Samovar and mug
 - Pen (uncapped, ink won't dry mid-signature)
 elapsed_time_since_last_scene: 0 minutes
-location_current: "Valdai Residence \u2014 identical office #3"
+location_current: "Valdai Residence \u2014 Continuity Office"
 location_previous: none (first scene)
 physical_constraints:
   fatigue: []

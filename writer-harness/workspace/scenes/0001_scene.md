@@ -1,6 +1,6 @@
 <!--
 CURRENT STATE:
-Location: Valdai Residence — identical office #3
+Location: Valdai Residence — Continuity Office
 Time: early afternoon | Day 0 | 0 minutes since last scene
 Present: Putin, Patrushev
 Relationship: no contact yet | Phoenix is still in Norwalk, CT
@@ -10,7 +10,7 @@ Tone: restrained, observational, unsentimental
 
 # Scene 0001 — Opening
 
-The Valdai office smells of disinfectant and hot tea. Same beige paneling, same height-adjusted chair, same pen left uncapped so ink won't dry mid-signature as the other two identical offices in Sochi and Novo Ogaryovo. Putin's thumb traces the edge of the FSB dossier. Phoenix Glass. Not a codename. Her real one—although not the name she was born with. She had been Katherine but had it legally changed to Phoenix in her early 30s. The photo shows a petite, attractive (for her age) woman with tired teal eyes, blonde hair to the middle of her back with a silver streak near her right eye. Eight poorly chosen tattoos including a large lotus flower on her lower back, a star behind each ear, a faded butterfly on her right shoulder, and the name of her dead Pit Bull, "Scooby" on the back of her neck. Revenue cycle analyst. He mouths the English syllables like tasting spoiled milk. Forty-five. Eleven years married to a wine salesman who recently quit drinking after many years of over-indulgence. Two daughters, ages nine and six.
+The Valdai office smells of disinfectant and hot tea. Same beige paneling, same height-adjusted chair, same pen left uncapped so ink won't dry mid-signature as the Continuity Offices in Sochi and Novo-Ogaryovo. Putin's thumb traces the edge of the FSB dossier. Phoenix Glass. Not a codename. Her real one—although not the name she was born with. She had been Katherine but had it legally changed to Phoenix in her early 30s. The photo shows a petite, attractive (for her age) woman with tired teal eyes, blonde hair to the middle of her back with a silver streak near her right eye. Eight poorly chosen tattoos including a large lotus flower on her lower back, a star behind each ear, a faded butterfly on her right shoulder, and the name of her dead Pit Bull, "Scooby" on the back of her neck. Revenue cycle analyst. He mouths the English syllables like tasting spoiled milk. Forty-five. Eleven years married to a wine salesman who recently quit drinking after many years of over-indulgence. Two daughters, ages nine and six.
 
 He is already annoyed with his officers; why have they wasted their time and now his with a report on a middle-aged American wife and mother of two young girls from suburban Connecticut? She has no assets to speak of and no political or high status connections. What is the purpose of this briefing? To find the exact reasons these officers will be reassigned and how severe their punishment will be, however, he reads the report.
 

@@ -39,6 +39,19 @@ private_bedrooms:
     description: "Adjacent to the indoor pool complex."
     use: "Used after swimming or hydrotherapy sessions."
 
+continuity_offices:
+  description: "Three identical offices — one at Valdai, one at Novo-Ogaryovo, one at Sochi. Same beige paneling, same height-adjusted chair, same pen left uncapped so ink won't dry mid-signature. Designed so Putin can work without environmental disruption regardless of location."
+  instances:
+    valdai_continuity_office:
+      location: "Valdai Residence"
+      full_name: "Valdai Residence — Continuity Office"
+    novo_ogaryovo_continuity_office:
+      location: "Novo-Ogaryovo"
+      full_name: "Novo-Ogaryovo — Continuity Office"
+    sochi_continuity_office:
+      location: "Bocharov Ruchey (Sochi)"
+      full_name: "Sochi — Continuity Office"
+
 meeting_office_spaces:
   the_working_office:
     description: "Operational desk space used for daily briefings and calls."

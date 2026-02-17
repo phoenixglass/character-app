@@ -11,7 +11,7 @@ devices_and_objects_in_scene:
 
 elapsed_time_since_last_scene: 0 minutes
 
-location_current: "Valdai Residence — identical office #3"
+location_current: "Valdai Residence — Continuity Office"
 
 location_previous: "Valdai — Calibration Suite"
 

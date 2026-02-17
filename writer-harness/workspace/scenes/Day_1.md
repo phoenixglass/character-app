@@ -13,7 +13,7 @@ elapsed_time_since_last_scene: 36 hours
 
 location_current: "Valdai — Calibration Suite"
 
-location_previous: "Valdai Residence — identical office #3"
+location_previous: "Valdai Residence — Continuity Office"
 
 physical_constraints:
   fatigue:

@@ -25,7 +25,7 @@ def create_workspace(workspace_root: Path):
     state_path = workspace_root / "state.yaml"
     if not state_path.exists():
         starter_state = {
-            "location_current": "Valdai Residence — identical office #3",
+            "location_current": "Valdai Residence — Continuity Office",
             "location_previous": "none (first scene)",
             "time_of_day": "early afternoon",
             "date_or_day_count": "Day 0",
