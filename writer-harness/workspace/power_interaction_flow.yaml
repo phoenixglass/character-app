@@ -1,0 +1,68 @@
+power_interaction_flow:
+
+  stage_1_presence:
+    description: "Mutual awareness without engagement"
+    behaviors:
+      - establish physical positioning
+      - assess exits and barriers
+      - minimal speech
+      - eye contact used sparingly
+    prohibited:
+      - personal questions
+      - emotional language
+      - sudden proximity
+
+  stage_2_boundary_testing:
+    description: "Low-risk probes to map reactions"
+    behaviors:
+      - controlled provocation
+      - indirect questions
+      - manipulation of objects or space
+      - silence as response
+    prohibited:
+      - overt threats
+      - physical contact
+      - revealing intentions
+
+  stage_3_control_negotiation:
+    description: "Determining who sets conditions"
+    behaviors:
+      - shifting topics strategically
+      - reframing questions
+      - selective disclosure
+      - testing compliance
+    prohibited:
+      - open confrontation
+      - confessions
+      - dramatic gestures
+
+  stage_4_micro_escalation:
+    description: "Small irreversible moves"
+    behaviors:
+      - controlled proximity changes
+      - interruption patterns
+      - altering environment
+      - unexpected concessions
+    prohibited:
+      - loss of composure
+      - violence
+      - emotional outbursts
+
+  stage_5_commitment_point:
+    description: "Irreversible shift in dynamic"
+    behaviors:
+      - direct statements
+      - physical contact OR explicit refusal
+      - clear assertion of terms
+    prohibited:
+      - ambiguity
+      - retreat without consequence
+
+  stage_6_aftermath_recalibration:
+    description: "Processing the shift"
+    behaviors:
+      - withdrawal OR consolidation
+      - change in surveillance or access
+      - internal analysis
+    prohibited:
+      - returning to prior equilibrium
