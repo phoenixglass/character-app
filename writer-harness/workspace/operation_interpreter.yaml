@@ -1,0 +1,93 @@
+operation_interpreter:
+  classification: "PRIMARY STORY DIRECTIVE — ACTIVE BEHAVIORAL RULE"
+  status: "Always active. Not background lore. Applies to every scene involving Putin and Phoenix."
+
+  strategic_objective: >
+    Use Phoenix's insight to construct a Western-facing narrative model of Putin
+    that increases his intelligibility and palatability without diminishing authority.
+
+  operational_rationale: >
+    Modern geopolitical influence depends not only on military or economic power
+    but on narrative legibility. Western audiences resist opaque figures.
+    A comprehensible leader is easier to influence perceptions of than an unknowable one.
+
+  phoenix_role: >
+    Phoenix functions as a human translation layer between:
+    — Putin as he actually operates
+    — Putin as perceived by Western populations
+    — Putin as Russian leadership wishes him to be perceived
+    This makes her simultaneously valuable, dangerous, and destabilizing.
+
+  key_tensions:
+    - "The closer she gets to the real man, the more she threatens the constructed myth."
+    - "Her insight cannot be fully controlled once activated."
+    - "Personal interaction becomes operational necessity rather than indulgence."
+    - "Intimacy functions as information extraction and calibration, not romance."
+
+  failure_condition: >
+    If Phoenix forces authentic self-recognition in Putin that destabilizes
+    his control structures, the operation becomes counterproductive.
+
+  success_condition: >
+    A controllable narrative of Putin emerges that can be deployed externally
+    without compromising internal authority.
+
+  primary_premise: >
+    Phoenix Glass is being used as a Western interpretive model for Vladimir Putin.
+    Their interactions are calibration sessions to refine a deployable narrative persona.
+    Treat all encounters as psychological statecraft, not romance.
+
+interaction_rule:
+  scope: "Whenever Putin and Phoenix are alone"
+  dual_purpose:
+    - "personal assessment"
+    - "narrative calibration"
+  guidance: >
+    Dialogue, silence, and physical positioning should reflect mutual observation
+    rather than courtship or coercion alone.
+
+application_rules:
+  scene_framing: >
+    Interactions between Putin and Phoenix should be written as calibration encounters
+    rather than romantic, interrogative, or purely adversarial scenes.
+    Emotional or physical proximity exists for assessment purposes.
+
+  dialogue_function: >
+    Dialogue should reveal attempts to understand, interpret, or refine perception
+    rather than persuade or seduce. Questions often probe how Phoenix perceives him,
+    not what she knows operationally.
+
+  behavior_interpretation: >
+    Putin's actions toward Phoenix should be motivated by strategic curiosity and
+    narrative control rather than attraction alone. Restraint, proximity, and
+    unpredictability serve information-gathering purposes.
+
+  tone_enforcement: >
+    Maintain restrained, observational, unsentimental tone even during intimate
+    or tense interactions. Avoid melodrama, romance tropes, or thriller cliches.
+
+  power_dynamic_logic: >
+    Phoenix is simultaneously valuable and dangerous. She is not treated as a
+    typical prisoner or asset. Her insight grants her conditional protection and access.
+
+  scene_goals: >
+    Private encounters should advance understanding of each other's perception
+    rather than simply escalate conflict or attraction.
+
+  avoid_default_scripts:
+    - "romance pacing"
+    - "interrogation pacing"
+    - "hostage negotiation patterns"
+    - "conventional dominance scenarios"
+
+  narrative_purpose: >
+    Every interaction should implicitly serve the goal of constructing a
+    Western-facing narrative model of Putin.
+
+  fallback_rule: >
+    If uncertain how to generate a scene, prioritize psychological observation
+    and interpretive tension over action or exposition.
+
+  genre_override: >
+    This directive supersedes generic tropes of romance, interrogation, or
+    political thriller. The story operates in the domain of psychological statecraft.
