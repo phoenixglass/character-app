@@ -55,6 +55,17 @@ class PromptBuilder:
         self.sections["STYLE_RULES"] = text
         return self
 
+    def add_world_bible(self, text: str) -> "PromptBuilder":
+        """Add world-building rules (voice, protocols, facilities, etc.)."""
+        if text:
+            self.sections["WORLD_BIBLE"] = (
+                "## WORLD BIBLE — CHARACTER & SCENE RULES\n\n"
+                "These define character voice, interaction protocols, "
+                "facility layout, escalation rules, and physical constraints. "
+                "Respect them as binding context.\n\n" + text
+            )
+        return self
+
     def add_lore_snippets(self, snippets: List[str]) -> "PromptBuilder":
         """Add retrieved lore context."""
         if not snippets:
@@ -83,6 +94,7 @@ class PromptBuilder:
             "SYSTEM",
             "CONTINUITY_LEDGER",
             "STYLE_RULES",
+            "WORLD_BIBLE",
             "VIOLATIONS",
             "DRAFT_TEXT",
             "LORE",
@@ -106,6 +118,10 @@ class PromptBuilder:
         if "STYLE_RULES" in self.sections:
             system += f"\n\n{self.sections['STYLE_RULES']}"
 
+        # World bible goes in system message — binding world context
+        if "WORLD_BIBLE" in self.sections:
+            system += f"\n\n{self.sections['WORLD_BIBLE']}"
+
         user = ""
         user_order = [
             "CONTINUITY_LEDGER",
@@ -128,6 +144,7 @@ def build_draft_prompt(
     rules: StyleRules,
     seed_text: str,
     lore_snippets: Optional[List[str]] = None,
+    world_bible: str = "",
 ) -> str:
     """Build a prompt for the draft pass."""
     builder = PromptBuilder()
@@ -270,6 +287,8 @@ RIGHT because: one-line paragraphs for rhythm; white space between every beat; c
 
     builder.add_continuity_ledger(ledger)
     builder.add_style_rules(rules)
+    if world_bible:
+        builder.add_world_bible(world_bible)
     builder.add_lore_snippets(lore_snippets or [])
     builder.add_user_seed(seed_text)
     builder.add_task(
@@ -311,6 +330,7 @@ def build_summary_prompt(
     lore_snippets: Optional[List[str]] = None,
     start_location: Optional[str] = None,
     end_location: Optional[str] = None,
+    world_bible: str = "",
 ) -> str:
     """Build a prompt for a summary/montage scene."""
     builder = PromptBuilder()
@@ -347,6 +367,8 @@ ANTI-BLOAT RULE: LLMs over-write by default. Fight this. Dialogue and action car
 
     builder.add_continuity_ledger(ledger)
     builder.add_style_rules(rules)
+    if world_bible:
+        builder.add_world_bible(world_bible)
     builder.add_lore_snippets(lore_snippets or [])
     builder.add_user_seed(beats)
 
@@ -384,6 +406,7 @@ def build_revise_prompt(
     continuity_violations: List[str],
     ledger: ContinuityLedger,
     rules: StyleRules,
+    world_bible: str = "",
 ) -> str:
     """Build a prompt for the revise pass."""
     builder = PromptBuilder()
@@ -403,6 +426,8 @@ CRITICAL:
     )
     builder.add_continuity_ledger(ledger)
     builder.add_style_rules(rules)
+    if world_bible:
+        builder.add_world_bible(world_bible)
 
     violations_text = "## VIOLATIONS TO FIX:\n\n"
 

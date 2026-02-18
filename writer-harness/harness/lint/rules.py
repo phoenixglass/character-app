@@ -1,6 +1,24 @@
 import yaml
 from pathlib import Path
+from typing import List
 from harness.models import StyleRules, BannedPhrases
+
+# Files that are loaded through their own dedicated loaders
+_DEDICATED_YAMLS = {"state.yaml", "style_rules.yaml", "banned_phrases.yaml"}
+
+
+def load_world_bible(workspace_root: Path) -> str:
+    """Load all world-building YAMLs (everything except state/style/banned)."""
+    blocks: List[str] = []
+    for path in sorted(workspace_root.glob("*.yaml")):
+        if path.name in _DEDICATED_YAMLS:
+            continue
+        with open(path, "r", encoding="utf-8") as f:
+            content = f.read().strip()
+        if content:
+            label = path.stem.replace("_", " ").title()
+            blocks.append(f"### {label}\n```yaml\n{content}\n```")
+    return "\n\n".join(blocks)
 
 
 def load_style_rules(path: Path) -> StyleRules:

@@ -3,7 +3,7 @@ from pathlib import Path
 import harness.config as _cfg
 from harness.prompt_builder import build_revise_prompt
 from harness.providers import get_provider
-from harness.lint.rules import load_style_rules, load_banned_phrases
+from harness.lint.rules import load_style_rules, load_banned_phrases, load_world_bible
 from harness.lint.style import lint_style
 from harness.lint.continuity import lint_continuity
 from harness.pipelines.draft import load_continuity_ledger
@@ -23,6 +23,8 @@ def revise_draft(
     banned_path = workspace_root / "banned_phrases.yaml"
     banned = load_banned_phrases(banned_path)
 
+    world_bible = load_world_bible(workspace_root)
+
     style_violations = lint_style(draft_text, banned, scene_location=ledger.location_current)
     continuity_violations = lint_continuity(draft_text, ledger)
 
@@ -31,6 +33,7 @@ def revise_draft(
 
     system_msg, user_msg = build_revise_prompt(
         draft_text, style_msgs, continuity_msgs, ledger, rules,
+        world_bible=world_bible,
     )
 
     _cfg.settings.validate_provider()

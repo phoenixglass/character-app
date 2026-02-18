@@ -6,7 +6,7 @@ from harness.models import ContinuityLedger
 from harness.prompt_builder import build_draft_prompt, build_summary_prompt, build_revise_prompt
 from harness.providers import get_provider
 from harness.lore.retrieve import retrieve_lore, extract_keywords
-from harness.lint.rules import load_style_rules, load_banned_phrases
+from harness.lint.rules import load_style_rules, load_banned_phrases, load_world_bible
 from harness.lint.style import lint_style
 from harness.lint.continuity import lint_continuity
 
@@ -71,13 +71,15 @@ def draft_scene(
     banned_path = workspace_root / "banned_phrases.yaml"
     banned = load_banned_phrases(banned_path)
 
+    world_bible = load_world_bible(workspace_root)
+
     lore_snippets = []
     if use_lore:
         keywords = extract_keywords(seed_text + " " + ledger.location_current)
         lore_dir = workspace_root / "lore"
         lore_snippets = retrieve_lore(keywords, lore_dir, top_k=lore_k)
 
-    system_msg, user_msg = build_draft_prompt(ledger, rules, seed_text, lore_snippets)
+    system_msg, user_msg = build_draft_prompt(ledger, rules, seed_text, lore_snippets, world_bible=world_bible)
 
     _cfg.settings.validate_provider()
     provider = get_provider(
@@ -100,6 +102,7 @@ def draft_scene(
         cont_msgs = [v.message for v in continuity_violations]
         rev_system, rev_user = build_revise_prompt(
             draft_text, style_msgs, cont_msgs, ledger, rules,
+            world_bible=world_bible,
         )
         draft_text = provider.generate(
             rev_user, max_tokens=_cfg.settings.max_tokens,
@@ -133,6 +136,8 @@ def draft_summary(
     banned_path = workspace_root / "banned_phrases.yaml"
     banned = load_banned_phrases(banned_path)
 
+    world_bible = load_world_bible(workspace_root)
+
     lore_snippets = []
     if use_lore:
         keywords = extract_keywords(beats + " " + ledger.location_current)
@@ -143,6 +148,7 @@ def draft_summary(
         ledger, rules, beats, lore_snippets,
         start_location=start_location,
         end_location=end_location,
+        world_bible=world_bible,
     )
 
     _cfg.settings.validate_provider()
@@ -168,6 +174,7 @@ def draft_summary(
         style_msgs = [v.message for v in style_violations]
         rev_system, rev_user = build_revise_prompt(
             draft_text, style_msgs, [], ledger, rules,
+            world_bible=world_bible,
         )
         draft_text = provider.generate(
             rev_user, max_tokens=_cfg.settings.max_tokens,
