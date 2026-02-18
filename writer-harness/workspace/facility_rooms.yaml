@@ -20,7 +20,27 @@ interrogation_control_spaces:
   the_quiet_office:
     description: "Nominally an administrative room, repurposed for informal questioning without official record."
   the_calibration_suite:
-    description: "Psychological assessment room used to determine leverage points before formal interrogation begins."
+    description: "Secure observation chamber used for psychological assessment and controlled interaction testing. Not formally designated as an interrogation room."
+    features: "Restrained seating, biometric monitoring capability, concealed cameras, sound-dampened walls."
+    mood: "Clinical neutrality. Designed to produce compliance through disorientation rather than fear."
+
+private_reception_suites:
+  valdai:
+    full_name: "Private Reception Suite — Valdai Residence"
+    description: "A controlled meeting space used for unscheduled or deniable interactions outside formal protocol channels. Less austere than command offices but still stripped of overt luxury."
+    features: "Low table, neutral seating, concealed recording capability. Lighting adjustable to reduce visual strain during prolonged discussions."
+    mood: "Ambiguous hospitality. Neither comfortable nor hostile. Designed to unsettle without overt intimidation."
+  novo_ogaryovo:
+    full_name: "Private Reception Suite — Novo-Ogaryovo"
+    description: "Domestic counterpart used for meetings that must appear informal while remaining controlled."
+    mood: "Curated normalcy. Suggests a private home environment while preserving surveillance coverage."
+
+guest_suites:
+  valdai_restricted_wing:
+    full_name: "Guest Suite — Valdai Residence (Restricted Wing)"
+    description: "Residential accommodation for controlled guests whose presence must remain deniable. Comfort provided without autonomy."
+    features: "Standard furnishings, limited communication access, monitored utilities."
+    mood: "Curated normal life under invisible constraint."
 
 private_bedrooms:
   the_south_bedroom:
@@ -40,17 +60,21 @@ private_bedrooms:
     use: "Used after swimming or hydrotherapy sessions."
 
 continuity_offices:
-  description: "Three identical offices — one at Valdai, one at Novo-Ogaryovo, one at Sochi. Same beige paneling, same height-adjusted chair, same pen left uncapped so ink won't dry mid-signature. Designed so Putin can work without environmental disruption regardless of location."
+  description: "Three identical command offices designed to be interchangeable across locations. Furnishings, lighting, desk placement, communications systems, and sightlines are matched exactly. Same beige paneling, same height-adjusted chair, same pen left uncapped so ink won't dry mid-signature."
+  purpose: "Allow decision-making continuity regardless of physical location. Staff assume the leader is always in the same operational environment."
   instances:
     valdai_continuity_office:
       location: "Valdai Residence"
       full_name: "Valdai Residence — Continuity Office"
+      mood: "Sterile, controlled, locationless. No personal items. No ceremonial decor. Authority stripped to function."
     novo_ogaryovo_continuity_office:
       location: "Novo-Ogaryovo"
       full_name: "Novo-Ogaryovo — Continuity Office"
+      mood: "Insulated domestic command. The illusion of routine masking high-security function."
     sochi_continuity_office:
       location: "Bocharov Ruchey (Sochi)"
       full_name: "Sochi — Continuity Office"
+      mood: "Clinical precision in a leisure environment. Designed to prevent psychological drift during relocation."
 
 meeting_office_spaces:
   the_working_office:
