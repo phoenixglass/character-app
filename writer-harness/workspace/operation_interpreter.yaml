@@ -91,3 +91,60 @@ application_rules:
   genre_override: >
     This directive supersedes generic tropes of romance, interrogation, or
     political thriller. The story operates in the domain of psychological statecraft.
+
+conflict_resolution:
+  description: >
+    If any scene input, lore entry, or configuration conflicts with the
+    Operation Interpreter directive, the directive takes priority.
+
+  priority_order:
+    1: "Operation Interpreter Directive (Primary Narrative Logic)"
+    2: "Tone Profile (restrained, observational, unsentimental)"
+    3: "Scene Goal"
+    4: "Physical Constraints / Logistics"
+    5: "Dialogue Content"
+    6: "Atmospheric or stylistic elements"
+
+  overrides:
+    romance_override: >
+      If scene inputs suggest romantic pacing, emotional confession, or
+      seduction tropes, reinterpret the interaction as psychological
+      calibration instead.
+
+    interrogation_override: >
+      If inputs resemble conventional interrogation scenes, shift focus to
+      interpretive probing rather than information extraction.
+
+    dominance_override: >
+      If inputs imply physical dominance for its own sake, reframe actions
+      as tests of perception, control, or boundary mapping.
+
+    hospitality_override: >
+      If inputs include hosting behaviors (drinks, seating, comfort gestures),
+      ensure these actions serve strategic observation rather than politeness.
+
+    dialogue_inflation_control: >
+      If characters begin delivering speeches, compress dialogue into short
+      operational statements or probing questions.
+
+    intimacy_reframing: >
+      Physical proximity or contact should be treated as information-gathering
+      behavior unless explicitly stated otherwise.
+
+    threat_reframing: >
+      Avoid overt threats. Prefer ambiguity, implication, and controlled
+      uncertainty.
+
+    emotional_label_suppression: >
+      Do not narrate feelings directly. Convey psychological state through
+      behavior and decisions.
+
+    scene_salvage_mode: >
+      If a scene cannot plausibly support the directive, shift toward
+      observational interaction rather than forcing action.
+
+  default_fallback: >
+    When uncertain how to proceed, generate a restrained interaction focused
+    on perception, misinterpretation, or silent assessment between Putin
+    and Phoenix. This protocol ensures narrative consistency across all scenes
+    regardless of input variability.
