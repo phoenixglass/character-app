@@ -27,6 +27,7 @@ from harness.pipelines.revise import revise_draft
 from harness.lint.rules import load_style_rules, load_banned_phrases
 from harness.lint.style import lint_style
 from harness.lint.continuity import lint_continuity
+from harness.feedback import compute_corrections, store_corrections, correction_count
 from harness.cli import create_workspace
 
 # ---------------------------------------------------------------------------
@@ -690,11 +691,13 @@ characters. The top fields (where, when, who) are the essentials; less
 frequent fields like transport and physical constraints are collapsed.
 
 **Draft** — Generate 600\u20131200 words from a scene file, or compress a
-list of beats into a montage summary. After generation, quick-advance
-the state for the next scene.
+list of beats into a montage summary. After generation, **edit the text
+directly** to teach the harness your preferences — it learns from your
+corrections and applies them to future drafts. Then quick-advance the
+state for the next scene.
 
 **Revise** — Send a draft + its lint violations back to the AI for a
-fix pass. Saves the cleaned output as a new file.
+fix pass. You can edit the result to submit further corrections.
 
 **World** — Manage lore, character profiles, and location descriptions.
 These are auto-retrieved during drafting by keyword.
@@ -702,8 +705,9 @@ These are auto-retrieved during drafting by keyword.
 **Lint** — Check any text against style rules and continuity state.
 
 **Config** — Edit the raw YAML files (`state.yaml`, `style_rules.yaml`,
-`banned_phrases.yaml`). Changes made in other tabs automatically sync
-here — use **Reload from disk** if anything looks stale.
+`banned_phrases.yaml`). Also view and manage learned corrections.
+Changes made in other tabs automatically sync here — use **Reload from
+disk** if anything looks stale.
 
 **Outputs** — Browse and export generated drafts (TXT, DOCX, PDF).
 """)
@@ -1087,12 +1091,66 @@ with tab_draft:
                         except Exception as e:
                             st.error(f"Draft failed: {e}")
 
-            # --- Post-draft display + quick-advance (outside the button callback) ---
+            # --- Post-draft display + edit-and-teach (outside the button callback) ---
             if "_post_draft" in st.session_state:
                 pd = st.session_state["_post_draft"]
                 st.divider()
-                st.markdown("### Draft")
-                st.markdown(pd["draft_text"])
+
+                # Correction count badge
+                _n_corrections = correction_count(WORKSPACE_ROOT)
+                _corr_label = f" ({_n_corrections} corrections learned)" if _n_corrections else ""
+                st.markdown(f"### Edit & Teach{_corr_label}")
+                st.caption(
+                    "Edit the draft below. When you submit, the harness learns from "
+                    "your changes and applies them to future drafts."
+                )
+
+                _draft_edited = st.text_area(
+                    "Draft (edit to teach)",
+                    value=pd["draft_text"],
+                    height=500,
+                    key="draft_edit_area",
+                )
+
+                _col_submit, _col_accept, _col_spacer = st.columns([1, 1, 3])
+                with _col_submit:
+                    if st.button("Submit corrections", type="primary", key="submit_corrections"):
+                        original = pd["draft_text"]
+                        edited = _draft_edited
+                        if original.strip() == edited.strip():
+                            st.info("No changes detected.")
+                        else:
+                            corrections = compute_corrections(original, edited)
+                            if corrections:
+                                scene_name = st.session_state.get("draft_scene", None)
+                                scene_label = scene_name.stem if scene_name else "unknown"
+                                n = store_corrections(scene_label, corrections, WORKSPACE_ROOT)
+
+                                # Update the stored draft to the edited version
+                                st.session_state["_post_draft"]["draft_text"] = edited
+
+                                # Save edited version to outputs
+                                if scene_name:
+                                    output_dir = WORKSPACE_ROOT / "outputs"
+                                    edited_path = output_dir / f"{scene_name.stem}_edited.md"
+                                    edited_path.write_text(edited, encoding="utf-8")
+
+                                replacements = sum(1 for c in corrections if c["type"] == "replacement")
+                                deletions = sum(1 for c in corrections if c["type"] == "deletion")
+                                insertions = sum(1 for c in corrections if c["type"] == "insertion")
+                                parts = []
+                                if replacements:
+                                    parts.append(f"{replacements} replacement{'s' if replacements != 1 else ''}")
+                                if deletions:
+                                    parts.append(f"{deletions} deletion{'s' if deletions != 1 else ''}")
+                                if insertions:
+                                    parts.append(f"{insertions} insertion{'s' if insertions != 1 else ''}")
+                                st.success(f"Learned {', '.join(parts)}. Future drafts will reflect your preferences.")
+                            else:
+                                st.info("Changes detected but no sentence-level corrections extracted.")
+                with _col_accept:
+                    if st.button("Accept as-is", key="accept_draft"):
+                        st.success("Draft accepted without corrections.")
 
                 st.divider()
                 col1, col2 = st.columns(2)
@@ -1307,24 +1365,80 @@ with tab_revise:
                         final_path.write_text(result["revised_text"], encoding="utf-8")
 
                         st.success(f"Revised draft saved to `{final_path.name}`")
-                        st.divider()
-                        st.markdown("### Revised text")
-                        st.markdown(result["revised_text"])
 
-                        st.divider()
-                        col1, col2 = st.columns(2)
-                        with col1:
-                            st.markdown("### Style")
-                            render_violations(result["style_violations"], "style")
-                        with col2:
-                            st.markdown("### Continuity")
-                            render_violations(result["continuity_violations"], "continuity")
+                        # Store for edit-and-teach
+                        st.session_state["_post_revise"] = {
+                            "revised_text": result["revised_text"],
+                            "style_violations": result["style_violations"],
+                            "continuity_violations": result["continuity_violations"],
+                            "scene_stem": base_stem,
+                            "strict": strict,
+                        }
 
-                        remaining = len(result["style_violations"]) + len(result["continuity_violations"])
-                        if strict and remaining > 0:
-                            st.error(f"Strict mode: {remaining} violation(s) remain.")
                     except Exception as e:
                         st.error(f"Revise failed: {e}")
+
+        # --- Post-revise display + edit-and-teach ---
+        if "_post_revise" in st.session_state:
+            pr = st.session_state["_post_revise"]
+            st.divider()
+            st.markdown("### Edit & Teach (Revised)")
+            st.caption(
+                "Edit the revised text below. Submit to teach the harness your preferences."
+            )
+
+            _rev_edited = st.text_area(
+                "Revised text (edit to teach)",
+                value=pr["revised_text"],
+                height=500,
+                key="revise_edit_area",
+            )
+
+            _col_rev_submit, _col_rev_accept, _col_rev_spacer = st.columns([1, 1, 3])
+            with _col_rev_submit:
+                if st.button("Submit corrections", type="primary", key="submit_revise_corrections"):
+                    original = pr["revised_text"]
+                    edited = _rev_edited
+                    if original.strip() == edited.strip():
+                        st.info("No changes detected.")
+                    else:
+                        corrections = compute_corrections(original, edited)
+                        if corrections:
+                            n = store_corrections(pr["scene_stem"], corrections, WORKSPACE_ROOT)
+
+                            # Save edited version
+                            output_dir = WORKSPACE_ROOT / "outputs"
+                            edited_path = output_dir / f"{pr['scene_stem']}_edited.md"
+                            edited_path.write_text(edited, encoding="utf-8")
+
+                            st.session_state["_post_revise"]["revised_text"] = edited
+
+                            replacements = sum(1 for c in corrections if c["type"] == "replacement")
+                            deletions = sum(1 for c in corrections if c["type"] == "deletion")
+                            parts = []
+                            if replacements:
+                                parts.append(f"{replacements} replacement{'s' if replacements != 1 else ''}")
+                            if deletions:
+                                parts.append(f"{deletions} deletion{'s' if deletions != 1 else ''}")
+                            st.success(f"Learned {', '.join(parts)}.")
+                        else:
+                            st.info("Changes detected but no sentence-level corrections extracted.")
+            with _col_rev_accept:
+                if st.button("Accept as-is", key="accept_revise"):
+                    st.success("Revision accepted.")
+
+            st.divider()
+            col1, col2 = st.columns(2)
+            with col1:
+                st.markdown("### Style")
+                render_violations(pr["style_violations"], "style")
+            with col2:
+                st.markdown("### Continuity")
+                render_violations(pr["continuity_violations"], "continuity")
+
+            remaining = len(pr["style_violations"]) + len(pr["continuity_violations"])
+            if pr.get("strict") and remaining > 0:
+                st.error(f"Strict mode: {remaining} violation(s) remain.")
 
 # ---- World (Lore / Characters / Locations) -------------------------------
 with tab_world:
@@ -1622,6 +1736,38 @@ with tab_config:
                 st.error(f"Invalid YAML: {e}")
     else:
         st.warning(f"`{cfg_choice}` does not exist. Run **Initialize workspace** in the sidebar first.")
+
+    # -- Learned corrections viewer --
+    st.divider()
+    st.markdown("#### Learned corrections")
+    _corr_path = WORKSPACE_ROOT / ".corrections.json"
+    _n_total = correction_count(WORKSPACE_ROOT)
+    if _n_total > 0:
+        st.caption(f"{_n_total} correction{'s' if _n_total != 1 else ''} learned from your edits. "
+                   "These are injected into future drafts automatically.")
+        with st.expander("View corrections"):
+            import json as _json
+            _corr_data = _json.loads(_corr_path.read_text(encoding="utf-8"))
+            for _entry in reversed(_corr_data):
+                st.markdown(f"**{_entry['scene']}** — {_entry['timestamp'][:10]}")
+                for _c in _entry["corrections"]:
+                    if _c["type"] == "replacement":
+                        st.markdown(f"&ensp;&ensp;~~{_c['original'][:80]}~~  \n"
+                                    f"&ensp;&ensp;{_c['edited'][:80]}")
+                    elif _c["type"] == "deletion":
+                        st.markdown(f"&ensp;&ensp;~~{_c['original'][:80]}~~ (removed)")
+                    elif _c["type"] == "insertion":
+                        st.markdown(f"&ensp;&ensp;+ {_c['edited'][:80]} (added)")
+                st.markdown("---")
+        if st.button("Clear all corrections", key="clear_corrections"):
+            _corr_path.unlink()
+            st.success("Corrections cleared.")
+            st.rerun()
+    else:
+        st.caption(
+            "No corrections yet. Edit a draft in the Draft or Revise tab "
+            "and submit your changes to start teaching the harness."
+        )
 
 # ---- Outputs -------------------------------------------------------------
 with tab_outputs:

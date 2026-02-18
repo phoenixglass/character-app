@@ -66,6 +66,12 @@ class PromptBuilder:
             )
         return self
 
+    def add_corrections(self, text: str) -> "PromptBuilder":
+        """Add author corrections learned from previous edits."""
+        if text:
+            self.sections["CORRECTIONS"] = text
+        return self
+
     def add_lore_snippets(self, snippets: List[str]) -> "PromptBuilder":
         """Add retrieved lore context."""
         if not snippets:
@@ -122,6 +128,10 @@ class PromptBuilder:
         if "WORLD_BIBLE" in self.sections:
             system += f"\n\n{self.sections['WORLD_BIBLE']}"
 
+        # Author corrections go in system message — highest-priority style guidance
+        if "CORRECTIONS" in self.sections:
+            system += f"\n\n{self.sections['CORRECTIONS']}"
+
         user = ""
         user_order = [
             "CONTINUITY_LEDGER",
@@ -145,6 +155,7 @@ def build_draft_prompt(
     seed_text: str,
     lore_snippets: Optional[List[str]] = None,
     world_bible: str = "",
+    corrections: str = "",
 ) -> str:
     """Build a prompt for the draft pass."""
     builder = PromptBuilder()
@@ -289,6 +300,8 @@ RIGHT because: one-line paragraphs for rhythm; white space between every beat; c
     builder.add_style_rules(rules)
     if world_bible:
         builder.add_world_bible(world_bible)
+    if corrections:
+        builder.add_corrections(corrections)
     builder.add_lore_snippets(lore_snippets or [])
     builder.add_user_seed(seed_text)
     builder.add_task(
@@ -331,6 +344,7 @@ def build_summary_prompt(
     start_location: Optional[str] = None,
     end_location: Optional[str] = None,
     world_bible: str = "",
+    corrections: str = "",
 ) -> str:
     """Build a prompt for a summary/montage scene."""
     builder = PromptBuilder()
@@ -369,6 +383,8 @@ ANTI-BLOAT RULE: LLMs over-write by default. Fight this. Dialogue and action car
     builder.add_style_rules(rules)
     if world_bible:
         builder.add_world_bible(world_bible)
+    if corrections:
+        builder.add_corrections(corrections)
     builder.add_lore_snippets(lore_snippets or [])
     builder.add_user_seed(beats)
 

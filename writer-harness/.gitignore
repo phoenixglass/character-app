@@ -9,3 +9,5 @@ dist/
 .coverage
 htmlcov/
 workspace/outputs/*
+workspace/.corrections.json
+workspace/.settings.yaml

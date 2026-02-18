@@ -9,6 +9,7 @@ from harness.lore.retrieve import retrieve_lore, extract_keywords
 from harness.lint.rules import load_style_rules, load_banned_phrases, load_world_bible
 from harness.lint.style import lint_style
 from harness.lint.continuity import lint_continuity
+from harness.feedback import load_recent_corrections, format_corrections_for_prompt
 
 
 def load_continuity_ledger(state_path: Path) -> ContinuityLedger:
@@ -84,7 +85,13 @@ def draft_scene(
         lore_dir = workspace_root / "lore"
         lore_snippets = retrieve_lore(keywords, lore_dir, top_k=lore_k)
 
-    system_msg, user_msg = build_draft_prompt(ledger, rules, seed_text, lore_snippets, world_bible=world_bible)
+    system_msg, user_msg = build_draft_prompt(
+        ledger, rules, seed_text, lore_snippets,
+        world_bible=world_bible,
+        corrections=format_corrections_for_prompt(
+            load_recent_corrections(workspace_root)
+        ),
+    )
 
     _cfg.settings.validate_provider()
     provider = get_provider(
@@ -154,6 +161,9 @@ def draft_summary(
         start_location=start_location,
         end_location=end_location,
         world_bible=world_bible,
+        corrections=format_corrections_for_prompt(
+            load_recent_corrections(workspace_root)
+        ),
     )
 
     _cfg.settings.validate_provider()
