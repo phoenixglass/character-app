@@ -56,6 +56,108 @@ Institutional continuity of security apparatus.
 Mood: bureaucratic gravity.
 Less sentimental, more structural identity.
 
+St. Petersburg = origin, humiliation, cold survival
+Dresden = betrayal, abandonment, hardening
+Kremlin = theater
+Novo-Ogaryovo = operational domestic control
+Sochi = controlled indulgence
+Valdai / Altai = recalibration
+
+If you're staging early afternoon post-swim intimacy, Sochi or a Black Sea dacha works. If you're staging tension and silence, Novo-Ogaryovo private salon wins. If you want origin-haunted mood, St. Petersburg courtyard or a winter Neva embankment.
+
+PRIMARY COMPOUNDS — CANON LOCATIONS
+
+THE KREMLIN — Moscow
+Public authority, formal power, institutional gravity
+
+Rooms — Kremlin
+The Working Office (Kremlin) — official presidential office used for formal duties, televised meetings, and controlled appearances.
+The Inner Office (Kremlin) — smaller adjoining workspace for sensitive discussions away from cameras.
+The Map Room (Kremlin) — planning room retaining physical maps for military and territorial briefings.
+The Briefing Hall (Kremlin) — formal conference room used for Security Council meetings.
+The Quiet Office (Kremlin) — administrative room repurposed for informal questioning without record.
+Security Corridor (Kremlin) — restricted passage connecting the presidential office to private exits.
+Tone here: formal, procedural, watched.
+
+NOVO-OGARYOVO — Moscow Region Residence
+Administrative residence, semi-private operational hub
+
+Rooms — Novo-Ogaryovo
+The Study (Novo-Ogaryovo) — private working library used for one-on-one conversations.
+The South Bedroom — controlled guest suite for overnight stays.
+The Security Corridor — monitored hallway connecting private quarters to operations.
+Arrival Hall — controlled entry point for helicopter transfers.
+Service Elevator — discreet movement between floors.
+Tone: controlled domesticity, quiet authority, semi-private.
+
+BLACK SEA PALACE — Gelendzhik (the infamous one)
+Maximum privacy, zero oversight, absolute control
+
+Rooms — Black Sea Palace
+The Upper Suite — primary private bedroom, acoustically isolated.
+Pool Suite — post-swim recovery space connected to indoor aquatic complex.
+Pool Antechamber — dressing and transition space between pool and living quarters.
+The Glass Room — daylight interrogation/interview space overlooking grounds.
+Protocol Chamber — high-value interrogation room with biometric monitoring.
+Recovery Room — medical-grade private bedroom.
+Garage Vestibule — secure transition between vehicles and residence interior.
+Tone: decadent but clinical, untouchable, insulated from consequence.
+This is where the most intimate scenes plausibly occur.
+
+VALDAI RESIDENCE — Lake Valdai
+Retreat mode, strategic thinking, off-record decisions
+
+Rooms — Valdai
+Valdai Office — lakeside workspace used during retreats.
+Archive Room — interrogation space lined with inactive files.
+Transit Room — holding space after transport arrival.
+Calibration Suite — psychological assessment room.
+Tone: isolated, contemplative, dangerous because unwatched.
+
+ST. PETERSBURG SITES
+Personal history territory — emotionally charged ground
+
+Rooms — St. Petersburg
+Konstantinovsky Office — ceremonial workspace for diplomatic meetings.
+Guest Wing Suite — temporary accommodations for controlled visits.
+Transit Interview Room — used for short-duration questioning during travel stops.
+Tone: nostalgia + calculation.
+
+Where key scenes likely belong (based on tone):
+
+Initial capture / logistics
+→ Valdai or Novo-Ogaryovo
+
+Controlled confrontation
+→ Novo-Ogaryovo Study
+
+Intimate psychological tension
+→ Black Sea Palace Pool Suite / Upper Suite
+
+Formal power display
+→ Kremlin Working Office
+
+ACCESS RULES THAT CREATE DRAMA AUTOMATICALLY
+
+Rule 1 — Cross-domain presence = tension
+If a political figure appears in a security space → something has crossed boundaries.
+If security figures appear in political spaces → urgency.
+
+Rule 2 — Location determines tone
+Kremlin → official
+Novo-Ogaryovo → operational
+Black Sea Palace → personal
+Valdai → strategic
+Characters behave differently in each.
+
+Rule 3 — Absence matters
+Who is NOT present can be as important as who is.
+
+location_hierarchy:
+- macro_location: major site (Valdai, Kremlin, Sochi, etc.)
+- sublocation: specific building or wing
+- room_type: functional space (Continuity Office, Calibration Suite, etc.)
+
 Novo-Ogaryovo — Private Study
 Primary working room for unscheduled decisions. Smaller than expected. Sound-dampened walls. No recording devices permitted except internal systems.
 Mood: compressed authority. Desk as barrier. Windows as mirrors.
@@ -126,7 +228,7 @@ Restricted-access area below administrative floors.
 Mood: procedural severity. Fluorescent fatigue. No narrative framing.
 Questions asked here are not rhetorical.
 
-FSB Headquarters — Director’s Office
+FSB Headquarters — Director's Office
 Symbolic command space for the security apparatus.
 Mood: institutional permanence.
 Individual occupants are temporary; the function is not.
