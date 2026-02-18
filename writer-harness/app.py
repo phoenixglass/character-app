@@ -5,6 +5,7 @@ import yaml
 import streamlit as st
 from datetime import date
 from pathlib import Path
+from copy import deepcopy
 
 # ---------------------------------------------------------------------------
 # Bootstrap: resolve workspace root BEFORE importing harness internals so the
@@ -519,6 +520,42 @@ def _apply_settings(s: Settings):
     _cfg.settings = s
 
 
+# ---------------------------------------------------------------------------
+# Persistent settings (survive logout)
+# ---------------------------------------------------------------------------
+_SETTINGS_PATH = WORKSPACE_ROOT / ".settings.yaml"
+
+
+def _load_saved_settings() -> dict:
+    """Read saved UI settings from disk. Returns empty dict if none exist."""
+    if _SETTINGS_PATH.exists():
+        try:
+            data = yaml.safe_load(_SETTINGS_PATH.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+    return {}
+
+
+def _save_ui_settings(provider: str, api_key: str, model: str, max_tokens: int):
+    """Persist sidebar settings to disk so they survive page reloads."""
+    data = {
+        "provider": provider,
+        "api_key": api_key,
+        "model_name": model,
+        "max_tokens": max_tokens,
+    }
+    _SETTINGS_PATH.write_text(yaml.dump(data, default_flow_style=False), encoding="utf-8")
+
+
+def _invalidate_config_cache():
+    """Clear cached Config-tab text areas so they re-read from disk on next render."""
+    for name in ("state.yaml", "style_rules.yaml", "banned_phrases.yaml"):
+        key = f"cfg_{name}"
+        if key in st.session_state:
+            del st.session_state[key]
+
+
 def list_scenes() -> list[Path]:
     scenes_dir = WORKSPACE_ROOT / "scenes"
     if not scenes_dir.exists():
@@ -546,8 +583,19 @@ def render_violations(violations: list[LintViolation], label: str):
 
 
 # ---------------------------------------------------------------------------
-# Sidebar: provider settings
+# Sidebar: provider settings (persistent)
 # ---------------------------------------------------------------------------
+
+# On first load, seed session state from the saved settings file.
+if "_settings_loaded" not in st.session_state:
+    _saved = _load_saved_settings()
+    if _saved:
+        st.session_state.setdefault("provider", _saved.get("provider", "openai"))
+        st.session_state.setdefault("api_key", _saved.get("api_key", ""))
+        st.session_state.setdefault("model_name", _saved.get("model_name", "gpt-4o"))
+        st.session_state.setdefault("max_tokens", _saved.get("max_tokens", 4000))
+    st.session_state["_settings_loaded"] = True
+
 with st.sidebar:
     st.header("Settings")
 
@@ -556,15 +604,36 @@ with st.sidebar:
     default_key = os.environ.get(
         "ANTHROPIC_API_KEY", os.environ.get("OPENAI_API_KEY", "")
     )
-    st.text_input("API Key", value=default_key, type="password", key="api_key")
+    st.text_input(
+        "API Key",
+        value=st.session_state.get("api_key", default_key),
+        type="password",
+        key="api_key",
+    )
 
     default_model = (
         "gpt-4o"
         if st.session_state.get("provider", "openai") == "openai"
-        else "claude-3-5-sonnet-20241022"
+        else "claude-sonnet-4-5-20250929"
     )
-    st.text_input("Model", value=default_model, key="model_name")
-    st.number_input("Max tokens", min_value=256, max_value=16384, value=4000, key="max_tokens")
+    st.text_input(
+        "Model",
+        value=st.session_state.get("model_name", default_model),
+        key="model_name",
+    )
+    st.number_input(
+        "Max tokens", min_value=256, max_value=16384,
+        value=st.session_state.get("max_tokens", 4000),
+        key="max_tokens",
+    )
+
+    # Auto-save settings to disk whenever the sidebar renders.
+    _save_ui_settings(
+        st.session_state.get("provider", "openai"),
+        st.session_state.get("api_key", ""),
+        st.session_state.get("model_name", default_model),
+        st.session_state.get("max_tokens", 4000),
+    )
 
     st.divider()
     st.caption(f"Workspace: `{WORKSPACE_ROOT.resolve()}`")
@@ -594,50 +663,82 @@ st.markdown(f"""
 @st.dialog("How to use the Writing Harness", width="large")
 def show_help():
     st.markdown("""
-**New Scene** — Create and edit scene files. Each scene gets a numbered
-markdown file pre-filled with your current story state (location, time,
-characters present). Write your seed text here — the starting material
-the AI will continue from.
+### Typical workflow
 
-**Advance State** — Update your story's continuity ledger after each scene.
-Change location, time of day, who's present, relationship status, objects
-in the scene, and physical constraints. This becomes the ground truth for
-drafting and linting.
+1. **New Scene** — Create a scene file. Write your seed text (the opening
+   lines the AI will continue from).
+2. **Draft** — Generate prose. After drafting, use the quick-advance form
+   to update state for the next scene.
+3. **Revise** — Run the draft through a revision pass to fix lint violations.
+4. Repeat: create the next scene, draft, revise.
 
-**Draft** — Generate prose from a scene file. The AI reads your seed text,
-story state, style rules, and retrieved lore, then writes 600\u20131200 words
-continuing the scene. You can also draft compressed summaries for montage
-sequences. After generation you can quick-advance the state for the next
-scene.
+The **status bar** below the header always shows your current story state
+(location, time, who's present) so you don't have to check manually.
 
-**Revise** — Run a generated draft back through the AI with its lint
-violations attached. The revision pass fixes style and continuity errors
-while preserving your scene. Saves the polished output as a new file.
+**Settings are saved automatically** — your API key, provider, and model
+survive page reloads and logouts.
 
-**World** — Manage your story bible. Three sections: **Lore** (general
-world-building notes), **Characters** (profiles auto-retrieved by name
-during drafting), and **Locations** (descriptions auto-retrieved by
-keyword). Create, edit, and delete entries here.
+---
 
-**Lint** — Check any text against your style rules and continuity state
-without generating new content. Paste text or pick a file. Shows style
-violations (banned phrases, passive voice, meta-narrative, etc.) and
-continuity violations (wrong location, missing characters, time
-mismatches) side by side.
+### Tab reference
 
-**Config** — Edit the three core YAML files directly: `state.yaml`
-(continuity ledger), `style_rules.yaml` (hard rules and preferences),
-and `banned_phrases.yaml` (regex patterns that trigger lint errors
-or warnings). Validates YAML before saving.
+**New Scene** — Create and edit numbered scene files, pre-filled with
+current state from `state.yaml`.
 
-**Outputs** — Browse all generated drafts and summaries. Preview the
-markdown inline and export to TXT, DOCX, or PDF.
+**Advance State** — Update what changed between scenes: location, time,
+characters. The top fields (where, when, who) are the essentials; less
+frequent fields like transport and physical constraints are collapsed.
+
+**Draft** — Generate 600\u20131200 words from a scene file, or compress a
+list of beats into a montage summary. After generation, quick-advance
+the state for the next scene.
+
+**Revise** — Send a draft + its lint violations back to the AI for a
+fix pass. Saves the cleaned output as a new file.
+
+**World** — Manage lore, character profiles, and location descriptions.
+These are auto-retrieved during drafting by keyword.
+
+**Lint** — Check any text against style rules and continuity state.
+
+**Config** — Edit the raw YAML files (`state.yaml`, `style_rules.yaml`,
+`banned_phrases.yaml`). Changes made in other tabs automatically sync
+here — use **Reload from disk** if anything looks stale.
+
+**Outputs** — Browse and export generated drafts (TXT, DOCX, PDF).
 """)
 
 _col_spacer, _col_help = st.columns([10, 1])
 with _col_help:
     if st.button("Help", type="secondary"):
         show_help()
+
+# ---------------------------------------------------------------------------
+# State summary bar — always visible, reads directly from disk
+# ---------------------------------------------------------------------------
+_summary_state_path = WORKSPACE_ROOT / "state.yaml"
+if _summary_state_path.exists():
+    _summary_ledger = load_continuity_ledger(_summary_state_path)
+    _who_str = ", ".join(_summary_ledger.who_present) if _summary_ledger.who_present else "—"
+    st.markdown(f"""<div style="
+        font-family: 'Inter', -apple-system, sans-serif;
+        font-size: 0.72rem;
+        color: #666;
+        background: #f7f7f5;
+        border: 1px solid #e0e0e0;
+        border-radius: 2px;
+        padding: 0.5rem 1rem;
+        margin-bottom: 1rem;
+        display: flex;
+        gap: 2rem;
+        flex-wrap: wrap;
+        letter-spacing: 0.02em;
+    ">
+        <span><b style="text-transform:uppercase;color:#999;font-size:0.65rem;">Location</b>&ensp;{_summary_ledger.location_current}</span>
+        <span><b style="text-transform:uppercase;color:#999;font-size:0.65rem;">Time</b>&ensp;{_summary_ledger.time_of_day} · {_summary_ledger.date_or_day_count}</span>
+        <span><b style="text-transform:uppercase;color:#999;font-size:0.65rem;">Present</b>&ensp;{_who_str}</span>
+        <span><b style="text-transform:uppercase;color:#999;font-size:0.65rem;">Goal</b>&ensp;{_summary_ledger.scene_goal or '—'}</span>
+    </div>""", unsafe_allow_html=True)
 
 # ---------------------------------------------------------------------------
 # Tabs
@@ -739,42 +840,37 @@ if "_adv_loaded" not in st.session_state:
 
 with tab_advance:
     st.subheader("Advance state for next scene")
-    st.caption("Update what changed after the last scene. This writes to state.yaml.")
+    st.caption(
+        "After you finish a scene, update the fields that changed here. "
+        "Only touch what actually changed — everything else carries over. "
+        "The top three fields (where, when, who) are the most important."
+    )
 
-    if st.button("Reload from file", key="adv_reload"):
-        # Delete the loaded flag so the pre-widget loader re-runs on rerun.
-        del st.session_state["_adv_loaded"]
-        st.rerun()
+    _adv_col_reload, _adv_col_spacer = st.columns([1, 5])
+    with _adv_col_reload:
+        if st.button("Reload from file", key="adv_reload"):
+            del st.session_state["_adv_loaded"]
+            _invalidate_config_cache()
+            st.rerun()
 
-    # -- Location --
-    st.markdown("#### Location")
+    # == ESSENTIALS (always visible) ==
+    st.markdown("#### Where, when, who")
+    st.caption("The three things that change most often between scenes.")
+
     col_loc1, col_loc2 = st.columns(2)
     with col_loc1:
         adv_location = st.text_input(
-            "New current location",
+            "Current location",
             key="adv_location",
+            help="Where is the next scene set?",
         )
     with col_loc2:
         adv_location_prev = st.text_input(
-            "Previous location (auto-filled)",
+            "Previous location",
             key="adv_location_prev",
-            help="Defaults to where the last scene took place.",
+            help="Auto-filled from the last scene's location.",
         )
 
-    # -- Transport --
-    st.markdown("#### Transport (leave blank if no travel)")
-    col_t1, col_t2, col_t3, col_t4 = st.columns(4)
-    with col_t1:
-        adv_vehicle = st.text_input("Vehicle", key="adv_vehicle")
-    with col_t2:
-        adv_from = st.text_input("From", key="adv_from")
-    with col_t3:
-        adv_to = st.text_input("To", key="adv_to")
-    with col_t4:
-        adv_duration = st.text_input("Duration", key="adv_duration")
-
-    # -- Time --
-    st.markdown("#### Time")
     col_time1, col_time2, col_time3 = st.columns(3)
     with col_time1:
         adv_tod = st.selectbox(
@@ -785,68 +881,96 @@ with tab_advance:
     with col_time2:
         adv_day = st.text_input("Day count", key="adv_day")
     with col_time3:
-        adv_elapsed = st.text_input("Time since last scene", key="adv_elapsed")
+        adv_elapsed = st.text_input(
+            "Time since last scene",
+            key="adv_elapsed",
+            help="e.g. '30 minutes', '2 hours', 'overnight'",
+        )
 
-    # -- Characters --
-    st.markdown("#### Characters present")
     adv_who = st.text_input(
         "Who is present (comma-separated)",
         key="adv_who",
+        help="Characters in the room. The continuity linter checks these names appear in the draft.",
     )
 
-    # -- Relationship --
-    st.markdown("#### Relationship tracker")
-    col_r1, col_r2 = st.columns(2)
-    with col_r1:
-        adv_rel_elapsed = st.text_input(
-            "Relationship elapsed time",
-            key="adv_rel_elapsed",
+    # == SCENE DIRECTION ==
+    st.markdown("#### Scene direction")
+    st.caption("What the next scene is driving toward.")
+    adv_goal = st.text_input(
+        "Scene goal",
+        key="adv_goal",
+        help="One-line intent, e.g. 'Establish first eye contact between Putin and Phoenix'",
+    )
+    adv_tone = st.text_input(
+        "Tone profile",
+        key="adv_tone",
+        help="e.g. 'restrained, observational, unsentimental'",
+    )
+
+    # == LESS-FREQUENT FIELDS (collapsed by default) ==
+    with st.expander("Transport — only if characters traveled between scenes"):
+        col_t1, col_t2, col_t3, col_t4 = st.columns(4)
+        with col_t1:
+            adv_vehicle = st.text_input("Vehicle", key="adv_vehicle")
+        with col_t2:
+            adv_from = st.text_input("From", key="adv_from")
+        with col_t3:
+            adv_to = st.text_input("To", key="adv_to")
+        with col_t4:
+            adv_duration = st.text_input("Duration", key="adv_duration")
+
+    with st.expander("Relationship tracker"):
+        st.caption("How the central relationship has evolved.")
+        col_r1, col_r2 = st.columns(2)
+        with col_r1:
+            adv_rel_elapsed = st.text_input(
+                "Time since first contact",
+                key="adv_rel_elapsed",
+            )
+        with col_r2:
+            adv_rel_contact = st.text_input(
+                "Last contact",
+                key="adv_rel_contact",
+                help="What form did the last interaction take?",
+            )
+        adv_rel_note = st.text_input(
+            "Status note",
+            key="adv_rel_note",
+            help="Brief summary of relationship state, e.g. 'no contact; Phoenix is unaware'",
         )
-    with col_r2:
-        adv_rel_contact = st.text_input(
-            "Last contact",
-            key="adv_rel_contact",
+
+    with st.expander("Physical constraints"):
+        st.caption("Injuries, restraints, or fatigue that limit what characters can do.")
+        adv_injuries = st.text_input(
+            "Injuries (comma-separated, or blank)",
+            key="adv_injuries",
         )
-    adv_rel_note = st.text_input(
-        "Status note",
-        key="adv_rel_note",
-    )
+        adv_restraints = st.text_input(
+            "Restraints (comma-separated, or blank)",
+            key="adv_restraints",
+        )
+        adv_fatigue = st.text_input(
+            "Fatigue (comma-separated, or blank)",
+            key="adv_fatigue",
+        )
 
-    # -- Physical constraints --
-    st.markdown("#### Physical constraints")
-    adv_injuries = st.text_input(
-        "Injuries (comma-separated, or blank)",
-        key="adv_injuries",
-    )
-    adv_restraints = st.text_input(
-        "Restraints (comma-separated, or blank)",
-        key="adv_restraints",
-    )
-    adv_fatigue = st.text_input(
-        "Fatigue (comma-separated, or blank)",
-        key="adv_fatigue",
-    )
+    with st.expander("Objects"):
+        st.caption(
+            "**Persistent** objects follow characters between scenes (e.g. a phone, "
+            "a document). **Scene** objects are specific to this location and reset."
+        )
+        adv_persistent_objects = st.text_area(
+            "Persistent objects (one per line)",
+            height=80,
+            key="adv_persistent_objects",
+        )
+        adv_objects = st.text_area(
+            "Scene objects (one per line)",
+            height=100,
+            key="adv_objects",
+        )
 
-    # -- Objects --
-    st.markdown("#### Persistent objects (carry between scenes)")
-    adv_persistent_objects = st.text_area(
-        "Items characters carry across scenes (one per line)",
-        height=80,
-        key="adv_persistent_objects",
-    )
-    st.markdown("#### Scene objects (local to this scene)")
-    adv_objects = st.text_area(
-        "Items specific to this location (one per line)",
-        height=100,
-        key="adv_objects",
-    )
-
-    # -- Goal & tone --
-    st.markdown("#### Next scene")
-    adv_goal = st.text_input("Scene goal", key="adv_goal")
-    adv_tone = st.text_input("Tone profile", key="adv_tone")
-
-    # -- Preview & save --
+    # == SAVE ==
     st.divider()
     if st.button("Save state", key="adv_save", type="primary"):
         def _split_csv(s: str) -> list:
@@ -892,6 +1016,7 @@ with tab_advance:
             yaml.dump(new_state, f, default_flow_style=False)
         # Delete flag and rerun — the pre-widget loader will re-read the file.
         del st.session_state["_adv_loaded"]
+        _invalidate_config_cache()
         st.rerun()
 
 # ---- Draft ---------------------------------------------------------------
@@ -1033,9 +1158,10 @@ with tab_draft:
                             existing_state["scene_goal"] = qa_goal.strip()
                             with open(state_path, "w") as f:
                                 yaml.dump(existing_state, f, default_flow_style=False)
-                            # Invalidate advance-state cache so that tab re-reads
+                            # Invalidate advance-state and config caches so they re-read
                             if "_adv_loaded" in st.session_state:
                                 del st.session_state["_adv_loaded"]
+                            _invalidate_config_cache()
                             del st.session_state["_post_draft"]
                             st.success("State advanced.")
                             st.rerun()
@@ -1122,9 +1248,10 @@ with tab_draft:
                             with open(state_path, "w") as f:
                                 yaml.dump(state_data, f, default_flow_style=False)
                             st.info(f"State updated: location \u2192 {summary_end.strip()}")
-                            # Reset advance-state cache so it picks up the change
+                            # Reset advance-state and config caches so they re-read
                             if "_adv_loaded" in st.session_state:
                                 del st.session_state["_adv_loaded"]
+                            _invalidate_config_cache()
 
                         st.divider()
                         st.markdown("### Summary")
@@ -1437,6 +1564,11 @@ with tab_lint:
 # ---- Config --------------------------------------------------------------
 with tab_config:
     st.subheader("Edit configuration files")
+    st.caption(
+        "Edit the raw YAML files that drive the harness. Changes made in "
+        "Advance State or Draft automatically update state.yaml — use the "
+        "reload button below if the text looks stale."
+    )
 
     config_files = {
         "state.yaml": WORKSPACE_ROOT / "state.yaml",
@@ -1448,14 +1580,31 @@ with tab_config:
     cfg_path = config_files[cfg_choice]
 
     if cfg_path.exists():
+        # Reload button — clears the cached text_area so it re-reads from disk.
+        if st.button("Reload from disk", key="cfg_reload"):
+            _invalidate_config_cache()
+            if "_adv_loaded" in st.session_state:
+                del st.session_state["_adv_loaded"]
+            st.rerun()
+
         raw = cfg_path.read_text(encoding="utf-8", errors="replace")
         edited_cfg = st.text_area("YAML content", value=raw, height=500, key=f"cfg_{cfg_choice}")
-        if st.button("Save config", key="save_cfg"):
+
+        # Visual diff: show when the editor contents differ from what's on disk.
+        if edited_cfg.strip() != raw.strip():
+            st.info("You have unsaved edits.")
+
+        if st.button("Save config", key="save_cfg", type="primary"):
             # Validate YAML before saving
             try:
                 yaml.safe_load(edited_cfg)
                 cfg_path.write_text(edited_cfg, encoding="utf-8")
+                # Sync other tabs: if state.yaml was edited, refresh Advance State.
+                if cfg_choice == "state.yaml" and "_adv_loaded" in st.session_state:
+                    del st.session_state["_adv_loaded"]
+                _invalidate_config_cache()
                 st.success(f"Saved `{cfg_choice}`.")
+                st.rerun()
             except yaml.YAMLError as e:
                 st.error(f"Invalid YAML: {e}")
     else:
