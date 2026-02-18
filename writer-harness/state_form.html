@@ -243,11 +243,11 @@
 <div class="row">
   <div class="field wide">
     <label for="location_current">Current Location</label>
-    <input type="text" id="location_current" placeholder="e.g. Valdai Residence — Continuity Office">
+    <input type="text" id="location_current" value="Valdai Residence — Continuity Office">
   </div>
   <div class="field wide">
     <label for="location_previous">Previous Location</label>
-    <input type="text" id="location_previous" placeholder="e.g. none (first scene)">
+    <input type="text" id="location_previous" value="none (first scene)">
   </div>
 </div>
 
@@ -274,11 +274,11 @@
   </div>
   <div class="field narrow">
     <label for="date_or_day_count">Day Count</label>
-    <input type="text" id="date_or_day_count" placeholder="Day 0">
+    <input type="text" id="date_or_day_count" value="Day 0">
   </div>
   <div class="field">
     <label for="elapsed_time_since_last_scene">Elapsed Since Last Scene</label>
-    <input type="text" id="elapsed_time_since_last_scene" placeholder="e.g. 30 minutes">
+    <input type="text" id="elapsed_time_since_last_scene" value="0 minutes">
   </div>
 </div>
 
@@ -288,7 +288,7 @@
 <div class="row">
   <div class="field">
     <label for="who_present">Who Is Present <span style="color:#bbb; text-transform:none; letter-spacing:normal;">(comma-separated)</span></label>
-    <input type="text" id="who_present" placeholder="e.g. Putin, Patrushev">
+    <input type="text" id="who_present" value="Putin, Patrushev">
   </div>
 </div>
 
@@ -298,13 +298,13 @@
 <div class="row">
   <div class="field wide">
     <label for="scene_goal">Scene Goal</label>
-    <input type="text" id="scene_goal" placeholder="e.g. Get the American (Phoenix) to Russia securely">
+    <input type="text" id="scene_goal" value="Get the American (Phoenix) to Russia securely">
   </div>
 </div>
 <div class="row">
   <div class="field wide">
     <label for="tone_profile">Tone Profile</label>
-    <input type="text" id="tone_profile" placeholder="e.g. restrained, observational, unsentimental">
+    <input type="text" id="tone_profile" value="restrained, observational, unsentimental">
   </div>
 </div>
 
@@ -314,17 +314,17 @@
 <div class="row">
   <div class="field">
     <label for="relationship_elapsed_time">Time Since First Contact</label>
-    <input type="text" id="relationship_elapsed_time" placeholder="e.g. no contact yet">
+    <input type="text" id="relationship_elapsed_time" value="no contact yet">
   </div>
   <div class="field">
     <label for="relationship_last_contact">Last Contact</label>
-    <input type="text" id="relationship_last_contact" placeholder="e.g. Phoenix is still in Norwalk, CT">
+    <input type="text" id="relationship_last_contact" value="Phoenix is still in Norwalk, CT">
   </div>
 </div>
 <div class="row">
   <div class="field wide">
     <label for="relationship_status_note">Status Note</label>
-    <input type="text" id="relationship_status_note" placeholder="e.g. no contact; Phoenix is unaware she is being observed">
+    <input type="text" id="relationship_status_note" value="no contact; Phoenix is unaware she is being observed">
   </div>
 </div>
 
@@ -352,13 +352,16 @@
 <div class="row">
   <div class="field list-field">
     <label for="persistent_objects">Persistent Objects <span style="color:#bbb; text-transform:none; letter-spacing:normal;">(one per line — follow characters between scenes)</span></label>
-    <textarea id="persistent_objects" rows="3" placeholder="e.g.&#10;FSB dossier on Phoenix Glass&#10;Burner phone"></textarea>
+    <textarea id="persistent_objects" rows="3" placeholder="one per line"></textarea>
   </div>
 </div>
 <div class="row">
   <div class="field list-field">
     <label for="devices_and_objects_in_scene">Scene Objects <span style="color:#bbb; text-transform:none; letter-spacing:normal;">(one per line — reset per location)</span></label>
-    <textarea id="devices_and_objects_in_scene" rows="4" placeholder="e.g.&#10;Desk phone&#10;Samovar and mug&#10;Pen (uncapped)"></textarea>
+    <textarea id="devices_and_objects_in_scene" rows="4">FSB dossier on Phoenix Glass
+Desk phone
+Samovar and mug
+Pen (uncapped, ink won't dry mid-signature)</textarea>
   </div>
 </div>
 
