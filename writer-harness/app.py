@@ -756,29 +756,41 @@ with tab_write:
     st.subheader("Create & edit a scene")
 
     title = st.text_input("Scene title", value="Untitled Scene")
+    st.caption(
+        "The title becomes the filename. You can use any name — scenes "
+        "don't have to be numbered or written in order."
+    )
     if st.button("Create scene"):
         scenes_dir = WORKSPACE_ROOT / "scenes"
         scenes_dir.mkdir(parents=True, exist_ok=True)
-        existing = list(scenes_dir.glob("*.md"))
-        next_num = len(existing) + 1
-        scene_path = scenes_dir / f"{next_num:04d}_scene.md"
 
-        state_path = WORKSPACE_ROOT / "state.yaml"
-        ledger = load_continuity_ledger(state_path)
+        # Build filename from title — slug it for filesystem safety.
+        slug = title.strip().replace(" ", "_").replace("\u2014", "-")
+        slug = "".join(c for c in slug if c.isalnum() or c in "_-")
+        if not slug:
+            slug = "untitled"
+        scene_path = scenes_dir / f"{slug}.md"
 
-        header = (
-            f"<!--\nCURRENT STATE (from state.yaml):\n"
-            f"Location: {ledger.location_current}\n"
-            f"Time: {ledger.time_of_day} | {ledger.date_or_day_count} | +{ledger.elapsed_time_since_last_scene}\n"
-            f"Present: {', '.join(ledger.who_present)}\n"
-            f"Goal: {ledger.scene_goal}\n"
-            f"Tone: {ledger.tone_profile}\n"
-            f"-->\n\n"
-            f"# Scene {next_num:04d} \u2014 {title}\n\n"
-        )
-        scene_path.write_text(header, encoding="utf-8")
-        st.success(f"Created `{scene_path.name}`")
-        st.rerun()
+        # Avoid overwriting an existing file.
+        if scene_path.exists():
+            st.error(f"`{scene_path.name}` already exists. Choose a different title.")
+        else:
+            state_path = WORKSPACE_ROOT / "state.yaml"
+            ledger = load_continuity_ledger(state_path)
+
+            header = (
+                f"<!--\nCURRENT STATE (from state.yaml):\n"
+                f"Location: {ledger.location_current}\n"
+                f"Time: {ledger.time_of_day} | {ledger.date_or_day_count} | +{ledger.elapsed_time_since_last_scene}\n"
+                f"Present: {', '.join(ledger.who_present)}\n"
+                f"Goal: {ledger.scene_goal}\n"
+                f"Tone: {ledger.tone_profile}\n"
+                f"-->\n\n"
+                f"# {title}\n\n"
+            )
+            scene_path.write_text(header, encoding="utf-8")
+            st.success(f"Created `{scene_path.name}`")
+            st.rerun()
 
     # List existing scenes for editing
     scenes = list_scenes()
@@ -1056,12 +1068,12 @@ with tab_draft:
                                 use_lore=not no_lore,
                             )
 
-                            # Save outputs
-                            scene_num = scene_choice.stem.split("_")[0]
+                            # Save outputs — derive name from scene filename.
+                            scene_stem = scene_choice.stem
                             output_dir = WORKSPACE_ROOT / "outputs"
                             output_dir.mkdir(exist_ok=True)
 
-                            draft_path = output_dir / f"{scene_num}_scene_draft.md"
+                            draft_path = output_dir / f"{scene_stem}_draft.md"
                             draft_path.write_text(result["draft_text"], encoding="utf-8")
 
                             st.success(f"Draft saved to `{draft_path.name}`")
@@ -1287,10 +1299,11 @@ with tab_revise:
                         draft_text = draft_choice.read_text(encoding="utf-8", errors="replace")
                         result = revise_draft(draft_text, WORKSPACE_ROOT)
 
-                        scene_num = draft_choice.stem.split("_")[0]
+                        # Strip _draft suffix to get the base scene name.
+                        base_stem = draft_choice.stem.removesuffix("_draft")
                         output_dir = WORKSPACE_ROOT / "outputs"
 
-                        final_path = output_dir / f"{scene_num}_scene_out.md"
+                        final_path = output_dir / f"{base_stem}_revised.md"
                         final_path.write_text(result["revised_text"], encoding="utf-8")
 
                         st.success(f"Revised draft saved to `{final_path.name}`")

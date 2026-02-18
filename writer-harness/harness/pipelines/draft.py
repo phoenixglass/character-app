@@ -38,12 +38,17 @@ def load_continuity_ledger(state_path: Path) -> ContinuityLedger:
 
 
 def extract_seed_text(scene_content: str) -> str:
-    """Extract seed text from scene file."""
+    """Extract seed text from scene file.
+
+    Skips the HTML comment state block and the first ``# Heading`` line,
+    returning everything after them as the seed text.  Works with any
+    heading (not just ``# Scene NNNN``).
+    """
     lines = scene_content.split('\n')
     seed_start = 0
 
     for i, line in enumerate(lines):
-        if line.startswith('# Scene '):
+        if line.startswith('# '):
             seed_start = i + 1
             break
 
