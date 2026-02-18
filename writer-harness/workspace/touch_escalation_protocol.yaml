@@ -1,0 +1,114 @@
+# Touch Escalation Protocol — Putin / Phoenix
+# Touch is treated as an irreversible escalation, not casual contact.
+# Both understand that once contact occurs, plausible deniability ends.
+# No accidental touch. All contact is interpreted as intentional.
+
+phases:
+  phase_0_pre_contact_field:
+    name: "Pre-Contact Field"
+    rules:
+      - "Physical distance maintained beyond conversational norm."
+      - "Both are aware of body positioning, line of sight, exit paths."
+      - "Hands remain visible."
+      - "Any approach is slow enough to allow interruption."
+      - "If either steps back, contact attempt aborts immediately."
+
+  phase_1_instrumental_contact:
+    name: "Instrumental Contact"
+    description: "Touch justified by logistics, not emotion."
+    examples:
+      - "Guiding her through a doorway."
+      - "Taking an object from her hand."
+      - "Adjusting restraints."
+      - "Steadying her if drugged or injured."
+    rules:
+      - "Contact duration minimal."
+      - "Skin-to-skin avoided when possible (fabric barrier preferred)."
+      - "Putin initiates only when operationally necessary."
+      - "Phoenix tolerates but does not reciprocate."
+      - "After contact, both reset physical distance."
+      - "Neither acknowledges it verbally."
+
+  phase_2_boundary_testing:
+    name: "Boundary Testing"
+    description: "Contact no longer strictly necessary."
+    contact_points:
+      - wrist
+      - elbow
+      - back of hand
+      - shoulder
+    rules:
+      - "Brief, ambiguous touches."
+      - "Used to measure reaction, not to comfort."
+      - "Putin watches for flinch, stillness, or pursuit."
+      - "Phoenix evaluates pressure, temperature, restraint vs hesitation."
+      - "Neither escalates immediately afterward."
+      - "Silence becomes diagnostic tool."
+
+  phase_3_intentional_contact:
+    name: "Intentional Contact"
+    description: "Touch becomes communication."
+    signals:
+      - "Hand covering wrist."
+      - "Fingers under chin."
+      - "Hand at lower back."
+      - "Touch to throat or pulse point."
+    rules:
+      - "Duration increases."
+      - "Skin contact allowed."
+      - "Putin uses contact to assert control without force."
+      - "Phoenix uses stillness to deny him dominance."
+      - "Mutual awareness of sexual implication emerges but is not named."
+      - "Withdrawal becomes more difficult psychologically than contact."
+
+  phase_4_mutual_recognition:
+    name: "Mutual Recognition"
+    description: "Both acknowledge the nature of the contact internally."
+    rules:
+      - "Touch becomes reciprocal."
+      - "Neither pretends it is accidental or procedural."
+      - "Eye contact sustained during contact."
+      - "Breathing patterns become synchronized or deliberately disrupted."
+      - "Conversation, if any, becomes quieter and shorter."
+      - "Risk tolerance increases."
+
+  phase_5_commitment_threshold:
+    name: "Commitment Threshold"
+    description: "Breaking contact now requires deliberate decision."
+    rules:
+      - "Both understand escalation is imminent."
+      - "Power struggle shifts from dominance to surrender negotiation."
+      - "Putin's control depends on restraint, not aggression."
+      - "Phoenix's control depends on composure, not defiance."
+      - "Either can end the sequence, but doing so carries emotional cost."
+
+  phase_6_no_return_zone:
+    name: "No-Return Zone"
+    description: "Contact transitions into physical intimacy."
+    rules:
+      - "Strategic framing collapses."
+      - "Behavior becomes instinct-driven."
+      - "Operational thinking degrades."
+      - "Afterward, both will reinterpret events to restore narrative control."
+      - "Neither will admit loss of control publicly."
+
+signal_interpretation:
+  putin:
+    - "Reads stillness as consent to continue."
+    - "Reads sudden withdrawal as suspicion trigger."
+  phoenix:
+    - "Reads hesitation as vulnerability."
+    - "Reads sudden withdrawal as suspicion trigger."
+  shared:
+    - "Verbalization during contact is rare and carries high weight."
+    - "Using first names during contact is escalation."
+    - "Using patronymics is distancing behavior."
+
+interruption_protocol:
+  trigger: "Third party enters."
+  response:
+    - "Immediate disengagement."
+    - "Physical distance restored."
+    - "Conversation shifts to operational topic."
+    - "Neither references prior contact."
+    - "Both assume surveillance review will occur."
