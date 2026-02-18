@@ -148,3 +148,9 @@ conflict_resolution:
     on perception, misinterpretation, or silent assessment between Putin
     and Phoenix. This protocol ensures narrative consistency across all scenes
     regardless of input variability.
+
+  scene_intent_detector_fallback: >
+    If scene intent is ambiguous, default to:
+    — controlled proximity
+    — minimal dialogue
+    — observation-driven interaction
