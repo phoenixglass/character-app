@@ -55,78 +55,15 @@ def create_workspace(workspace_root: Path):
 
     rules_path = workspace_root / "style_rules.yaml"
     if not rules_path.exists():
-        starter_rules = {
-            "hard_rules": {
-                "pov_and_address": [
-                    "Narration is first person (I) or third person (he/she). Never second person outside direct dialogue.",
-                    "Do not address the reader as 'you' in narration."
-                ],
-                "continuity_priority": [
-                    "Continuity Ledger overrides all other text. Do not contradict it.",
-                    "No location changes without explicit travel/transition.",
-                    "No time jumps without explicit elapsed time."
-                ],
-                "anti_cheese_editorializing": [
-                    "No thesis/diagnosis sentences (e.g., 'What he won't admit:', 'The truth is', 'He realizes', 'She realizes').",
-                    "Do not name abstract relational states (victory, surrender, dominance, power) as authorial conclusions.",
-                    "Do not moralize or explain the dynamic. Show behavior and let implication stand."
-                ],
-                "anti_haunted_objects": [
-                    "Inanimate objects do not emote, symbolize, mirror emotion, or 'do work'.",
-                    "Do not add decorative environmental details unless operationally relevant to action or continuity.",
-                    "Avoid metaphor patterns that animate the room (e.g., silence pools/spills/hangs, light interrogates, walls listen)."
-                ],
-                "physiological_cliches": [
-                    "Avoid melodramatic physiological cues ('breath hitches', gasping, shuddering, trembling) unless explicitly warranted.",
-                    "If physiology is used, prefer neutral metrics (pulse rate, temperature, dry mouth, muscle tension)."
-                ],
-                "banned_domains": [
-                    "Avoid strategic/game metaphors (chess, grandmaster, pawn, gambit) unless explicitly requested.",
-                    "Avoid medals/trophies as shorthand props."
-                ],
-                "dialogue_and_exposition": [
-                    "Dialogue is sparse and intentional. No monologues explaining motives.",
-                    "Do not over-explain backstory. Do not recap unless necessary for immediate comprehension."
-                ],
-                "luxury_rendering": [
-                    "Luxury is conveyed through precision, maintenance, and logistics—not spectacle or symbolism.",
-                    "Staff are mostly invisible; service is frictionless; spaces are controlled (light, sound, temperature)."
-                ],
-                "anti_meta": [
-                    "No references to 'the reader', 'the story', 'the narrative', or authorial intent.",
-                    "Do not explain how tension should escalate.",
-                    "Do not summarize characters or motivations mid-scene.",
-                    "Stay inside character POV and observable behavior only."
-                ],
-                "scene_containment": [
-                    "Do not change location unless explicitly instructed by user seed or justified by dialogue.",
-                    "Do not introduce new backstory events unless directly relevant to immediate dialogue.",
-                    "Do not insert historical exposition mid-scene. Stay in the present moment of the scene.",
-                    "Do not reference past events unless they are being actively discussed in the current scene."
-                ]
-            },
-            "soft_preferences": {
-                "tension_tools": [
-                    "Prefer micro-actions over metaphors: pauses, gaze timing, stillness, proximity.",
-                    "Use silence as a beat, not a poetic object.",
-                    "Show control via behavior and access, not via décor."
-                ],
-                "style": [
-                    "Clean sentences. Minimal adjectives. No purple prose.",
-                    "If a sentence reads like back-cover copy, rewrite it colder."
-                ],
-                "scene_management": [
-                    "When uncertain, stay in-scene. Do not introduce new locations, characters, or plot devices.",
-                    "If something must be implied, imply it once and move on."
-                ]
-            },
-            "output_targets": {
-                "length_words": [600, 1200],
-                "include_continuity_footer": False
-            }
-        }
-        with open(rules_path, "w") as f:
-            yaml.dump(starter_rules, f, default_flow_style=False)
+        # Keep app + CLI initialization aligned to the canonical workspace file.
+        style_template = Path(__file__).resolve().parent.parent / "workspace" / "style_rules.yaml"
+        if style_template.exists():
+            rules_path.write_text(style_template.read_text(encoding="utf-8"), encoding="utf-8")
+        else:
+            # Fallback for environments missing the checked-in workspace template.
+            starter_rules = {"hard_rules": {}, "soft_preferences": {}}
+            with open(rules_path, "w") as f:
+                yaml.dump(starter_rules, f, default_flow_style=False)
         console.print(f"[green]✓[/green] Created {rules_path}")
 
     banned_path = workspace_root / "banned_phrases.yaml"

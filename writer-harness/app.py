@@ -27,8 +27,18 @@ from harness.pipelines.revise import revise_draft
 from harness.lint.rules import load_style_rules, load_banned_phrases
 from harness.lint.style import lint_style
 from harness.lint.continuity import lint_continuity
-from harness.feedback import compute_corrections, store_corrections, correction_count
+from harness.feedback import (
+    compute_corrections,
+    store_corrections,
+    correction_count,
+    store_memory_note,
+    memory_note_count,
+    import_scene_examples,
+    scene_example_count,
+)
 from harness.cli import create_workspace
+
+st.set_page_config(page_title="Writing Harness", layout="wide", initial_sidebar_state="collapsed")
 
 # ---------------------------------------------------------------------------
 # Page config
@@ -321,6 +331,16 @@ p, li, span, div {
     color: #ffffff !important;
 }
 
+/* Force visible label text/icons for all button internals */
+.stButton button *,
+.stFormSubmitButton button *,
+.stDownloadButton button *,
+button[data-testid^="stBaseButton"] * {
+    color: inherit !important;
+    -webkit-text-fill-color: currentColor !important;
+    fill: currentColor !important;
+}
+
 /* Primary buttons: solid dark bg, white text — high contrast */
 .stButton button[kind="primary"],
 .stButton button[data-testid="stBaseButton-primary"] {
@@ -351,6 +371,17 @@ p, li, span, div {
 .stFormSubmitButton button:hover {
     background-color: #333333 !important;
     color: #ffffff !important;
+}
+
+/* Disabled buttons: keep readable contrast instead of faded invisible labels */
+.stButton button:disabled,
+.stFormSubmitButton button:disabled,
+.stDownloadButton button:disabled,
+button[data-testid^="stBaseButton"]:disabled {
+    background-color: #f0f0f0 !important;
+    border-color: #c8c8c8 !important;
+    color: #666666 !important;
+    opacity: 1 !important;
 }
 
 /* ── Alerts & status ────────────────────────────────────── */
@@ -487,6 +518,44 @@ hr, .stDivider [data-testid="stDivider"] {
     background-color: #333333 !important;
     color: #ffffff !important;
 }
+
+/* Final button contrast override (must come after global text-forcing rules) */
+button[data-testid^="stBaseButton"] {
+    color: #1a1a1a !important;
+}
+button[data-testid^="stBaseButton"] * {
+    color: inherit !important;
+    -webkit-text-fill-color: currentColor !important;
+    fill: currentColor !important;
+}
+button[data-testid="stBaseButton-primary"] {
+    color: #ffffff !important;
+}
+button[data-testid="stBaseButton-primary"] * {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    fill: #ffffff !important;
+}
+/* Keep download button labels white on dark background */
+.stDownloadButton button[data-testid^="stBaseButton"],
+.stDownloadButton button[data-testid^="stBaseButton"] * {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    fill: #ffffff !important;
+}
+button[data-testid^="stBaseButton"]:disabled,
+button[data-testid^="stBaseButton"][aria-disabled="true"] {
+    background-color: #3a3a3a !important;
+    border-color: #3a3a3a !important;
+    color: #ffffff !important;
+    opacity: 1 !important;
+}
+button[data-testid^="stBaseButton"]:disabled *,
+button[data-testid^="stBaseButton"][aria-disabled="true"] * {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    fill: #ffffff !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -551,9 +620,8 @@ def _save_ui_settings(provider: str, api_key: str, model: str, max_tokens: int):
 
 def _invalidate_config_cache():
     """Clear cached Config-tab text areas so they re-read from disk on next render."""
-    for name in ("state.yaml", "style_rules.yaml", "banned_phrases.yaml"):
-        key = f"cfg_{name}"
-        if key in st.session_state:
+    for key in list(st.session_state.keys()):
+        if key.startswith("cfg_") or key.startswith("_cfg_sig_"):
             del st.session_state[key]
 
 
@@ -569,6 +637,107 @@ def list_outputs() -> list[Path]:
     if not output_dir.exists():
         return []
     return sorted(output_dir.glob("*.md"))
+
+
+def list_external_state_snapshots() -> list[Path]:
+    """Find state snapshot YAML files from common author folders."""
+    candidate_dirs = [
+        Path(r"C:\Users\phogo\OneDrive\Writing Harness"),
+        Path.home() / "OneDrive" / "Writing Harness",
+        WORKSPACE_ROOT,
+    ]
+    paths: list[Path] = []
+    seen: set[str] = set()
+    for directory in candidate_dirs:
+        if not directory.exists():
+            continue
+        for p in sorted(directory.glob("state*.yaml")):
+            if not p.is_file():
+                continue
+            key = str(p.resolve()).lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            paths.append(p)
+    return paths
+
+
+def list_world_locations() -> list[str]:
+    """Load location names from World -> Locations files."""
+    loc_dir = WORKSPACE_ROOT / "lore" / "locations"
+    if not loc_dir.exists():
+        return []
+    names: list[str] = []
+    for p in sorted(loc_dir.glob("*.txt")):
+        first = p.read_text(encoding="utf-8", errors="replace").split("\n", 1)[0].strip()
+        if first:
+            names.append(first)
+    # Deduplicate while preserving order.
+    seen = set()
+    ordered = []
+    for n in names:
+        if n not in seen:
+            seen.add(n)
+            ordered.append(n)
+    return ordered
+
+
+def _slugify(text: str) -> str:
+    slug = text.strip().replace(" ", "_").replace("—", "-")
+    slug = "".join(c for c in slug if c.isalnum() or c in "_-")
+    return slug or "untitled"
+
+
+def _tail_excerpt(text: str, max_chars: int = 700) -> str:
+    """Return a compact tail excerpt from recent draft text for scene handoff."""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return ""
+    paras = [p.strip() for p in cleaned.split("\n\n") if p.strip()]
+    tail = "\n\n".join(paras[-2:]) if paras else cleaned
+    if len(tail) > max_chars:
+        tail = tail[-max_chars:]
+    return tail.strip()
+
+
+def _build_scene_header(
+    title: str,
+    ledger: ContinuityLedger,
+    seed_hint: str = "",
+    seed_body: str = "",
+) -> str:
+    seed_line = f"{seed_hint.strip()}\n" if seed_hint.strip() else ""
+    seed_block = f"\n\n{seed_body.strip()}\n" if seed_body.strip() else ""
+    return (
+        f"<!--\nCURRENT STATE (from state.yaml):\n"
+        f"Location: {ledger.location_current}\n"
+        f"Time: {ledger.time_of_day} | {ledger.date_or_day_count} | +{ledger.elapsed_time_since_last_scene}\n"
+        f"Present: {', '.join(ledger.who_present)}\n"
+        f"Goal: {ledger.scene_goal}\n"
+        f"Tone: {ledger.tone_profile}\n"
+        f"-->\n\n"
+        f"# {title}\n\n"
+        f"{seed_line}"
+        f"{seed_block}"
+    )
+
+
+def _create_scene_from_state(title: str, seed_hint: str = "", seed_body: str = "") -> Path:
+    scenes_dir = WORKSPACE_ROOT / "scenes"
+    scenes_dir.mkdir(parents=True, exist_ok=True)
+    base_slug = _slugify(title)
+    scene_path = scenes_dir / f"{base_slug}.md"
+    idx = 2
+    while scene_path.exists():
+        scene_path = scenes_dir / f"{base_slug}_{idx}.md"
+        idx += 1
+
+    ledger = load_continuity_ledger(WORKSPACE_ROOT / "state.yaml")
+    scene_path.write_text(
+        _build_scene_header(title, ledger, seed_hint=seed_hint, seed_body=seed_body),
+        encoding="utf-8",
+    )
+    return scene_path
 
 
 def render_violations(violations: list[LintViolation], label: str):
@@ -649,7 +818,7 @@ _apply_settings(get_settings())
 # ---------------------------------------------------------------------------
 # Masthead header
 # ---------------------------------------------------------------------------
-_today = date.today().strftime("%A, %B %-d, %Y").upper()
+_today = date.today().strftime("%A, %B %d, %Y").upper()
 st.markdown(f"""
 <div class="masthead">
     <hr class="rule-top">
@@ -765,36 +934,9 @@ with tab_write:
         "don't have to be numbered or written in order."
     )
     if st.button("Create scene"):
-        scenes_dir = WORKSPACE_ROOT / "scenes"
-        scenes_dir.mkdir(parents=True, exist_ok=True)
-
-        # Build filename from title — slug it for filesystem safety.
-        slug = title.strip().replace(" ", "_").replace("\u2014", "-")
-        slug = "".join(c for c in slug if c.isalnum() or c in "_-")
-        if not slug:
-            slug = "untitled"
-        scene_path = scenes_dir / f"{slug}.md"
-
-        # Avoid overwriting an existing file.
-        if scene_path.exists():
-            st.error(f"`{scene_path.name}` already exists. Choose a different title.")
-        else:
-            state_path = WORKSPACE_ROOT / "state.yaml"
-            ledger = load_continuity_ledger(state_path)
-
-            header = (
-                f"<!--\nCURRENT STATE (from state.yaml):\n"
-                f"Location: {ledger.location_current}\n"
-                f"Time: {ledger.time_of_day} | {ledger.date_or_day_count} | +{ledger.elapsed_time_since_last_scene}\n"
-                f"Present: {', '.join(ledger.who_present)}\n"
-                f"Goal: {ledger.scene_goal}\n"
-                f"Tone: {ledger.tone_profile}\n"
-                f"-->\n\n"
-                f"# {title}\n\n"
-            )
-            scene_path.write_text(header, encoding="utf-8")
-            st.success(f"Created `{scene_path.name}`")
-            st.rerun()
+        scene_path = _create_scene_from_state(title)
+        st.success(f"Created `{scene_path.name}`")
+        st.rerun()
 
     # List existing scenes for editing
     scenes = list_scenes()
@@ -855,6 +997,11 @@ if "_adv_loaded" not in st.session_state:
     _load_adv_from_file()
 
 with tab_advance:
+    st.subheader("Advance State")
+    st.caption(
+        "Use this form to edit and save `workspace/state.yaml` directly."
+    )
+
     st.subheader("Advance state for next scene")
     st.caption(
         "After you finish a scene, update the fields that changed here. "
@@ -872,17 +1019,29 @@ with tab_advance:
     # == ESSENTIALS (always visible) ==
     st.markdown("#### Where, when, who")
     st.caption("The three things that change most often between scenes.")
+    _location_options = list_world_locations()
+    _curr_loc_value = st.session_state.get("adv_location", "")
+    _prev_loc_value = st.session_state.get("adv_location_prev", "")
+    for _v in (_curr_loc_value, _prev_loc_value):
+        if _v and _v not in _location_options:
+            _location_options.insert(0, _v)
+    if not _location_options:
+        _location_options = [_curr_loc_value or "Unknown"]
 
     col_loc1, col_loc2 = st.columns(2)
     with col_loc1:
-        adv_location = st.text_input(
+        adv_location = st.selectbox(
             "Current location",
+            _location_options,
+            index=_location_options.index(_curr_loc_value) if _curr_loc_value in _location_options else 0,
             key="adv_location",
             help="Where is the next scene set?",
         )
     with col_loc2:
-        adv_location_prev = st.text_input(
+        adv_location_prev = st.selectbox(
             "Previous location",
+            _location_options,
+            index=_location_options.index(_prev_loc_value) if _prev_loc_value in _location_options else 0,
             key="adv_location_prev",
             help="Auto-filled from the last scene's location.",
         )
@@ -1028,12 +1187,56 @@ with tab_advance:
             "tone_profile": adv_tone.strip(),
         }
 
-        with open(state_path, "w") as f:
-            yaml.dump(new_state, f, default_flow_style=False)
+        with open(state_path, "w", encoding="utf-8") as f:
+            yaml.safe_dump(new_state, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
         # Delete flag and rerun — the pre-widget loader will re-read the file.
         del st.session_state["_adv_loaded"]
         _invalidate_config_cache()
+        st.success("Saved `state.yaml`.")
         st.rerun()
+
+    st.divider()
+    _state_path_adv = WORKSPACE_ROOT / "state.yaml"
+    if _state_path_adv.exists():
+        _state_raw_adv = _state_path_adv.read_text(encoding="utf-8", errors="replace")
+        st.download_button(
+            "Download current state.yaml",
+            data=_state_raw_adv,
+            file_name="state.yaml",
+            mime="text/yaml",
+            key="adv_download_state",
+        )
+
+        _uploaded_state = st.file_uploader(
+            "Upload state.yaml",
+            type=["yaml", "yml"],
+            key="adv_upload_state",
+            help="Upload a saved state snapshot to replace the current workspace state.",
+        )
+        if _uploaded_state is not None:
+            if st.button("Apply uploaded state", type="primary", key="adv_apply_uploaded_state"):
+                try:
+                    _incoming_raw = _uploaded_state.getvalue().decode("utf-8", errors="replace")
+                    _incoming_obj = yaml.safe_load(_incoming_raw)
+                    if not isinstance(_incoming_obj, dict):
+                        st.error("Uploaded YAML must be a mapping/object at the top level.")
+                    else:
+                        _state_path_adv.write_text(
+                            yaml.safe_dump(
+                                _incoming_obj,
+                                default_flow_style=False,
+                                sort_keys=False,
+                                allow_unicode=True,
+                            ),
+                            encoding="utf-8",
+                        )
+                        if "_adv_loaded" in st.session_state:
+                            del st.session_state["_adv_loaded"]
+                        _invalidate_config_cache()
+                        st.success("Uploaded state applied to `state.yaml`.")
+                        st.rerun()
+                except yaml.YAMLError as _e:
+                    st.error(f"Invalid YAML: {_e}")
 
 # ---- Draft ---------------------------------------------------------------
 with tab_draft:
@@ -1053,6 +1256,11 @@ with tab_draft:
             st.info("No scenes yet. Create one in the **New Scene** tab.")
         else:
             scene_choice = st.selectbox("Scene file", scenes, format_func=lambda p: p.name, key="draft_scene")
+            _draft_ledger = load_continuity_ledger(WORKSPACE_ROOT / "state.yaml")
+            st.caption(
+                f"Using current state: {_draft_ledger.location_current} | "
+                f"{_draft_ledger.time_of_day} | {_draft_ledger.date_or_day_count}"
+            )
             col_d1, col_d2 = st.columns([2, 1])
             with col_d1:
                 lore_k = st.slider("Lore snippets (k)", 0, 20, 8)
@@ -1098,11 +1306,13 @@ with tab_draft:
 
                 # Correction count badge
                 _n_corrections = correction_count(WORKSPACE_ROOT)
+                _n_notes = memory_note_count(WORKSPACE_ROOT)
                 _corr_label = f" ({_n_corrections} corrections learned)" if _n_corrections else ""
-                st.markdown(f"### Edit & Teach{_corr_label}")
+                _note_label = f", {_n_notes} memory note{'s' if _n_notes != 1 else ''}" if _n_notes else ""
+                st.markdown(f"### Edit & Teach{_corr_label}{_note_label}")
                 st.caption(
                     "Edit the draft below. When you submit, the harness learns from "
-                    "your changes and applies them to future drafts."
+                    "your changes and memory notes, and applies them immediately."
                 )
 
                 _draft_edited = st.text_area(
@@ -1111,46 +1321,163 @@ with tab_draft:
                     height=500,
                     key="draft_edit_area",
                 )
+                _draft_memory_note = st.text_area(
+                    "Memory note (optional, factual rule to remember)",
+                    height=90,
+                    key="draft_memory_note",
+                    placeholder="Example: Continuity Offices have no windows.",
+                )
 
                 _col_submit, _col_accept, _col_spacer = st.columns([1, 1, 3])
                 with _col_submit:
                     if st.button("Submit corrections", type="primary", key="submit_corrections"):
                         original = pd["draft_text"]
                         edited = _draft_edited
-                        if original.strip() == edited.strip():
-                            st.info("No changes detected.")
+                        scene_name = st.session_state.get("draft_scene", None)
+                        scene_label = scene_name.stem if scene_name else "unknown"
+                        note_text = _draft_memory_note.strip()
+
+                        has_text_changes = original.strip() != edited.strip()
+                        if not has_text_changes and not note_text:
+                            st.info("No changes or memory note detected.")
                         else:
-                            corrections = compute_corrections(original, edited)
-                            if corrections:
-                                scene_name = st.session_state.get("draft_scene", None)
-                                scene_label = scene_name.stem if scene_name else "unknown"
-                                n = store_corrections(scene_label, corrections, WORKSPACE_ROOT)
+                            parts = []
 
-                                # Update the stored draft to the edited version
-                                st.session_state["_post_draft"]["draft_text"] = edited
+                            if has_text_changes:
+                                corrections = compute_corrections(original, edited)
+                                if corrections:
+                                    store_corrections(scene_label, corrections, WORKSPACE_ROOT)
 
-                                # Save edited version to outputs
-                                if scene_name:
-                                    output_dir = WORKSPACE_ROOT / "outputs"
-                                    edited_path = output_dir / f"{scene_name.stem}_edited.md"
-                                    edited_path.write_text(edited, encoding="utf-8")
+                                    # Update the stored draft to the edited version
+                                    st.session_state["_post_draft"]["draft_text"] = edited
 
-                                replacements = sum(1 for c in corrections if c["type"] == "replacement")
-                                deletions = sum(1 for c in corrections if c["type"] == "deletion")
-                                insertions = sum(1 for c in corrections if c["type"] == "insertion")
-                                parts = []
-                                if replacements:
-                                    parts.append(f"{replacements} replacement{'s' if replacements != 1 else ''}")
-                                if deletions:
-                                    parts.append(f"{deletions} deletion{'s' if deletions != 1 else ''}")
-                                if insertions:
-                                    parts.append(f"{insertions} insertion{'s' if insertions != 1 else ''}")
-                                st.success(f"Learned {', '.join(parts)}. Future drafts will reflect your preferences.")
-                            else:
-                                st.info("Changes detected but no sentence-level corrections extracted.")
+                                    # Save edited version to outputs and sync the active draft
+                                    if scene_name:
+                                        output_dir = WORKSPACE_ROOT / "outputs"
+                                        edited_path = output_dir / f"{scene_name.stem}_edited.md"
+                                        edited_path.write_text(edited, encoding="utf-8")
+                                        draft_sync_path = output_dir / f"{scene_name.stem}_draft.md"
+                                        draft_sync_path.write_text(edited, encoding="utf-8")
+
+                                    replacements = sum(1 for c in corrections if c["type"] == "replacement")
+                                    deletions = sum(1 for c in corrections if c["type"] == "deletion")
+                                    insertions = sum(1 for c in corrections if c["type"] == "insertion")
+                                    if replacements:
+                                        parts.append(f"{replacements} replacement{'s' if replacements != 1 else ''}")
+                                    if deletions:
+                                        parts.append(f"{deletions} deletion{'s' if deletions != 1 else ''}")
+                                    if insertions:
+                                        parts.append(f"{insertions} insertion{'s' if insertions != 1 else ''}")
+                                else:
+                                    st.info("Text changed, but no sentence-level corrections were extracted.")
+
+                            if note_text:
+                                store_memory_note(scene_label, note_text, WORKSPACE_ROOT)
+                                st.session_state["draft_memory_note"] = ""
+                                parts.append("1 memory note")
+
+                            if parts:
+                                st.success(
+                                    "Learned "
+                                    + ", ".join(parts)
+                                    + ". Changes apply immediately to Draft and Revise."
+                                )
                 with _col_accept:
                     if st.button("Accept as-is", key="accept_draft"):
                         st.success("Draft accepted without corrections.")
+
+                st.markdown("#### Next Scene Actions")
+                st.caption(
+                    "Create the next scene scaffold directly from the current state, "
+                    "or progress to a new location and create the scene in one step."
+                )
+                _next_scene_ledger = load_continuity_ledger(WORKSPACE_ROOT / "state.yaml")
+                next_who = st.text_input(
+                    "Next scene characters (comma-separated)",
+                    value=", ".join(_next_scene_ledger.who_present),
+                    key="draft_next_who",
+                    placeholder="e.g. Putin, Patrushev",
+                )
+                _act_col1, _act_col2 = st.columns(2)
+                with _act_col1:
+                    if st.button("Continue Current Scene (Same Location)", key="draft_continue_same_loc"):
+                        state_path = WORKSPACE_ROOT / "state.yaml"
+                        with open(state_path, "r", encoding="utf-8", errors="replace") as f:
+                            existing_state = yaml.safe_load(f) or {}
+                        if next_who.strip():
+                            existing_state["who_present"] = [
+                                x.strip() for x in next_who.split(",") if x.strip()
+                            ]
+                            with open(state_path, "w", encoding="utf-8") as f:
+                                yaml.safe_dump(existing_state, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
+                            if "_adv_loaded" in st.session_state:
+                                del st.session_state["_adv_loaded"]
+                            _invalidate_config_cache()
+
+                        scene_name = st.session_state.get("draft_scene", None)
+                        base = scene_name.stem if scene_name else "scene"
+                        next_title = f"{base} - Continuation"
+                        carry_text = _tail_excerpt(pd.get("draft_text", ""))
+                        created = _create_scene_from_state(
+                            next_title,
+                            seed_hint=(
+                                "Continue directly from the previous scene in the same location. "
+                                "Do not rewrite the excerpt below; start with the next beat."
+                            ),
+                            seed_body=(
+                                (
+                                    "[END OF PREVIOUS SCENE EXCERPT — CONTEXT ONLY]\n\n"
+                                    f"{carry_text}"
+                                ) if carry_text else ""
+                            ),
+                        )
+                        st.success(f"Created `{created.name}`.")
+                        st.rerun()
+                with _act_col2:
+                    next_location = st.text_input(
+                        "New location for next scene",
+                        key="draft_next_location",
+                        placeholder="e.g. Novo-Ogaryovo — Private Study",
+                    )
+                    if st.button("Progress To New Location", key="draft_progress_new_loc"):
+                        if not next_location.strip():
+                            st.error("Enter a new location first.")
+                        else:
+                            state_path = WORKSPACE_ROOT / "state.yaml"
+                            with open(state_path, "r", encoding="utf-8", errors="replace") as f:
+                                existing_state = yaml.safe_load(f) or {}
+                            existing_state["location_previous"] = existing_state.get("location_current", "")
+                            existing_state["location_current"] = next_location.strip()
+                            if next_who.strip():
+                                existing_state["who_present"] = [
+                                    x.strip() for x in next_who.split(",") if x.strip()
+                                ]
+                            with open(state_path, "w", encoding="utf-8") as f:
+                                yaml.safe_dump(existing_state, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
+
+                            if "_adv_loaded" in st.session_state:
+                                del st.session_state["_adv_loaded"]
+                            _invalidate_config_cache()
+
+                            scene_name = st.session_state.get("draft_scene", None)
+                            base = scene_name.stem if scene_name else "scene"
+                            next_title = f"{base} - {next_location.strip()}"
+                            carry_text = _tail_excerpt(pd.get("draft_text", ""))
+                            created = _create_scene_from_state(
+                                next_title,
+                                seed_hint=(
+                                    f"Arrive at {next_location.strip()} and continue from the previous scene. "
+                                    "Do not rewrite the excerpt below; start with the next beat."
+                                ),
+                                seed_body=(
+                                    (
+                                        "[END OF PREVIOUS SCENE EXCERPT — CONTEXT ONLY]\n\n"
+                                        f"{carry_text}"
+                                    ) if carry_text else ""
+                                ),
+                            )
+                            st.success(f"State updated and created `{created.name}`.")
+                            st.rerun()
 
                 st.divider()
                 col1, col2 = st.columns(2)
@@ -1215,7 +1542,7 @@ with tab_draft:
 
                         if st.form_submit_button("Save state", type="primary"):
                             state_path = WORKSPACE_ROOT / "state.yaml"
-                            with open(state_path, "r") as f:
+                            with open(state_path, "r", encoding="utf-8", errors="replace") as f:
                                 existing_state = yaml.safe_load(f) or {}
                             existing_state["location_previous"] = existing_state.get("location_current", "")
                             existing_state["location_current"] = qa_loc.strip()
@@ -1226,8 +1553,8 @@ with tab_draft:
                                 x.strip() for x in qa_who.split(",") if x.strip()
                             ]
                             existing_state["scene_goal"] = qa_goal.strip()
-                            with open(state_path, "w") as f:
-                                yaml.dump(existing_state, f, default_flow_style=False)
+                            with open(state_path, "w", encoding="utf-8") as f:
+                                yaml.safe_dump(existing_state, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
                             # Invalidate advance-state and config caches so they re-read
                             if "_adv_loaded" in st.session_state:
                                 del st.session_state["_adv_loaded"]
@@ -1311,12 +1638,12 @@ with tab_draft:
                         # Update state.yaml with ending location if provided
                         if summary_end.strip():
                             state_path = WORKSPACE_ROOT / "state.yaml"
-                            with open(state_path, "r") as f:
+                            with open(state_path, "r", encoding="utf-8", errors="replace") as f:
                                 state_data = yaml.safe_load(f) or {}
                             state_data["location_previous"] = state_data.get("location_current", "")
                             state_data["location_current"] = summary_end.strip()
-                            with open(state_path, "w") as f:
-                                yaml.dump(state_data, f, default_flow_style=False)
+                            with open(state_path, "w", encoding="utf-8") as f:
+                                yaml.safe_dump(state_data, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
                             st.info(f"State updated: location \u2192 {summary_end.strip()}")
                             # Reset advance-state and config caches so they re-read
                             if "_adv_loaded" in st.session_state:
@@ -1393,36 +1720,56 @@ with tab_revise:
                 height=500,
                 key="revise_edit_area",
             )
+            _rev_memory_note = st.text_area(
+                "Memory note (optional, factual rule to remember)",
+                height=90,
+                key="revise_memory_note",
+                placeholder="Example: Continuity Offices have no windows.",
+            )
 
             _col_rev_submit, _col_rev_accept, _col_rev_spacer = st.columns([1, 1, 3])
             with _col_rev_submit:
                 if st.button("Submit corrections", type="primary", key="submit_revise_corrections"):
                     original = pr["revised_text"]
                     edited = _rev_edited
-                    if original.strip() == edited.strip():
-                        st.info("No changes detected.")
+                    note_text = _rev_memory_note.strip()
+                    has_text_changes = original.strip() != edited.strip()
+                    if not has_text_changes and not note_text:
+                        st.info("No changes or memory note detected.")
                     else:
-                        corrections = compute_corrections(original, edited)
-                        if corrections:
-                            n = store_corrections(pr["scene_stem"], corrections, WORKSPACE_ROOT)
+                        parts = []
+                        if has_text_changes:
+                            corrections = compute_corrections(original, edited)
+                            if corrections:
+                                store_corrections(pr["scene_stem"], corrections, WORKSPACE_ROOT)
 
-                            # Save edited version
-                            output_dir = WORKSPACE_ROOT / "outputs"
-                            edited_path = output_dir / f"{pr['scene_stem']}_edited.md"
-                            edited_path.write_text(edited, encoding="utf-8")
+                                # Save edited version
+                                output_dir = WORKSPACE_ROOT / "outputs"
+                                edited_path = output_dir / f"{pr['scene_stem']}_edited.md"
+                                edited_path.write_text(edited, encoding="utf-8")
 
-                            st.session_state["_post_revise"]["revised_text"] = edited
+                                st.session_state["_post_revise"]["revised_text"] = edited
 
-                            replacements = sum(1 for c in corrections if c["type"] == "replacement")
-                            deletions = sum(1 for c in corrections if c["type"] == "deletion")
-                            parts = []
-                            if replacements:
-                                parts.append(f"{replacements} replacement{'s' if replacements != 1 else ''}")
-                            if deletions:
-                                parts.append(f"{deletions} deletion{'s' if deletions != 1 else ''}")
-                            st.success(f"Learned {', '.join(parts)}.")
-                        else:
-                            st.info("Changes detected but no sentence-level corrections extracted.")
+                                replacements = sum(1 for c in corrections if c["type"] == "replacement")
+                                deletions = sum(1 for c in corrections if c["type"] == "deletion")
+                                if replacements:
+                                    parts.append(f"{replacements} replacement{'s' if replacements != 1 else ''}")
+                                if deletions:
+                                    parts.append(f"{deletions} deletion{'s' if deletions != 1 else ''}")
+                            else:
+                                st.info("Text changed, but no sentence-level corrections were extracted.")
+
+                        if note_text:
+                            store_memory_note(pr["scene_stem"], note_text, WORKSPACE_ROOT)
+                            st.session_state["revise_memory_note"] = ""
+                            parts.append("1 memory note")
+
+                        if parts:
+                            st.success(
+                                "Learned "
+                                + ", ".join(parts)
+                                + ". Changes apply immediately to Draft and Revise."
+                            )
             with _col_rev_accept:
                 if st.button("Accept as-is", key="accept_revise"):
                     st.success("Revision accepted.")
@@ -1702,6 +2049,9 @@ with tab_config:
         "style_rules.yaml": WORKSPACE_ROOT / "style_rules.yaml",
         "banned_phrases.yaml": WORKSPACE_ROOT / "banned_phrases.yaml",
     }
+    for _snap in list_external_state_snapshots():
+        if _snap.name.lower().startswith("state_"):
+            config_files[f"state snapshot: {_snap.name}"] = _snap
 
     cfg_choice = st.selectbox("Config file", list(config_files.keys()), key="cfg_select")
     cfg_path = config_files[cfg_choice]
@@ -1715,6 +2065,12 @@ with tab_config:
             st.rerun()
 
         raw = cfg_path.read_text(encoding="utf-8", errors="replace")
+        cfg_key = f"cfg_{cfg_choice}"
+        sig_key = f"_cfg_sig_{cfg_choice}"
+        file_sig = f"{cfg_path.stat().st_mtime_ns}:{cfg_path.stat().st_size}"
+        if st.session_state.get(sig_key) != file_sig:
+            st.session_state.pop(cfg_key, None)
+            st.session_state[sig_key] = file_sig
         edited_cfg = st.text_area("YAML content", value=raw, height=500, key=f"cfg_{cfg_choice}")
 
         # Visual diff: show when the editor contents differ from what's on disk.
@@ -1736,6 +2092,41 @@ with tab_config:
                 st.error(f"Invalid YAML: {e}")
     else:
         st.warning(f"`{cfg_choice}` does not exist. Run **Initialize workspace** in the sidebar first.")
+
+    # -- State snapshots -----------------------------------------------------
+    st.divider()
+    st.markdown("#### State snapshots")
+    st.caption(
+        "Load a saved `state*.yaml` snapshot into `workspace/state.yaml`."
+    )
+    _state_snapshots = list_external_state_snapshots()
+    if _state_snapshots:
+        _state_snap = st.selectbox(
+            "Available state snapshots",
+            _state_snapshots,
+            format_func=lambda p: p.name,
+            key="state_snapshot_select",
+        )
+        st.caption(str(_state_snap))
+        if st.button("Apply snapshot to state.yaml", key="apply_state_snapshot_btn", type="primary"):
+            try:
+                _raw_state = _state_snap.read_text(encoding="utf-8", errors="replace")
+                _parsed_state = yaml.safe_load(_raw_state)
+                if not isinstance(_parsed_state, dict):
+                    raise ValueError("State snapshot must be a YAML mapping/object.")
+                (WORKSPACE_ROOT / "state.yaml").write_text(_raw_state, encoding="utf-8")
+                if "_adv_loaded" in st.session_state:
+                    del st.session_state["_adv_loaded"]
+                _invalidate_config_cache()
+                st.success(f"Loaded `{_state_snap.name}` into `state.yaml`.")
+                st.rerun()
+            except Exception as e:
+                st.error(f"Failed to apply snapshot: {e}")
+    else:
+        st.info(
+            "No snapshot files found. Add files like `state_*.yaml` under "
+            r"`C:\Users\phogo\OneDrive\Writing Harness`."
+        )
 
     # -- Learned corrections viewer --
     st.divider()
@@ -1767,6 +2158,68 @@ with tab_config:
         st.caption(
             "No corrections yet. Edit a draft in the Draft or Revise tab "
             "and submit your changes to start teaching the harness."
+        )
+
+    # -- Imported scene examples --
+    st.divider()
+    st.markdown("#### Imported scene exemplars")
+    _examples_path = WORKSPACE_ROOT / ".scene_examples.json"
+    _n_examples = scene_example_count(WORKSPACE_ROOT)
+
+    _default_scene_source = r"C:\Users\phogo\OneDrive\Writing Harness\Scenes.txt"
+    _scene_source_input = st.text_input(
+        "Scene source (.txt path)",
+        value=st.session_state.get("scene_source_path", _default_scene_source),
+        key="scene_source_path",
+    )
+    _scene_source = Path(_scene_source_input).expanduser()
+
+    _col_import, _col_clear = st.columns([1, 1])
+    with _col_import:
+        if st.button("Import scenes", key="import_scene_examples_btn", type="primary"):
+            try:
+                _result = import_scene_examples(_scene_source, WORKSPACE_ROOT)
+                st.success(
+                    f"Imported {_result['imported']} scene exemplar(s) "
+                    f"({_result['parsed']} parsed, {_result['skipped']} skipped duplicates)."
+                )
+                st.rerun()
+            except FileNotFoundError as e:
+                st.error(str(e))
+            except Exception as e:
+                st.error(f"Import failed: {e}")
+
+    with _col_clear:
+        if st.button("Clear imported exemplars", key="clear_scene_examples_btn"):
+            if _examples_path.exists():
+                _examples_path.unlink()
+                st.success("Imported scene exemplars cleared.")
+                st.rerun()
+            else:
+                st.info("No imported exemplars to clear.")
+
+    if _n_examples > 0:
+        st.caption(
+            f"{_n_examples} scene exemplar{'s' if _n_examples != 1 else ''} imported. "
+            "These are injected into Draft/Revise prompts as style examples."
+        )
+        with st.expander("View imported exemplars"):
+            import json as _json
+            _examples_data = _json.loads(_examples_path.read_text(encoding="utf-8"))
+            for _entry in reversed(_examples_data):
+                _scene = _entry.get("scene", "unknown")
+                _ts = (_entry.get("timestamp") or "")[:10]
+                _source = _entry.get("source", "")
+                _excerpt = (_entry.get("excerpt") or "").strip()
+                st.markdown(f"**{_scene}** — {_ts}")
+                if _source:
+                    st.caption(_source)
+                st.code(_excerpt[:1200], language="markdown")
+                st.markdown("---")
+    else:
+        st.caption(
+            "No imported exemplars yet. Import a `SCENE - TITLE` text file to "
+            "teach the harness your scene rhythm and voice from prior prose."
         )
 
 # ---- Outputs -------------------------------------------------------------

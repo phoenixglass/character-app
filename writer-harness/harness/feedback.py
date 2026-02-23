@@ -106,10 +106,52 @@ def compute_corrections(
 # ---------------------------------------------------------------------------
 
 _CORRECTIONS_FILE = ".corrections.json"
+_MEMORY_NOTES_FILE = ".memory_notes.json"
+_SCENE_EXAMPLES_FILE = ".scene_examples.json"
 
 
 def _corrections_path(workspace_root: Path) -> Path:
     return workspace_root / _CORRECTIONS_FILE
+
+
+def _memory_notes_path(workspace_root: Path) -> Path:
+    return workspace_root / _MEMORY_NOTES_FILE
+
+
+def _scene_examples_path(workspace_root: Path) -> Path:
+    return workspace_root / _SCENE_EXAMPLES_FILE
+
+
+def _parse_scene_blocks(raw_text: str) -> List[dict]:
+    """Parse `SCENE - TITLE` blocks from a plain-text scene document."""
+    pattern = re.compile(
+        r"(?im)^\s*SCENE\s*-\s*(?P<title>.+?)\s*$\s*(?P<body>.*?)(?=^\s*SCENE\s*-\s*.+?$|\Z)",
+        flags=re.DOTALL,
+    )
+    scenes: List[dict] = []
+    for m in pattern.finditer(raw_text):
+        title = m.group("title").strip()
+        body = m.group("body").strip()
+        if not body:
+            continue
+        scenes.append({"scene": title, "text": body})
+    return scenes
+
+
+def _mojibake_score(text: str) -> int:
+    markers = ("â€™", "â€œ", "â€", "â€”", "Ð", "Ñ", "Â", "\ufffd")
+    return sum(text.count(m) for m in markers)
+
+
+def _repair_mojibake(text: str) -> str:
+    """Fix common UTF-8-as-Latin-1 mojibake where possible."""
+    if _mojibake_score(text) == 0:
+        return text
+    try:
+        repaired = text.encode("latin-1").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return text
+    return repaired if _mojibake_score(repaired) < _mojibake_score(text) else text
 
 
 def store_corrections(
@@ -143,6 +185,98 @@ def store_corrections(
     return len(corrections)
 
 
+def store_memory_note(
+    scene_name: str,
+    note: str,
+    workspace_root: Path,
+) -> int:
+    """Append a factual memory note to the log. Returns 1 if stored."""
+    clean = note.strip()
+    if not clean:
+        return 0
+
+    path = _memory_notes_path(workspace_root)
+    existing: List[dict] = []
+    if path.exists():
+        try:
+            existing = json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, ValueError):
+            existing = []
+
+    entry = {
+        "scene": scene_name,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "note": clean,
+    }
+    existing.append(entry)
+    path.write_text(
+        json.dumps(existing, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    return 1
+
+
+def import_scene_examples(
+    source_path: Path,
+    workspace_root: Path,
+    max_chars_per_scene: int = 1400,
+) -> dict:
+    """Import scene examples from a `SCENE - TITLE` text file."""
+    if not source_path.exists():
+        raise FileNotFoundError(f"Scene source not found: {source_path}")
+
+    raw = _repair_mojibake(source_path.read_text(encoding="utf-8", errors="replace"))
+    parsed = _parse_scene_blocks(raw)
+
+    path = _scene_examples_path(workspace_root)
+    existing: List[dict] = []
+    if path.exists():
+        try:
+            existing = json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, ValueError):
+            existing = []
+
+    seen = {
+        (
+            (e.get("scene") or "").strip().lower(),
+            (e.get("excerpt") or "").strip(),
+        )
+        for e in existing
+        if isinstance(e, dict)
+    }
+
+    imported = 0
+    skipped = 0
+    timestamp = datetime.now(timezone.utc).isoformat()
+    for item in parsed:
+        excerpt = _repair_mojibake(item["text"][:max_chars_per_scene].strip())
+        key = (item["scene"].strip().lower(), excerpt)
+        if not excerpt or key in seen:
+            skipped += 1
+            continue
+        existing.append(
+            {
+                "scene": item["scene"],
+                "timestamp": timestamp,
+                "source": str(source_path),
+                "excerpt": excerpt,
+            }
+        )
+        seen.add(key)
+        imported += 1
+
+    path.write_text(
+        json.dumps(existing, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    return {
+        "parsed": len(parsed),
+        "imported": imported,
+        "skipped": skipped,
+        "total": len(existing),
+    }
+
+
 def load_recent_corrections(
     workspace_root: Path,
     limit: int = 20,
@@ -172,6 +306,21 @@ def load_recent_corrections(
     return all_corrections
 
 
+def load_recent_scene_examples(
+    workspace_root: Path,
+    limit: int = 6,
+) -> List[dict]:
+    """Load recent imported scene examples, most recent first."""
+    path = _scene_examples_path(workspace_root)
+    if not path.exists():
+        return []
+    try:
+        entries = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, ValueError):
+        return []
+    return list(reversed(entries))[:limit]
+
+
 def correction_count(workspace_root: Path) -> int:
     """Total number of corrections stored."""
     path = _corrections_path(workspace_root)
@@ -180,6 +329,45 @@ def correction_count(workspace_root: Path) -> int:
     try:
         entries = json.loads(path.read_text(encoding="utf-8"))
         return sum(len(e.get("corrections", [])) for e in entries)
+    except (json.JSONDecodeError, ValueError):
+        return 0
+
+
+def load_recent_memory_notes(
+    workspace_root: Path,
+    limit: int = 20,
+) -> List[dict]:
+    """Load recent factual notes, most recent first."""
+    path = _memory_notes_path(workspace_root)
+    if not path.exists():
+        return []
+    try:
+        entries = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, ValueError):
+        return []
+    return list(reversed(entries))[:limit]
+
+
+def memory_note_count(workspace_root: Path) -> int:
+    """Total number of memory notes stored."""
+    path = _memory_notes_path(workspace_root)
+    if not path.exists():
+        return 0
+    try:
+        entries = json.loads(path.read_text(encoding="utf-8"))
+        return len(entries)
+    except (json.JSONDecodeError, ValueError):
+        return 0
+
+
+def scene_example_count(workspace_root: Path) -> int:
+    """Total number of imported scene examples."""
+    path = _scene_examples_path(workspace_root)
+    if not path.exists():
+        return 0
+    try:
+        entries = json.loads(path.read_text(encoding="utf-8"))
+        return len(entries)
     except (json.JSONDecodeError, ValueError):
         return 0
 
@@ -220,4 +408,42 @@ def format_corrections_for_prompt(
         for c in deletions:
             lines.append(f'REMOVE: "{c["original"]}"')
 
+    return "\n".join(lines)
+
+
+def format_memory_notes_for_prompt(notes: List[dict]) -> str:
+    """Format factual continuity notes for prompt injection."""
+    if not notes:
+        return ""
+
+    lines: List[str] = []
+    lines.append(
+        "## FACTUAL MEMORY NOTES (author-provided)\n"
+        "Treat these as authoritative continuity constraints. "
+        "Do not contradict them.\n"
+    )
+    for n in notes:
+        scene = n.get("scene", "unknown")
+        text = n.get("note", "").strip()
+        if text:
+            lines.append(f"- [{scene}] {text}")
+    return "\n".join(lines)
+
+
+def format_scene_examples_for_prompt(examples: List[dict]) -> str:
+    """Format imported scene excerpts as style exemplars."""
+    if not examples:
+        return ""
+
+    lines: List[str] = []
+    lines.append(
+        "## AUTHOR SCENE EXEMPLARS (imported)\n"
+        "Match the pacing, paragraph rhythm, and dialogue style shown here. "
+        "Do not copy lines verbatim.\n"
+    )
+    for ex in examples:
+        scene = ex.get("scene", "unknown")
+        excerpt = (ex.get("excerpt") or "").strip()
+        if excerpt:
+            lines.append(f"### {scene}\n{excerpt}\n")
     return "\n".join(lines)

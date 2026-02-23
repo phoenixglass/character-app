@@ -2,6 +2,46 @@ from typing import Optional, List
 from harness.models import ContinuityLedger, StyleRules
 
 
+def _is_intimacy_scene(ledger: ContinuityLedger, seed_text: str) -> bool:
+    """Detect explicit user intent for a sex/intimacy scene."""
+    text = f"{ledger.scene_goal}\n{seed_text}".lower()
+    markers = (
+        "sex scene",
+        "sexual scene",
+        "have sex",
+        "fucking",
+        "fuck scene",
+        "they fuck",
+        "make love",
+        "hook up",
+        "sleep with",
+        "sleep together",
+        "intimate sex",
+        "intimacy scene",
+        "intimate scene",
+        "physical intimacy",
+        "erotic scene",
+        "explicit scene",
+        "explicit sex",
+        "on-page sex",
+        "graphic sex",
+        "sexual content",
+        "sexual encounter",
+        "oral sex",
+        "blowjob",
+        "cunnilingus",
+        "handjob",
+        "penetration",
+        "intercourse",
+        "climax together",
+        "orgasm",
+        "dominant",
+        "submissive",
+        "dom/sub",
+    )
+    return any(m in text for m in markers)
+
+
 class PromptBuilder:
     """Assembles prompts with clearly delineated sections."""
 
@@ -304,6 +344,17 @@ RIGHT because: one-line paragraphs for rhythm; white space between every beat; c
         builder.add_corrections(corrections)
     builder.add_lore_snippets(lore_snippets or [])
     builder.add_user_seed(seed_text)
+
+    intimacy_block = ""
+    if _is_intimacy_scene(ledger, seed_text):
+        intimacy_block = """
+- INTIMACY MODE (MANDATORY):
+- The user explicitly requested a sex/intimacy scene. Include on-page sexual action in this draft.
+- Do not fade to black, skip away, or replace intimacy with only implication.
+- Keep consent and character dynamics consistent with the ledger and style rules.
+- Keep it explicit through concrete physical action and dialogue beats, not abstract summary.
+"""
+
     builder.add_task(
         f"""Generate the next 600–1200 words of this scene.
 
@@ -322,6 +373,7 @@ REQUIREMENTS:
 - Obey all Hard Rules strictly.
 - Respect Continuity Ledger absolutely.
 - Continue seamlessly from the seed.
+- Treat the seed text as fixed context. Do NOT rewrite, paraphrase, or revise the seed; continue AFTER it.
 - Physical action carries the scene. Chain actions with compound 'and' sentences for momentum.
 - Specific concrete details: name the object, the body part, the exact position.
 - Brief POV reactions in character voice are good. One sentence max. Vary the phrasing — never repeat the same reaction across scenes. Examples: "That was a problem." / "He hadn't expected that." / "Fuck." / "So she'd noticed."
@@ -331,6 +383,7 @@ REQUIREMENTS:
 - Do NOT pad with description. Jump to the next action.
 - Russian characters always use Да/Нет, never Yes/No. Occasional Russian phrases.
 
+{intimacy_block}
 Output clean prose. Nothing else."""
     )
     return builder.build_split()
@@ -423,6 +476,7 @@ def build_revise_prompt(
     ledger: ContinuityLedger,
     rules: StyleRules,
     world_bible: str = "",
+    corrections: str = "",
 ) -> str:
     """Build a prompt for the revise pass."""
     builder = PromptBuilder()
@@ -444,6 +498,8 @@ CRITICAL:
     builder.add_style_rules(rules)
     if world_bible:
         builder.add_world_bible(world_bible)
+    if corrections:
+        builder.add_corrections(corrections)
 
     violations_text = "## VIOLATIONS TO FIX:\n\n"
 
