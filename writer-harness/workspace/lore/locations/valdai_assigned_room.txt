@@ -1,0 +1,15 @@
+Assigned Room — Valdai
+
+A private suite prepared for extended stays.
+
+Design intent: comfortable enough to reduce resistance, neutral enough to prevent attachment.
+
+Features:
+- High-quality bed
+- Writing desk
+- Armchair
+- Private bathroom
+- Controlled climate
+- Minimal decoration
+- No visible security equipment
+- No windows overlooking sensitive areas

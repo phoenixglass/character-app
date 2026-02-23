@@ -1,0 +1,269 @@
+location_rules:
+  version: 1
+  purpose: "Operational topology for location realism, access control, and movement continuity."
+
+  access_tiers:
+    tier_1_core_power_sites:
+      - site: "Valdai Residence (Valdai Hills)"
+        mood: "insulated, contemplative, strategic quiet"
+        purpose: "off-script decisions, psychological operations, controlled meetings"
+        key_rooms:
+          - "Continuity Office"
+          - "Calibration Suite"
+          - "Guest Suite"
+          - "Private Reception Suite"
+        presence:
+          core:
+            - "Putin"
+            - "Patrushev"
+          conditional:
+            - "Bortnikov"
+            - "Shoigu"
+          never:
+            - "Lavrov"
+            - "Medvedev"
+            - "Journalists"
+            - "Oligarchs"
+            - "Romantic partners"
+
+      - site: "Novo-Ogaryovo Residence"
+        mood: "controlled domesticity, operational nerve center"
+        purpose: "day-to-day governance and internal planning"
+        key_rooms:
+          - "Continuity Office"
+          - "Situation Room"
+          - "Briefing Chamber"
+          - "Private Study"
+        presence:
+          core:
+            - "Putin"
+            - "Patrushev"
+            - "Bortnikov"
+            - "Shoigu"
+            - "Kiriyenko"
+          conditional:
+            - "Lavrov"
+          rare:
+            - "Medvedev"
+
+      - site: "Bocharov Ruchey (Sochi)"
+        mood: "controlled leisure, maritime security"
+        purpose: "warm-weather operations and informal summits"
+        key_rooms:
+          - "Continuity Office"
+          - "Sea Terrace Meeting Area"
+          - "Private Bedroom Suite"
+        presence:
+          core:
+            - "Putin"
+            - "Security chiefs"
+          conditional:
+            - "Inner circle"
+          rare:
+            - "Foreign leaders"
+          never:
+            - "Unvetted personnel"
+            - "Unsupervised foreign officials"
+
+      - site: "Grand Kremlin Palace (Moscow)"
+        mood: "imperial performance"
+        purpose: "state optics, rituals, and official diplomacy"
+        key_rooms:
+          - "St. George Hall"
+          - "Audience Chambers"
+        presence:
+          core:
+            - "Putin"
+            - "Lavrov"
+            - "Foreign heads of state"
+          conditional:
+            - "Shoigu"
+            - "Patrushev"
+          never:
+            - "Covert detainees"
+            - "Sensitive interrogation subjects"
+
+    tier_2_security_and_intelligence:
+      - site: "FSB Headquarters (Lubyanka)"
+        mood: "bureaucratic gravity"
+        purpose: "intelligence command and analysis"
+        presence:
+          core:
+            - "Bortnikov"
+            - "Senior FSB leadership"
+            - "Analysts"
+          rare:
+            - "Putin (symbolic visits only)"
+          never:
+            - "Uncleared civilians"
+
+      - site: "Dresden KGB Residence (historical)"
+        mood: "abandonment memory"
+        purpose: "historical resonance only"
+        usage_rule: "Backstory context only; not a present-day operational setting."
+
+    tier_3_personal_history:
+      - site: "St. Petersburg"
+        purpose: "origin context, psychological grounding"
+        sub_locations:
+          - "Baskov Lane Courtyard"
+          - "Yubileyny Sports Palace"
+        usage_rule: "Historical framing preferred over current operational scenes."
+
+    tier_4_symbolic_or_mythic_retreats:
+      - site: "Gelendzhik Palace (alleged)"
+        mood: "excess hidden behind secrecy"
+        usage_rule: "Use when narrative requires mythic power imagery."
+      - site: "Altai Mountains Retreat"
+        mood: "elemental reset"
+        usage_rule: "Recalibration periods and isolation beats."
+      - site: "Black Sea Dachas"
+        mood: "invisible perimeter leisure"
+        usage_rule: "Private meetings and deniable movement."
+
+    tier_5_story_specific_operational:
+      - site: "Valdai Hills (region)"
+      - site: "Moscow (citywide)"
+      - site: "Norwalk, Connecticut"
+        mood: "normal life rupture point"
+        presence:
+          core:
+            - "Phoenix and family context"
+          never:
+            - "Overt Russian official presence"
+
+  room_logic:
+    continuity_office:
+      present:
+        - "Putin"
+        - "Up to one trusted advisor"
+      never:
+        - "Large groups"
+        - "Unvetted staff"
+      purpose: "decision isolation and psychological control"
+
+    calibration_suite:
+      present:
+        - "Subject"
+        - "Interrogator"
+        - "Observers via surveillance"
+      never:
+        - "Diplomatic delegations"
+        - "Large leadership groups"
+
+    guest_suite:
+      present:
+        - "High-value detainee framed as guest"
+      conditional:
+        - "Putin for controlled direct encounter"
+
+    private_reception_suite:
+      purpose:
+        - "compliance testing"
+        - "negotiation"
+        - "psychological destabilization"
+      note: "Transition zone between overt control and informal proximity."
+
+  movement_map:
+    core_routes:
+      - from: "Valdai"
+        to: "Novo-Ogaryovo"
+        mode:
+          - "helicopter"
+          - "secure motorcade"
+        approx_time: "about 1 hour by air"
+      - from: "Novo-Ogaryovo"
+        to: "Kremlin"
+        mode:
+          - "motorcade"
+        approx_time: "about 45 minutes"
+      - from: "Moscow"
+        to: "Sochi"
+        mode:
+          - "presidential aircraft"
+        approx_time: "about 2 hours"
+      - from: "United States"
+        to: "Russia"
+        mode:
+          - "multi-leg covert transport"
+        required_steps:
+          - "local capture"
+          - "military or charter aircraft"
+          - "entry via secure airbase"
+          - "helicopter transfer to residence"
+        forbidden_shortcuts:
+          - "direct palace arrival"
+
+    movement_rules:
+      - "Leaders do not travel without explicit purpose."
+      - "Private sites require layered access, not direct entry."
+      - "Location changes must align with behavior mode changes."
+
+  behavior_modes_by_site:
+    valdai: "psychological"
+    novo_ogaryovo: "operational"
+    kremlin: "theatrical"
+    sochi: "relaxed_but_controlled"
+
+  hard_presence_exclusions:
+    - "Foreign officials in Valdai private interrogation zones"
+    - "Media near continuity offices"
+    - "Oligarchs in intelligence spaces"
+    - "Military personnel in calibration suites"
+    - "Romantic partners in active operational areas"
+
+  intimacy_location_logic:
+    tier_impossible:
+      - "Kremlin"
+      - "Lubyanka"
+      - "high-density public official residences"
+    tier_extremely_unlikely:
+      - "Novo-Ogaryovo (unless explicit lockdown and narrative justification)"
+    tier_plausible_but_charged:
+      - "Private Reception Suite"
+      - "Guest Suite"
+    tier_optimal:
+      - "Private residential wing at Valdai or Sochi"
+      - "Secure dacha structures"
+      - "Outdoor controlled zones inside secured perimeter"
+    trigger_conditions_required:
+      - "mutual fixation established"
+      - "physical proximity authorized"
+      - "surveillance constraints intentionally adjusted"
+      - "stakes explicitly understood by both parties"
+
+  escalation_ladder:
+    - stage: 0
+      label: "target_acquisition"
+      core_state: "asymmetry only"
+      disallow:
+        - "direct contact"
+        - "physical proximity"
+        - "explicit emotional language"
+    - stage: 1
+      label: "controlled_observation"
+      core_state: "behavior under constraint"
+    - stage: 2
+      label: "indirect_contact"
+      core_state: "signals without face-to-face interaction"
+    - stage: 3
+      label: "controlled_interaction"
+      core_state: "formal testing conversation"
+    - stage: 4
+      label: "psychological_destabilization"
+      core_state: "mutual unpredictability emerges"
+    - stage: 5
+      label: "privileged_access"
+      core_state: "inside perimeter access"
+    - stage: 6
+      label: "mutual_curiosity"
+      core_state: "control shifts toward fascination"
+    - stage: 7
+      label: "control_breach"
+      core_state: "chosen risk and protocol deviation"
+    - stage: 8
+      label: "intimacy_event"
+      core_state: "irreversible vulnerability event"
+    - stage: 9
+      label: "aftermath"
+      core_state: "system attempts control restoration"

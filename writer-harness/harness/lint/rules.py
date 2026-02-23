@@ -7,17 +7,31 @@ from harness.models import StyleRules, BannedPhrases
 _DEDICATED_YAMLS = {"state.yaml", "style_rules.yaml", "banned_phrases.yaml"}
 
 
-def load_world_bible(workspace_root: Path) -> str:
-    """Load all world-building YAMLs (everything except state/style/banned)."""
+def load_world_bible(
+    workspace_root: Path,
+    max_total_chars: int = 8000,
+    max_chars_per_file: int = 1200,
+) -> str:
+    """Load world-building YAMLs with size caps to avoid oversized prompts."""
     blocks: List[str] = []
+    used = 0
     for path in sorted(workspace_root.glob("*.yaml")):
         if path.name in _DEDICATED_YAMLS:
             continue
         with open(path, "r", encoding="utf-8") as f:
             content = f.read().strip()
         if content:
+            if len(content) > max_chars_per_file:
+                content = content[:max_chars_per_file].rstrip() + "\n... [truncated]"
             label = path.stem.replace("_", " ").title()
-            blocks.append(f"### {label}\n```yaml\n{content}\n```")
+            block = f"### {label}\n```yaml\n{content}\n```"
+            if used + len(block) > max_total_chars:
+                remaining = max_total_chars - used
+                if remaining > 200:
+                    blocks.append(block[:remaining].rstrip() + "\n... [truncated]")
+                break
+            blocks.append(block)
+            used += len(block)
     return "\n\n".join(blocks)
 
 
@@ -26,7 +40,7 @@ def load_style_rules(path: Path) -> StyleRules:
     if not path.exists():
         return StyleRules()
 
-    with open(path, "r") as f:
+    with open(path, "r", encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
 
     return StyleRules(
@@ -41,7 +55,7 @@ def load_banned_phrases(path: Path) -> BannedPhrases:
     if not path.exists():
         return BannedPhrases(banned_regex=[], warn_regex=[])
 
-    with open(path, "r") as f:
+    with open(path, "r", encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
 
     return BannedPhrases(

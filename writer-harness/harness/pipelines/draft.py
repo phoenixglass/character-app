@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import yaml
 
 import harness.config as _cfg
@@ -9,7 +10,49 @@ from harness.lore.retrieve import retrieve_lore, extract_keywords
 from harness.lint.rules import load_style_rules, load_banned_phrases, load_world_bible
 from harness.lint.style import lint_style
 from harness.lint.continuity import lint_continuity
-from harness.feedback import load_recent_corrections, format_corrections_for_prompt
+from harness.feedback import (
+    load_recent_corrections,
+    format_corrections_for_prompt,
+    load_recent_memory_notes,
+    format_memory_notes_for_prompt,
+    load_recent_scene_examples,
+    format_scene_examples_for_prompt,
+)
+
+
+def _load_recent_scene_context(
+    workspace_root: Path,
+    limit: int = 3,
+    max_chars_per_scene: int = 1200,
+    exclude_scene_stem: str | None = None,
+) -> list[str]:
+    """Load short snippets from recent scene outputs for continuity memory."""
+    output_dir = workspace_root / "outputs"
+    if not output_dir.exists():
+        return []
+
+    files = [p for p in output_dir.glob("*.md") if p.is_file()]
+    files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+
+    snippets: list[str] = []
+    for p in files:
+        stem = p.stem
+        if exclude_scene_stem and stem.startswith(exclude_scene_stem):
+            continue
+        if not any(tag in stem for tag in ("_revised", "_draft", "_edited", "_summary")):
+            continue
+
+        text = p.read_text(encoding="utf-8", errors="replace").strip()
+        if not text:
+            continue
+
+        # Keep the tail to preserve the latest continuity facts.
+        tail = text[-max_chars_per_scene:]
+        snippets.append(f"**recent_scene::{stem}**\n{tail}")
+        if len(snippets) >= limit:
+            break
+
+    return snippets
 
 
 def load_continuity_ledger(state_path: Path) -> ContinuityLedger:
@@ -23,7 +66,7 @@ def load_continuity_ledger(state_path: Path) -> ContinuityLedger:
             who_present=[],
         )
 
-    with open(state_path, "r") as f:
+    with open(state_path, "r", encoding="utf-8", errors="replace") as f:
         data = yaml.safe_load(f) or {}
 
     if not data:
@@ -45,9 +88,19 @@ def extract_seed_text(scene_content: str) -> str:
     returning everything after them as the seed text.  Works with any
     heading (not just ``# Scene NNNN``).
     """
-    lines = scene_content.split('\n')
+    text = scene_content.strip()
+
+    # Remove one or more leading HTML comments (e.g., CURRENT STATE snapshots).
+    while True:
+        m = re.match(r"^\s*<!--.*?-->\s*", text, flags=re.DOTALL)
+        if not m:
+            break
+        text = text[m.end():]
+
+    lines = text.split('\n')
     seed_start = 0
 
+    # If we find a markdown heading, seed starts after it.
     for i, line in enumerate(lines):
         if line.startswith('# '):
             seed_start = i + 1
@@ -63,7 +116,7 @@ def draft_scene(
     use_lore: bool = True,
 ) -> dict:
     """Generate a draft of a scene."""
-    with open(scene_path, "r") as f:
+    with open(scene_path, "r", encoding="utf-8", errors="replace") as f:
         scene_content = f.read()
 
     seed_text = extract_seed_text(scene_content)
@@ -84,13 +137,31 @@ def draft_scene(
         keywords = extract_keywords(seed_text + " " + ledger.location_current)
         lore_dir = workspace_root / "lore"
         lore_snippets = retrieve_lore(keywords, lore_dir, top_k=lore_k)
+    recent_scene_snippets = _load_recent_scene_context(
+        workspace_root,
+        limit=3,
+        max_chars_per_scene=1200,
+        exclude_scene_stem=scene_path.stem,
+    )
+    lore_snippets = recent_scene_snippets + lore_snippets
+
+    corrections_text = format_corrections_for_prompt(
+        load_recent_corrections(workspace_root)
+    )
+    memory_notes_text = format_memory_notes_for_prompt(
+        load_recent_memory_notes(workspace_root)
+    )
+    scene_examples_text = format_scene_examples_for_prompt(
+        load_recent_scene_examples(workspace_root)
+    )
+    guidance_text = "\n\n".join(
+        part for part in (corrections_text, memory_notes_text, scene_examples_text) if part
+    )
 
     system_msg, user_msg = build_draft_prompt(
         ledger, rules, seed_text, lore_snippets,
         world_bible=world_bible,
-        corrections=format_corrections_for_prompt(
-            load_recent_corrections(workspace_root)
-        ),
+        corrections=guidance_text,
     )
 
     _cfg.settings.validate_provider()
@@ -155,15 +226,32 @@ def draft_summary(
         keywords = extract_keywords(beats + " " + ledger.location_current)
         lore_dir = workspace_root / "lore"
         lore_snippets = retrieve_lore(keywords, lore_dir, top_k=lore_k)
+    recent_scene_snippets = _load_recent_scene_context(
+        workspace_root,
+        limit=3,
+        max_chars_per_scene=1200,
+    )
+    lore_snippets = recent_scene_snippets + lore_snippets
+
+    corrections_text = format_corrections_for_prompt(
+        load_recent_corrections(workspace_root)
+    )
+    memory_notes_text = format_memory_notes_for_prompt(
+        load_recent_memory_notes(workspace_root)
+    )
+    scene_examples_text = format_scene_examples_for_prompt(
+        load_recent_scene_examples(workspace_root)
+    )
+    guidance_text = "\n\n".join(
+        part for part in (corrections_text, memory_notes_text, scene_examples_text) if part
+    )
 
     system_msg, user_msg = build_summary_prompt(
         ledger, rules, beats, lore_snippets,
         start_location=start_location,
         end_location=end_location,
         world_bible=world_bible,
-        corrections=format_corrections_for_prompt(
-            load_recent_corrections(workspace_root)
-        ),
+        corrections=guidance_text,
     )
 
     _cfg.settings.validate_provider()

@@ -1,0 +1,11 @@
+NIGHT ROOM (SLEEP MODE VARIANT)
+
+Lighting dims automatically at predetermined intervals. The simulated daylight panel shifts to a low amber tone before going dark.
+
+Soundproofing intensifies at night, creating near-total silence except for the faint ventilation system.
+
+Temperature drops slightly after lights-out, encouraging sleep.
+
+Door remains locked from the outside but can be opened from within only after authorization. No visible locking mechanism.
+
+A low-level floor light activates automatically if she gets out of bed, preventing complete darkness.
