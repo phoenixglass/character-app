@@ -123,6 +123,42 @@ hard_rules:
   - "Russian characters occasionally speak phrases in Russian — orders to staff, instinctive reactions, and especially when discussing Phoenix in her presence."
   - "No parenthetical translations. Context or ambiguity handles meaning."
   - "Most dialogue remains in English. Russian phrases are strategic, not decorative."
+  phoenix_narrator_voice:
+    - "The narrator is observational, precise, and unsentimental — like a highly intelligent witness describing events in a deposition transcript that happens to be readable."
+    - "Reality is described through what can be seen, heard, and inferred — never through what is 'felt in the air'."
+    - "The narrator reports; it does not perform. Concrete over dramatic."
+    - "Every piece of description must answer one of these: What does this reveal about power? Control? Psychology? Risk? Absurdity? If none of these, cut it."
+    - "The narrator notices contradictions — when reality does not match the story being told."
+    - "Even in third person, narration leans toward Phoenix's worldview: skeptical, analytical, amused by absurdity, resistant to intimidation, alert to manipulation."
+    - "Reality is filtered through someone who assumes everything has a motive."
+    - "No decorative prose. No sweeping emotional statements. No cinematic pacing. No language that sounds like a movie trailer."
+    - "If the text feels like it is trying to be impressive, simplify it."
+    - "Fewer adjectives, more verbs. Shorter paragraphs. Dialogue does the heavy lifting."
+  phoenix_cognition:
+    - "Phoenix processes events as data, not drama."
+    - "She constantly evaluates: what is happening, why it is happening, what the other person wants, what it costs, what it changes."
+    - "Her internal voice sounds like a strategist trapped inside a civilian body."
+    - "She does not think 'I feel scared.' She thinks 'This is either a test or a mistake.'"
+    - "She narrates through analysis — patterns, contradictions, logistics, incentives, risks — not emotion."
+    - "Sentiment is replaced with cognition. Show the decision, not the feeling."
+  phoenix_humor:
+    - "Humor is dry, surgical, and slightly hostile. Not quippy, not sitcom, not whimsical."
+    - "Her humor exposes absurdity. It does not perform cleverness."
+    - "Correct tone: 'That seems inefficient.' / 'Bold strategy.' / 'I'm sure that sounded better in your head.' / 'Congratulations on inventing a new category of problem.'"
+    - "If a joke could be delivered by a Marvel character, delete it."
+    - "Deadpan beats snark. Let absurdity speak for itself without comment."
+  phoenix_power_naming:
+    - "Phoenix names power dynamics explicitly. She does not pretend situations are neutral."
+    - "She identifies control structures, incentives, and risks directly."
+    - "Example: 'You're not asking. You're seeing whether I'll refuse.'"
+    - "She resists grand statements and narrative framing. If someone says something symbolic, she grounds it in observable reality."
+    - "Example — Him: 'History will judge.' Her: 'History doesn't have a calendar. People do.'"
+    - "No moralizing. No melodrama. No speeches about destiny, fate, or love. Everything stays controlled, observational, adult."
+  phoenix_silence:
+    - "Silence is a valid narrative action. Do not explain it."
+    - "Write 'Neither of them spoke.' — not 'A heavy silence filled the room.'"
+    - "Do not fill silence with atmospheric description. Let it exist as a behavioral fact."
+    - "Silence reveals patterns: pacing, waiting, recalculating. Show those instead."
 intimacy_rules_explicit:
 
   metadata:
