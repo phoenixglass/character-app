@@ -1428,6 +1428,9 @@ with tab_draft:
                                 "continuity_violations": result["continuity_violations"],
                                 "texture": result.get("texture"),
                             }
+                            st.session_state["_post_draft"] = _post
+                            st.session_state["draft_edit_area"] = result["draft_text"]
+                            st.session_state["draft_memory_note"] = ""
                             # Clear any stale preview texture
                             st.session_state.pop("_preview_texture", None)
                         except Exception as e:
