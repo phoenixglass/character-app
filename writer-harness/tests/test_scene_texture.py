@@ -684,3 +684,111 @@ class TestPipelineIntegration:
         # The repair pass should have been triggered
         assert call_count[0] >= 2, "Repair loop was not triggered for missing texture"
         assert "draft_text" in result
+
+
+# ── Entropy governor / environmental plausibility filter ───────────────────
+
+class TestEntropyGovernor:
+    def test_low_entropy_profile_rejects_failure_details(self):
+        location_yaml = {
+            "environment_control": {
+                "cleanliness": 0.95,
+                "maintenance_level": 0.98,
+                "unpredictability": 0.05,
+                "access_control": 0.99,
+                "personalization": 0.60,
+            },
+            "owner_tolerance": {
+                "imperfection_tolerance": 0.02,
+                "noise_tolerance": 0.05,
+                "intrusion_tolerance": 0.01,
+            },
+        }
+
+        t = generate_scene_texture(
+            scene_id="entropy_suite_1",
+            room_id="Private Reception Suite",
+            time_of_day="night",
+            site_type="security_institution",
+            location_yaml=location_yaml,
+            policy=TexturePolicy(texture_strength=2, surprise_budget=10),
+        )
+
+        all_text = " ".join(
+            t.ambient_sounds
+            + t.minor_objects
+            + [t.lighting_quirk, t.smell_or_air, t.micro_event, t.irrelevant_detail]
+        ).lower()
+        forbidden_markers = [
+            "flicker",
+            "buzz",
+            "moth",
+            "water stain",
+            "housekeeping",
+            "wobbl",
+            "mismatched",
+            "burned out",
+        ]
+        assert not any(m in all_text for m in forbidden_markers)
+
+    def test_low_entropy_profile_can_fallback_to_controlled_replacement(self):
+        location_yaml = {
+            "environment_control": {
+                "cleanliness": 0.99,
+                "maintenance_level": 0.99,
+                "unpredictability": 0.01,
+                "access_control": 0.99,
+                "personalization": 0.40,
+            },
+            "owner_tolerance": {
+                "imperfection_tolerance": 0.0,
+                "noise_tolerance": 0.0,
+                "intrusion_tolerance": 0.0,
+            },
+            "texture_pools": {
+                "ambient_sounds": ["a car alarm activating briefly outside and stopping"],
+                "lighting_quirks": ["one ceiling fixture flickering every few minutes"],
+            },
+        }
+
+        t = generate_scene_texture(
+            scene_id="entropy_suite_2",
+            room_id="Private Reception Suite",
+            time_of_day="night",
+            site_type="security_institution",
+            location_yaml=location_yaml,
+            policy=TexturePolicy(texture_strength=2),
+        )
+
+        assert all("car alarm" not in s.lower() for s in t.ambient_sounds)
+        assert "flicker" not in t.lighting_quirk.lower()
+
+    def test_high_entropy_profile_does_not_apply_filter(self):
+        location_yaml = {
+            "environment_control": {
+                "cleanliness": 0.45,
+                "maintenance_level": 0.40,
+                "unpredictability": 0.70,
+                "access_control": 0.40,
+                "personalization": 0.60,
+            },
+            "owner_tolerance": {
+                "imperfection_tolerance": 0.80,
+                "noise_tolerance": 0.80,
+                "intrusion_tolerance": 0.80,
+            },
+            "texture_pools": {
+                "lighting_quirks": ["one ceiling fixture flickering every few minutes"],
+            },
+        }
+
+        t = generate_scene_texture(
+            scene_id="entropy_suite_3",
+            room_id="Holding Room",
+            time_of_day="morning",
+            site_type="security_institution",
+            location_yaml=location_yaml,
+            policy=TexturePolicy(texture_strength=2),
+        )
+
+        assert "flicker" in t.lighting_quirk.lower()
