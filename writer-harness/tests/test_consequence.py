@@ -616,10 +616,13 @@ class TestDraftSceneIntegration:
         draft_scene(scene_path, workspace_root=workspace, use_lore=False, use_consequence_engine=True)
 
         # Check the system message sent to the provider contains constraint text
-        call_args = mock_provider.generate.call_args
-        # system kwarg contains the binding constraints
-        system_msg = call_args[1].get("system", "") or call_args[0][0]
-        assert "TRAJECTORY CONSTRAINTS" in system_msg or "defiant" in system_msg.lower()
+        systems = []
+        for call in mock_provider.generate.call_args_list:
+            kwargs = call.kwargs if hasattr(call, "kwargs") else call[1]
+            args = call.args if hasattr(call, "args") else call[0]
+            systems.append(kwargs.get("system", "") or (args[0] if args else ""))
+        joined = "\n".join(systems)
+        assert "TRAJECTORY CONSTRAINTS" in joined or "defiant" in joined.lower()
 
 
 # ---------------------------------------------------------------------------
@@ -764,3 +767,109 @@ class TestMisreadConstraintInjection:
         constraints = compile_behavior_constraints(state)
 
         assert any("Exactly one small, in-the-moment misread" in b for b in constraints.required_beats)
+
+# ---------------------------------------------------------------------------
+# 8. Counterfactual engine tests
+# ---------------------------------------------------------------------------
+
+from harness.consequence.models import DecisionRecord, CounterfactualRecord, AlternativePath
+from harness.consequence.counterfactual_select import select_fork_decisions
+from harness.consequence.counterfactual_generate import generate_counterfactuals
+from harness.consequence.counterfactual_activate import (
+    update_counterfactual_pressure,
+    select_counterfactual_intrusions,
+)
+from harness.consequence.counterfactual_inject import compile_counterfactual_beats
+
+
+class TestCounterfactualEngine:
+
+    def test_fork_decision_creates_counterfactual_record(self):
+        state = TrajectoryState()
+        decision = DecisionRecord(
+            decision_id="d1",
+            scene_id="s10",
+            owner="phoenix",
+            decision_summary="She disclosed partial truth.",
+            cost_item_magnitude=0.2,
+        )
+        forks = select_fork_decisions([decision])
+        assert len(forks) == 1
+        cf = generate_counterfactuals(forks[0], state, {"room_id": "interview room"})
+        assert isinstance(cf, CounterfactualRecord)
+        assert 1 <= len(cf.alternatives) <= 3
+
+    def test_trigger_cue_activates_intensity(self):
+        state = TrajectoryState()
+        cf = CounterfactualRecord(
+            cf_id="cf_1",
+            created_scene_id="s1",
+            owner="him",
+            decision_id="d1",
+            decision_summary="He waived a check.",
+            alternatives=[
+                AlternativePath(
+                    alt_id="a1",
+                    alt_action="Run full verification first.",
+                    predicted_immediate_outcome="Delay.",
+                    predicted_long_term_outcome="Higher certainty.",
+                    risk_delta=-0.2,
+                    leverage_delta=0.1,
+                    plausibility=0.8,
+                    why_not_chosen="Urgency.",
+                )
+            ],
+            imagined_best_case="Lower risk.",
+            imagined_worst_case="Compromise.",
+            residue_type="paranoia",
+            residue_intensity=0.5,
+            trigger_cues=["protocol chamber"],
+        )
+        state.counterfactuals = [cf]
+        update_counterfactual_pressure(state, {"location_current": "Protocol Chamber", "scene_id": "s2"})
+        assert state.counterfactuals[0].status == "active"
+        assert state.counterfactuals[0].residue_intensity > 0.5
+
+    def test_active_counterfactual_injects_behavioral_beat(self):
+        state = TrajectoryState()
+        state.cfe_policy.min_intensity_to_intrude = 0.4
+        cf = CounterfactualRecord(
+            cf_id="cf_2",
+            created_scene_id="s2",
+            owner="phoenix",
+            decision_id="d2",
+            decision_summary="She stayed silent.",
+            alternatives=[],
+            imagined_best_case="Would have been cleaner.",
+            imagined_worst_case="Would have blown up.",
+            residue_type="regret",
+            residue_intensity=0.8,
+            trigger_cues=["silence"],
+            status="active",
+        )
+        state.counterfactuals = [cf]
+        selected = select_counterfactual_intrusions(state, {}, state.cfe_policy)
+        beats = compile_counterfactual_beats(state, selected)
+        assert any("hesitation" in b.lower() or "deflection" in b.lower() for b in beats.required_beats)
+
+    def test_resolution_reduces_indexes(self):
+        state = TrajectoryState()
+        state.counterfactuals = [
+            CounterfactualRecord(
+                cf_id="cf_3",
+                created_scene_id="s3",
+                owner="phoenix",
+                decision_id="d3",
+                decision_summary="She withheld.",
+                alternatives=[],
+                imagined_best_case="Better trust.",
+                imagined_worst_case="Exposure.",
+                residue_type="regret",
+                residue_intensity=0.9,
+                status="resolved",
+                trigger_cues=["hall"],
+            )
+        ]
+        update_counterfactual_pressure(state, {"location_current": "hall"})
+        assert state.regret_index_phoenix == pytest.approx(0.0)
+        assert state.paranoia_index_phoenix == pytest.approx(0.0)

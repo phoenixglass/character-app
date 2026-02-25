@@ -38,6 +38,15 @@ from harness.consequence import (
     detect_irreversible_change,
 )
 
+from harness.consequence import (
+    load_trajectory_state,
+    save_trajectory_state,
+    extract_outcomes,
+    apply_consequences,
+    compile_behavior_constraints,
+    detect_irreversible_change,
+)
+
 
 def _load_recent_scene_context(
     workspace_root: Path,
@@ -151,6 +160,9 @@ def draft_scene(
     texture_policy:
         Controls the Imagination Layer.  Pass ``TexturePolicy(texture_strength=0)``
         to disable, or ``None`` to use default (strength 2).
+    use_consequence_engine:
+        If True, loads trajectory state, injects constraints pre-draft, and
+        applies post-draft updates (including counterfactual generation).
     """
     with open(scene_path, "r", encoding="utf-8", errors="replace") as f:
         scene_content = f.read()
@@ -234,6 +246,21 @@ def draft_scene(
         traj_state = load_trajectory_state(workspace_root)
         traj_state, _ = activate_counterfactual_intrusions(traj_state)
         behavior_constraints = compile_behavior_constraints(traj_state)
+    # Consequence engine (pre-draft constraint injection)                   #
+    # ------------------------------------------------------------------ #
+    behavior_constraints = None
+    trajectory_state = None
+    if use_consequence_engine:
+        trajectory_state = load_trajectory_state(workspace_root)
+        behavior_constraints = compile_behavior_constraints(
+            trajectory_state,
+            scene_context={
+                "scene_id": scene_path.stem,
+                "location_current": ledger.location_current,
+                "seed_text": seed_text,
+                "room_id": ledger.location_current,
+            },
+        )
 
     # ------------------------------------------------------------------ #
     # Prompt assembly (texture injected here)                              #
@@ -302,6 +329,31 @@ def draft_scene(
         mem = TextureMemory(workspace_root)
         mem.record_texture(texture, scene_path.stem)
         mem.save()
+
+    consequence_result = None
+    if use_consequence_engine:
+        if trajectory_state is None:
+            trajectory_state = load_trajectory_state(workspace_root)
+        state_before = trajectory_state.model_copy(deep=True)
+        outcome_signals = extract_outcomes(draft_text)
+        updated_state, changelog = apply_consequences(
+            trajectory_state,
+            outcome_signals,
+            scene_label=scene_path.stem,
+        )
+        save_trajectory_state(updated_state, workspace_root)
+        gate_report = detect_irreversible_change(
+            draft_text,
+            state_before,
+            updated_state,
+            outcome_signals,
+        )
+        consequence_result = {
+            "trajectory_state": updated_state,
+            "outcome_signals": outcome_signals,
+            "changelog": changelog,
+            "gate_report": gate_report,
+        }
 
     result = {
         "draft_text": draft_text,
