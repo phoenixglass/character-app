@@ -118,6 +118,37 @@ class PromptBuilder:
             self.sections["CORRECTIONS"] = text
         return self
 
+    def add_behavior_constraints(
+        self,
+        behavior_constraints: "BehaviorConstraints",
+    ) -> "PromptBuilder":
+        """Add trajectory-derived behavioral constraints for the next scene."""
+        if not behavior_constraints or behavior_constraints.is_empty():
+            return self
+
+        lines = ["## TRAJECTORY CONSTRAINTS (MANDATORY):"]
+
+        if behavior_constraints.required_beats:
+            lines.append("\nRequired beats:")
+            for beat in behavior_constraints.required_beats:
+                lines.append(f"- {beat}")
+
+        if behavior_constraints.forbidden_beats:
+            lines.append("\nForbidden beats:")
+            for beat in behavior_constraints.forbidden_beats:
+                lines.append(f"- {beat}")
+
+        if behavior_constraints.tone_modifiers:
+            lines.append("\nTone modifiers:")
+            for modifier in behavior_constraints.tone_modifiers:
+                lines.append(f"- {modifier}")
+
+        if behavior_constraints.raw_rationale:
+            lines.append(f"\nRationale:\n- {behavior_constraints.raw_rationale}")
+
+        self.sections["TRAJECTORY_CONSTRAINTS"] = "\n".join(lines)
+        return self
+
     def add_scene_texture(self, texture: "SceneTexture") -> "PromptBuilder":
         """Add generated scene texture that MUST appear in the prose."""
         if texture is None:
@@ -259,6 +290,7 @@ def build_draft_prompt(
     lore_snippets: Optional[List[str]] = None,
     world_bible: str = "",
     corrections: str = "",
+    behavior_constraints: Optional["BehaviorConstraints"] = None,
     texture=None,
     texture_policy: Optional[TexturePolicy] = None,
 ) -> str:
