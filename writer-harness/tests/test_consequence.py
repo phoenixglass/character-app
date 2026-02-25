@@ -663,3 +663,104 @@ class TestModelValidation:
         state.add_thread("some thread")
         state.add_thread("some thread")
         assert state.unresolved_threads.count("some thread") == 1
+
+from harness.consequence.counterfactual_activate import (
+    CFEPolicy,
+    activate_counterfactual_intrusions,
+)
+from harness.consequence.misread_validate import validate_misread
+from harness.consequence.models import CounterfactualRecord, RequiredMisread
+
+
+class TestCounterfactualActivation:
+
+    def test_activation_sets_perception_bias_slot_from_stored_bias(self):
+        state = TrajectoryState()
+        state.counterfactuals = [
+            CounterfactualRecord(
+                cf_id="cf-1",
+                owner="phoenix",
+                residue_type="paranoia",
+                residue_intensity=0.72,
+                perception_bias="threat_overread",
+            )
+        ]
+
+        updated, contract = activate_counterfactual_intrusions(state, CFEPolicy())
+
+        assert updated.perception_bias_active.phoenix.bias == "threat_overread"
+        assert updated.perception_bias_active.phoenix.source_cf_id == "cf-1"
+        assert contract.required_misread is not None
+        assert contract.required_misread.owner == "phoenix"
+
+    def test_activation_derives_bias_from_residue_mapping(self):
+        state = TrajectoryState()
+        state.counterfactuals = [
+            CounterfactualRecord(
+                cf_id="cf-2",
+                owner="him",
+                residue_type="relief",
+                residue_intensity=0.8,
+            )
+        ]
+
+        updated, contract = activate_counterfactual_intrusions(state)
+
+        assert updated.perception_bias_active.him.bias == "threat_underread"
+        assert contract.required_misread is not None
+        assert contract.required_misread.bias == "threat_underread"
+
+
+class TestMisreadValidation:
+
+    def test_validate_misread_passes_with_bias_markers(self):
+        required = RequiredMisread(
+            owner="phoenix",
+            bias="attachment_minimize",
+            intensity=0.7,
+            constraint="test",
+            allowed_cues=["tone"],
+            forbid_plot_breaking=True,
+        )
+        scene = (
+            "Phoenix kept her tone flat and said it was just protocol. "
+            "The closeness was temporary, irrelevant, and she moved on."
+        )
+
+        result = validate_misread(scene, required)
+
+        assert result.passed is True
+        assert result.repair_instruction == ""
+
+    def test_validate_misread_fails_and_returns_repair_instruction(self):
+        required = RequiredMisread(
+            owner="him",
+            bias="control_overcompensate",
+            intensity=0.9,
+            constraint="test",
+            allowed_cues=["pause"],
+            forbid_plot_breaking=True,
+        )
+
+        result = validate_misread("He answered and waited.", required)
+
+        assert result.passed is False
+        assert "Insert one small misread" in result.repair_instruction
+
+
+class TestMisreadConstraintInjection:
+
+    def test_compile_constraints_includes_required_misread(self):
+        state = TrajectoryState()
+        state.required_misread_next_scene = RequiredMisread(
+            owner="phoenix",
+            bias="threat_overread",
+            intensity=0.77,
+            constraint="Owner must interpret ambiguous cue as threat.",
+            allowed_cues=["tone", "pause"],
+            forbid_plot_breaking=True,
+        )
+
+        constraints = compile_behavior_constraints(state)
+
+        assert any("Exactly one small, in-the-moment misread" in b for b in constraints.required_beats)

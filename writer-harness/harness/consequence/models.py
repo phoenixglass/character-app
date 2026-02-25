@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -152,10 +152,86 @@ class BehaviorConstraints(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Counterfactual intrusion + perception bias
+# ---------------------------------------------------------------------------
+
+PerceptionBias = Literal[
+    "threat_overread",
+    "threat_underread",
+    "attachment_minimize",
+    "control_overcompensate",
+]
+
+
+class CounterfactualRecord(BaseModel):
+    """A latent alternative-path memory that can intrude on current scenes."""
+
+    cf_id: str
+    owner: Literal["phoenix", "him"]
+    residue_type: Optional[str] = None
+    decision_type: Optional[str] = None
+    residue_intensity: float = 0.0
+    perception_bias: Optional[PerceptionBias] = None
+    misread_templates: List[str] = Field(default_factory=list)
+
+    @field_validator("residue_intensity", mode="before")
+    @classmethod
+    def clamp_residue_intensity(cls, v: float) -> float:
+        return max(0.0, min(1.0, float(v)))
+
+    @field_validator("misread_templates")
+    @classmethod
+    def limit_misread_templates(cls, v: List[str]) -> List[str]:
+        return list(v or [])[:3]
+
+
+class ActivePerceptionBias(BaseModel):
+    """Currently active bias for a character, sourced from one intrusion."""
+
+    bias: Optional[PerceptionBias] = None
+    intensity: float = 0.0
+    source_cf_id: Optional[str] = None
+
+    @field_validator("intensity", mode="before")
+    @classmethod
+    def clamp_intensity(cls, v: float) -> float:
+        return max(0.0, min(1.0, float(v)))
+
+
+class PerceptionBiasActiveState(BaseModel):
+    """Active perception-bias slots for both main characters."""
+
+    phoenix: ActivePerceptionBias = Field(default_factory=ActivePerceptionBias)
+    him: ActivePerceptionBias = Field(default_factory=ActivePerceptionBias)
+
+
+class RequiredMisread(BaseModel):
+    """One required small misread for the next scene when bias is strong enough."""
+
+    owner: Literal["phoenix", "him"]
+    bias: PerceptionBias
+    intensity: float
+    constraint: str
+    allowed_cues: List[str] = Field(default_factory=list)
+    forbid_plot_breaking: bool = True
+
+    @field_validator("intensity", mode="before")
+    @classmethod
+    def clamp_required_intensity(cls, v: float) -> float:
+        return max(0.0, min(1.0, float(v)))
+
+
+class SceneContract(BaseModel):
+    """Scene-level mandatory behavioral contract for generation/validation."""
+
+    required_misread: Optional[RequiredMisread] = None
+
+
+# ---------------------------------------------------------------------------
 # Root trajectory state
 # ---------------------------------------------------------------------------
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 
 
 class TrajectoryState(BaseModel):
@@ -171,6 +247,11 @@ class TrajectoryState(BaseModel):
     unresolved_threads: List[str] = Field(default_factory=list)
     debts: List[DebtRecord] = Field(default_factory=list)
     boundaries_crossed: List[str] = Field(default_factory=list)
+    counterfactuals: List[CounterfactualRecord] = Field(default_factory=list)
+    perception_bias_active: PerceptionBiasActiveState = Field(
+        default_factory=PerceptionBiasActiveState
+    )
+    required_misread_next_scene: Optional[RequiredMisread] = None
 
     # Rolling window size for last_scene_outcomes
     outcome_window: int = 10

@@ -17,7 +17,7 @@ from .models import TrajectoryState
 
 log = logging.getLogger(__name__)
 
-_CURRENT_SCHEMA_VERSION = 1
+_CURRENT_SCHEMA_VERSION = 2
 
 
 def _state_path(workspace_root: Path, storyline_id: str) -> Path:
@@ -118,4 +118,17 @@ def _migrate(raw: dict, from_version: int) -> dict:
         raw.setdefault("debts", [])
         raw.setdefault("boundaries_crossed", [])
         raw.setdefault("outcome_window", 10)
+
+    # Version 1 → 2: counterfactual/perception-bias support
+    if from_version < 2:
+        raw.setdefault("counterfactuals", [])
+        raw.setdefault(
+            "perception_bias_active",
+            {
+                "phoenix": {"bias": None, "intensity": 0.0, "source_cf_id": None},
+                "him": {"bias": None, "intensity": 0.0, "source_cf_id": None},
+            },
+        )
+        raw.setdefault("required_misread_next_scene", None)
+        raw["schema_version"] = 2
     return raw
