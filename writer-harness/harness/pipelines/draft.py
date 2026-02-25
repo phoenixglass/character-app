@@ -3,7 +3,7 @@ import re
 import yaml
 
 import harness.config as _cfg
-from harness.models import ContinuityLedger
+from harness.models import ContinuityLedger, TexturePolicy
 from harness.prompt_builder import build_draft_prompt, build_summary_prompt, build_revise_prompt
 from harness.providers import get_provider
 from harness.lore.retrieve import retrieve_lore, extract_keywords
@@ -17,6 +17,16 @@ from harness.feedback import (
     format_memory_notes_for_prompt,
     load_recent_scene_examples,
     format_scene_examples_for_prompt,
+)
+from harness.scene_texture import (
+    generate_scene_texture,
+    load_location_yaml,
+    infer_site_type,
+    TextureMemory,
+)
+from harness.scene_texture_validate import (
+    validate_texture,
+    check_texture_inclusion,
 )
 
 
@@ -114,8 +124,24 @@ def draft_scene(
     workspace_root: Path = _cfg.settings.workspace_root,
     lore_k: int = 8,
     use_lore: bool = True,
+    texture_policy: TexturePolicy | None = None,
 ) -> dict:
-    """Generate a draft of a scene."""
+    """Generate a draft of a scene.
+
+    Parameters
+    ----------
+    scene_path:
+        Path to the ``.md`` scene seed file.
+    workspace_root:
+        Workspace directory.
+    lore_k:
+        Number of lore snippets to retrieve.
+    use_lore:
+        Whether to run lore retrieval.
+    texture_policy:
+        Controls the Imagination Layer.  Pass ``TexturePolicy(texture_strength=0)``
+        to disable, or ``None`` to use default (strength 2).
+    """
     with open(scene_path, "r", encoding="utf-8", errors="replace") as f:
         scene_content = f.read()
 
@@ -158,10 +184,46 @@ def draft_scene(
         part for part in (corrections_text, memory_notes_text, scene_examples_text) if part
     )
 
+    # ------------------------------------------------------------------ #
+    # Imagination Layer — generate scene texture                           #
+    # ------------------------------------------------------------------ #
+    if texture_policy is None:
+        texture_policy = TexturePolicy()
+
+    texture = None
+    texture_report = None
+    if texture_policy.texture_strength > 0:
+        scene_id = scene_path.stem
+        room_id = ledger.location_current
+        time_of_day = ledger.time_of_day
+        site_type = infer_site_type(room_id)
+        location_yaml = load_location_yaml(room_id, workspace_root)
+
+        mem = TextureMemory(workspace_root)
+        texture = generate_scene_texture(
+            scene_id=scene_id,
+            room_id=room_id,
+            time_of_day=time_of_day,
+            site_type=site_type,
+            location_yaml=location_yaml,
+            policy=texture_policy,
+            texture_memory=mem,
+        )
+        texture_report = validate_texture(texture, texture_policy)
+        # If structural validation fails, downgrade to no texture rather than
+        # propagating broken data.
+        if not texture_report.passed:
+            texture = None
+
+    # ------------------------------------------------------------------ #
+    # Prompt assembly (texture injected here)                              #
+    # ------------------------------------------------------------------ #
     system_msg, user_msg = build_draft_prompt(
         ledger, rules, seed_text, lore_snippets,
         world_bible=world_bible,
         corrections=guidance_text,
+        texture=texture,
+        texture_policy=texture_policy,
     )
 
     _cfg.settings.validate_provider()
@@ -194,11 +256,85 @@ def draft_scene(
         style_violations = lint_style(draft_text, banned, scene_location=ledger.location_current)
         continuity_violations = lint_continuity(draft_text, ledger)
 
+    # ------------------------------------------------------------------ #
+    # Texture inclusion check + targeted repair loop                       #
+    # ------------------------------------------------------------------ #
+    if texture is not None and texture_policy.texture_strength > 0:
+        inclusion = check_texture_inclusion(draft_text, texture, texture_policy)
+        if not inclusion.passed:
+            # Targeted repair: inject texture block and ask for rewrite
+            # of opening + one mid-scene insertion only.
+            repair_system, repair_user = _build_texture_repair_prompt(
+                draft_text, texture, inclusion.missing_texture_items, ledger, rules,
+                world_bible=world_bible,
+            )
+            draft_text = provider.generate(
+                repair_user, max_tokens=_cfg.settings.max_tokens,
+                system=repair_system, temperature=0.55,
+            )
+            # Re-lint after repair
+            style_violations = lint_style(draft_text, banned, scene_location=ledger.location_current)
+            continuity_violations = lint_continuity(draft_text, ledger)
+
+        # Persist texture to memory on success
+        mem = TextureMemory(workspace_root)
+        mem.record_texture(texture, scene_path.stem)
+        mem.save()
+
     return {
         "draft_text": draft_text,
         "style_violations": style_violations,
         "continuity_violations": continuity_violations,
+        "texture": texture,
     }
+
+
+def _build_texture_repair_prompt(
+    draft_text: str,
+    texture,
+    missing_items: list,
+    ledger,
+    rules,
+    world_bible: str = "",
+) -> tuple[str, str]:
+    """Build a targeted repair prompt to insert missing texture items."""
+    from harness.prompt_builder import PromptBuilder
+
+    builder = PromptBuilder()
+    builder.add_system(
+        """You are a prose repair assistant.
+Your ONLY job: insert the listed physical details into the existing draft.
+
+CRITICAL:
+- Do NOT rewrite the plot, dialogue, or character actions.
+- Add the missing details as brief physical observations within existing paragraphs,
+  or as short standalone sentences inserted into the opening or a mid-scene paragraph.
+- Use plain, concrete language. No metaphors, no mood naming.
+- Maintain the existing tense and POV.
+- Output the complete revised prose only. No commentary."""
+    )
+    builder.add_continuity_ledger(ledger)
+    builder.add_style_rules(rules)
+    if world_bible:
+        builder.add_world_bible(world_bible)
+
+    missing_block = "## MISSING TEXTURE ITEMS (insert into prose):\n\n"
+    for item in missing_items:
+        missing_block += f"- {item}\n"
+
+    builder.sections["VIOLATIONS"] = missing_block
+    builder.sections["DRAFT_TEXT"] = f"```\n{draft_text}\n```"
+
+    builder.add_task(
+        """Insert the missing texture items into the draft above.
+
+Rules:
+- Weave each item into the opening paragraph or a natural pause in the scene.
+- Plain statement of physical fact. No symbolism, no mood.
+- Keep all existing dialogue and action intact.
+- Output the full revised prose. Nothing else."""
+    )
+    return builder.build_split()
 
 
 def draft_summary(

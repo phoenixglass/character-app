@@ -16,13 +16,20 @@ WORKSPACE_ROOT = Path(os.environ.get("WORKSPACE_ROOT", str(_default_workspace)))
 os.environ.setdefault("WORKSPACE_ROOT", str(WORKSPACE_ROOT))
 
 from harness.config import Settings
-from harness.models import ContinuityLedger, LintViolation
+from harness.models import ContinuityLedger, LintViolation, TexturePolicy, SceneTexture
 from harness.pipelines.draft import (
     draft_scene,
     draft_summary,
     load_continuity_ledger,
     extract_seed_text,
 )
+from harness.scene_texture import (
+    generate_scene_texture,
+    load_location_yaml,
+    infer_site_type,
+    TextureMemory,
+)
+from harness.scene_texture_validate import validate_texture
 from harness.pipelines.revise import revise_draft
 from harness.lint.rules import load_style_rules, load_banned_phrases
 from harness.lint.style import lint_style
@@ -614,6 +621,10 @@ def _save_ui_settings(provider: str, api_key: str, model: str, max_tokens: int):
         "api_key": api_key,
         "model_name": model,
         "max_tokens": max_tokens,
+        # Imagination Layer settings
+        "texture_enabled": st.session_state.get("texture_enabled", True),
+        "texture_strength": st.session_state.get("texture_strength", 2),
+        "texture_surprise_budget": st.session_state.get("texture_surprise_budget", 2),
     }
     _SETTINGS_PATH.write_text(yaml.dump(data, default_flow_style=False), encoding="utf-8")
 
@@ -752,6 +763,57 @@ def render_violations(violations: list[LintViolation], label: str):
             st.caption(f"> {v.context}")
 
 
+def _get_texture_policy() -> TexturePolicy:
+    """Build a TexturePolicy from current session state."""
+    enabled = st.session_state.get("texture_enabled", True)
+    strength = st.session_state.get("texture_strength", 2) if enabled else 0
+    budget = st.session_state.get("texture_surprise_budget", 2)
+    return TexturePolicy(texture_strength=strength, surprise_budget=budget)
+
+
+def _render_texture_panel(texture: "SceneTexture"):
+    """Render the generated scene texture in a collapsible panel."""
+    if texture is None or texture.provenance.get("texture_strength", 0) == 0:
+        return
+    with st.expander("Scene Texture (Imagination Layer)", expanded=True):
+        st.markdown("""<div style="font-family:'Inter',sans-serif;font-size:0.72rem;
+            color:#888;text-transform:uppercase;letter-spacing:0.1em;
+            margin-bottom:0.5rem;">Generated scene texture — injected into prompt</div>""",
+            unsafe_allow_html=True)
+
+        col_a, col_b = st.columns(2)
+        with col_a:
+            if texture.ambient_sounds:
+                st.markdown("**Ambient sounds**")
+                for s in texture.ambient_sounds:
+                    st.caption(f"• {s}")
+            if texture.lighting_quirk:
+                st.markdown("**Lighting**")
+                st.caption(texture.lighting_quirk)
+            if texture.smell_or_air:
+                st.markdown("**Smell / air**")
+                st.caption(texture.smell_or_air)
+        with col_b:
+            if texture.minor_objects:
+                st.markdown("**Minor objects**")
+                for o in texture.minor_objects:
+                    st.caption(f"• {o}")
+            if texture.micro_event:
+                st.markdown("**Micro-event**")
+                st.caption(texture.micro_event)
+
+        if texture.irrelevant_detail:
+            st.markdown("**Irrelevant detail** *(does not advance plot)*")
+            st.info(texture.irrelevant_detail)
+
+        prov = texture.provenance
+        st.caption(
+            f"seed={prov.get('seed','?')} | site={prov.get('site_type','?')} | "
+            f"strength={prov.get('texture_strength','?')} | "
+            f"surprise_used={prov.get('surprise_budget_used','?')}"
+        )
+
+
 # ---------------------------------------------------------------------------
 # Sidebar: provider settings (persistent)
 # ---------------------------------------------------------------------------
@@ -764,6 +826,10 @@ if "_settings_loaded" not in st.session_state:
         st.session_state.setdefault("api_key", _saved.get("api_key", ""))
         st.session_state.setdefault("model_name", _saved.get("model_name", "gpt-4o"))
         st.session_state.setdefault("max_tokens", _saved.get("max_tokens", 4000))
+        # Imagination Layer defaults from saved settings
+        st.session_state.setdefault("texture_enabled", _saved.get("texture_enabled", True))
+        st.session_state.setdefault("texture_strength", _saved.get("texture_strength", 2))
+        st.session_state.setdefault("texture_surprise_budget", _saved.get("texture_surprise_budget", 2))
     st.session_state["_settings_loaded"] = True
 
 with st.sidebar:
@@ -1267,17 +1333,74 @@ with tab_draft:
             with col_d2:
                 no_lore = st.checkbox("Disable lore retrieval")
 
+            # ---- Imagination Layer controls -----------------------------------
+            with st.expander("Imagination Layer", expanded=False):
+                st.caption(
+                    "Generates physical scene texture (sounds, objects, micro-events) "
+                    "and enforces its inclusion in the draft."
+                )
+                _il_col1, _il_col2, _il_col3 = st.columns(3)
+                with _il_col1:
+                    st.checkbox("Enable", value=True, key="texture_enabled")
+                with _il_col2:
+                    st.slider(
+                        "Texture Strength",
+                        min_value=0, max_value=3,
+                        value=st.session_state.get("texture_strength", 2),
+                        key="texture_strength",
+                        help="0=off, 1=minimal, 2=moderate, 3=rich",
+                    )
+                with _il_col3:
+                    st.number_input(
+                        "Surprise Budget",
+                        min_value=0, max_value=3,
+                        value=st.session_state.get("texture_surprise_budget", 2),
+                        key="texture_surprise_budget",
+                        help="Max non-obvious details per scene (0–3)",
+                    )
+
+                # Preview / Regenerate Texture
+                _preview_ledger = load_continuity_ledger(WORKSPACE_ROOT / "state.yaml")
+                _il_btn_col, _il_info_col = st.columns([1, 3])
+                with _il_btn_col:
+                    _regen_clicked = st.button(
+                        "Preview Texture", key="regen_texture",
+                        help="Generate texture without drafting prose",
+                    )
+                if _regen_clicked or "_preview_texture" in st.session_state:
+                    if _regen_clicked:
+                        _policy = _get_texture_policy()
+                        if _policy.texture_strength > 0:
+                            _mem = TextureMemory(WORKSPACE_ROOT)
+                            _preview_tex = generate_scene_texture(
+                                scene_id=scene_choice.stem,
+                                room_id=_preview_ledger.location_current,
+                                time_of_day=_preview_ledger.time_of_day,
+                                site_type=infer_site_type(_preview_ledger.location_current),
+                                location_yaml=load_location_yaml(
+                                    _preview_ledger.location_current, WORKSPACE_ROOT
+                                ),
+                                policy=_policy,
+                                texture_memory=_mem,
+                            )
+                            st.session_state["_preview_texture"] = _preview_tex
+                    if "_preview_texture" in st.session_state:
+                        _render_texture_panel(st.session_state["_preview_texture"])
+            # ------------------------------------------------------------------
+
             if st.button("Draft scene", type="primary"):
                 if not st.session_state.get("api_key"):
                     st.error("Enter your API key in the sidebar first.")
                 else:
                     with st.spinner("Drafting..."):
                         try:
+                            _tp = _get_texture_policy()
                             result = draft_scene(
                                 scene_choice,
                                 WORKSPACE_ROOT,
                                 lore_k=lore_k,
                                 use_lore=not no_lore,
+                                texture_policy=_tp,
                             )
 
                             # Save outputs — derive name from scene filename.
@@ -1295,7 +1418,10 @@ with tab_draft:
                                 "draft_text": result["draft_text"],
                                 "style_violations": result["style_violations"],
                                 "continuity_violations": result["continuity_violations"],
+                                "texture": result.get("texture"),
                             }
+                            # Clear any stale preview texture
+                            st.session_state.pop("_preview_texture", None)
                         except Exception as e:
                             st.error(f"Draft failed: {e}")
 
@@ -1303,6 +1429,10 @@ with tab_draft:
             if "_post_draft" in st.session_state:
                 pd = st.session_state["_post_draft"]
                 st.divider()
+
+                # Texture panel (shown above the draft editor)
+                if pd.get("texture") is not None:
+                    _render_texture_panel(pd["texture"])
 
                 # Correction count badge
                 _n_corrections = correction_count(WORKSPACE_ROOT)
