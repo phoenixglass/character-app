@@ -4,6 +4,9 @@ from harness.models import ContinuityLedger, StyleRules, TexturePolicy
 if TYPE_CHECKING:
     from harness.models import SceneTexture
 
+if TYPE_CHECKING:
+    from harness.consequence.models import BehaviorConstraints
+
 
 def _is_intimacy_scene(ledger: ContinuityLedger, seed_text: str) -> bool:
     """Detect explicit user intent for a sex/intimacy scene."""
@@ -175,6 +178,7 @@ class PromptBuilder:
             "CONTINUITY_LEDGER",
             "STYLE_RULES",
             "WORLD_BIBLE",
+            "TRAJECTORY_CONSTRAINTS",
             "VIOLATIONS",
             "DRAFT_TEXT",
             "LORE",
@@ -205,6 +209,10 @@ class PromptBuilder:
         # Author corrections go in system message — highest-priority style guidance
         if "CORRECTIONS" in self.sections:
             system += f"\n\n{self.sections['CORRECTIONS']}"
+
+        # Trajectory constraints go in system message — binding behavioral constraints
+        if "TRAJECTORY_CONSTRAINTS" in self.sections:
+            system += f"\n\n{self.sections['TRAJECTORY_CONSTRAINTS']}"
 
         user = ""
         user_order = [
@@ -413,6 +421,8 @@ RIGHT because: one-line paragraphs for rhythm; white space between every beat; c
         builder.add_world_bible(world_bible)
     if corrections:
         builder.add_corrections(corrections)
+    if behavior_constraints:
+        builder.add_behavior_constraints(behavior_constraints)
     builder.add_lore_snippets(lore_snippets or [])
     if texture is not None:
         builder.add_scene_texture(texture)

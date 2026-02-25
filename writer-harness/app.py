@@ -44,6 +44,14 @@ from harness.feedback import (
     scene_example_count,
 )
 from harness.cli import create_workspace
+from harness.consequence import (
+    load_trajectory_state,
+    save_trajectory_state,
+    extract_outcomes,
+    apply_consequences,
+    compile_behavior_constraints,
+)
+from harness.consequence.storage import reset_trajectory_state
 
 st.set_page_config(page_title="Writing Harness", layout="wide", initial_sidebar_state="collapsed")
 
@@ -984,10 +992,10 @@ if _summary_state_path.exists():
 # ---------------------------------------------------------------------------
 (
     tab_write, tab_advance, tab_draft, tab_revise,
-    tab_world, tab_lint, tab_config, tab_outputs,
+    tab_world, tab_lint, tab_config, tab_outputs, tab_trajectory,
 ) = st.tabs([
     "New Scene", "Advance State", "Draft", "Revise",
-    "World", "Lint", "Config", "Outputs",
+    "World", "Lint", "Config", "Outputs", "Trajectory",
 ])
 
 # ---- New Scene -----------------------------------------------------------
@@ -1414,7 +1422,7 @@ with tab_draft:
                             st.success(f"Draft saved to `{draft_path.name}`")
 
                             # Stash for post-draft advance form (rendered outside callback)
-                            st.session_state["_post_draft"] = {
+                            _post = {
                                 "draft_text": result["draft_text"],
                                 "style_violations": result["style_violations"],
                                 "continuity_violations": result["continuity_violations"],
@@ -2403,3 +2411,231 @@ with tab_outputs:
 
         st.divider()
         st.markdown(_out_text)
+
+# ---- Trajectory (Consequence Engine) -------------------------------------
+with tab_trajectory:
+    st.subheader("Trajectory Engine")
+    st.caption(
+        "Psychological state accumulated across scenes. "
+        "Variables constrain future scene behavior mechanically — "
+        "actions leave residue that haunts later choices."
+    )
+
+    # ── Enable/disable toggle stored in session_state ─────────────────────
+    if "consequence_engine_enabled" not in st.session_state:
+        st.session_state["consequence_engine_enabled"] = True
+
+    _eng_col, _eng_reset_col = st.columns([3, 1])
+    with _eng_col:
+        st.session_state["consequence_engine_enabled"] = st.toggle(
+            "Enable Consequence Engine",
+            value=st.session_state["consequence_engine_enabled"],
+            help="When ON, each scene updates psychological state and future scenes are constrained by it.",
+        )
+    with _eng_reset_col:
+        if st.button("Reset trajectory", help="Wipe all accumulated state and start fresh."):
+            reset_trajectory_state(WORKSPACE_ROOT)
+            if "_traj_state" in st.session_state:
+                del st.session_state["_traj_state"]
+            st.success("Trajectory state reset.")
+            st.rerun()
+
+    st.divider()
+
+    # ── Load current state ────────────────────────────────────────────────
+    _traj = load_trajectory_state(WORKSPACE_ROOT)
+
+    def _pct(v: float, lo: float = 0.0, hi: float = 1.0) -> int:
+        """Convert float to 0–100 for display."""
+        return int(round((v - lo) / (hi - lo) * 100))
+
+    def _signed_bar(v: float, label: str, help_text: str = ""):
+        """Render a signed variable as a progress bar centered at 50."""
+        pct = _pct(v, -1.0, 1.0)
+        col_label, col_bar, col_val = st.columns([2, 4, 1])
+        with col_label:
+            st.caption(label)
+        with col_bar:
+            st.progress(pct, text="")
+        with col_val:
+            st.caption(f"{v:+.2f}")
+
+    def _unit_bar(v: float, label: str, help_text: str = ""):
+        """Render a unit [0..1] variable as a progress bar."""
+        pct = _pct(v, 0.0, 1.0)
+        col_label, col_bar, col_val = st.columns([2, 4, 1])
+        with col_label:
+            st.caption(label)
+        with col_bar:
+            st.progress(pct, text="")
+        with col_val:
+            st.caption(f"{v:.2f}")
+
+    # ── Phoenix ───────────────────────────────────────────────────────────
+    col_phoenix, col_him = st.columns(2)
+    with col_phoenix:
+        st.markdown("#### Phoenix")
+        phx = _traj.phoenix
+        _signed_bar(phx.trust_delta, "trust delta", "Net trust toward him [-1..+1]")
+        _unit_bar(phx.perceived_leverage, "perceived leverage")
+        _unit_bar(phx.risk_tolerance, "risk tolerance")
+        _signed_bar(phx.defiance_vs_compliance, "defiance ↔ compliance",
+                    "−1 = compliant, +1 = defiant")
+        _unit_bar(phx.attraction_confusion, "attraction confusion")
+        _unit_bar(phx.fatigue, "fatigue")
+        _unit_bar(phx.humiliation_residue, "humiliation residue")
+        _unit_bar(phx.curiosity_escalation, "curiosity escalation")
+
+    # ── Him ───────────────────────────────────────────────────────────────
+    with col_him:
+        st.markdown("#### Him")
+        him = _traj.him
+        _unit_bar(him.control_confidence, "control confidence")
+        _unit_bar(him.unpredictability_tolerance, "unpredictability tolerance")
+        _unit_bar(him.attachment_risk, "attachment risk")
+        _unit_bar(him.operational_caution, "operational caution")
+        _signed_bar(him.curiosity_vs_suspicion, "curiosity ↔ suspicion",
+                    "−1 = suspicious, +1 = curious")
+        _unit_bar(him.willingness_break_protocol, "willingness break protocol")
+
+    st.divider()
+
+    # ── Active behavior constraints ───────────────────────────────────────
+    _constraints = compile_behavior_constraints(_traj)
+    st.markdown("#### Active Behavior Constraints (next scene)")
+    if _constraints.is_empty():
+        st.info("No active constraints — trajectory is neutral.")
+    else:
+        if _constraints.required_beats:
+            st.markdown("**Required beats:**")
+            for b in _constraints.required_beats:
+                st.markdown(f"- {b}")
+        if _constraints.forbidden_beats:
+            st.markdown("**Forbidden beats:**")
+            for b in _constraints.forbidden_beats:
+                st.markdown(f"- {b}")
+        if _constraints.tone_modifiers:
+            st.markdown("**Tone modifiers:**")
+            for t in _constraints.tone_modifiers:
+                st.markdown(f"- {t}")
+        if _constraints.raw_rationale:
+            st.caption(_constraints.raw_rationale)
+
+    st.divider()
+
+    # ── Boundaries crossed + unresolved threads ───────────────────────────
+    _bc_col, _th_col = st.columns(2)
+    with _bc_col:
+        st.markdown("#### Boundaries crossed")
+        if _traj.boundaries_crossed:
+            for b in _traj.boundaries_crossed:
+                st.markdown(f"- `{b}`")
+        else:
+            st.caption("None yet.")
+
+    with _th_col:
+        st.markdown("#### Unresolved threads")
+        if _traj.unresolved_threads:
+            for t in _traj.unresolved_threads:
+                st.markdown(f"- {t}")
+        else:
+            st.caption("None yet.")
+
+    # ── Debts ─────────────────────────────────────────────────────────────
+    if _traj.debts:
+        st.markdown("#### Debts")
+        for d in reversed(_traj.debts[-10:]):
+            _settled = " ~~settled~~" if d.settled else ""
+            st.markdown(
+                f"- **{d.debtor}** owes **{d.creditor}**: _{d.description}_ "
+                f"(scene: `{d.scene_label}`){_settled}"
+            )
+
+    st.divider()
+
+    # ── Last scene changelog ──────────────────────────────────────────────
+    st.markdown("#### Last scene changelog")
+    _post = st.session_state.get("_post_draft", {})
+    _consequence = _post.get("consequence", {}) if _post else {}
+    _changelog = _consequence.get("changelog", [])
+
+    if _changelog:
+        for entry in _changelog:
+            arrow = "▲" if entry.new_value > entry.old_value else "▼"
+            st.markdown(
+                f"- `{entry.variable}` {arrow} "
+                f"{entry.old_value:.3f} → {entry.new_value:.3f} — _{entry.reason}_"
+            )
+    else:
+        st.caption("No changelog yet. Generate a scene to see what changed.")
+
+    # ── Gate report ───────────────────────────────────────────────────────
+    _gate = _consequence.get("gate_report")
+    if _gate:
+        st.divider()
+        st.markdown("#### Irreversibility gate")
+        if _gate.accepted:
+            st.success(_gate.reason)
+            for trigger in _gate.triggered_by:
+                st.caption(f"✓ {trigger}")
+        else:
+            st.error(_gate.reason)
+            st.caption(_gate.failed_because)
+
+    st.divider()
+
+    # ── Recompute consequences for last scene ─────────────────────────────
+    st.markdown("#### Recompute consequences for last scene")
+    st.caption(
+        "If you edited the draft after generation, recompute the consequence "
+        "signals from the current text. This resets trajectory state to reflect "
+        "the edited scene rather than the original draft."
+    )
+
+    _post_draft_text = (_post or {}).get("draft_text", "")
+    _recompute_scene_text = st.text_area(
+        "Scene text to recompute from",
+        value=_post_draft_text,
+        height=200,
+        key="traj_recompute_text",
+    )
+    _recompute_label = st.text_input(
+        "Scene label (for debt/thread records)",
+        value=st.session_state.get("draft_scene", Path("unknown")).stem
+        if st.session_state.get("draft_scene") else "unknown",
+        key="traj_recompute_label",
+    )
+
+    if st.button("Recompute consequences", key="traj_recompute_btn"):
+        if not _recompute_scene_text.strip():
+            st.warning("Paste or generate scene text first.")
+        else:
+            import copy
+            _fresh_state = load_trajectory_state(WORKSPACE_ROOT)
+            # Reload without the last outcome (remove it so we can redo)
+            if _fresh_state.last_scene_outcomes:
+                _fresh_state.last_scene_outcomes.pop()
+
+            _state_before_rc = copy.deepcopy(_fresh_state)
+            _signals_rc = extract_outcomes(
+                _recompute_scene_text, scene_label=_recompute_label
+            )
+            _updated_rc, _changelog_rc = apply_consequences(
+                _fresh_state, _signals_rc, scene_label=_recompute_label
+            )
+            save_trajectory_state(_updated_rc, WORKSPACE_ROOT)
+
+            # Update session state so changelog panel refreshes
+            if "_post_draft" not in st.session_state:
+                st.session_state["_post_draft"] = {}
+            st.session_state["_post_draft"]["consequence"] = {
+                "trajectory_state": _updated_rc,
+                "outcome_signals": _signals_rc,
+                "changelog": _changelog_rc,
+            }
+
+            st.success(
+                f"Recomputed: {len(_changelog_rc)} state change(s) applied. "
+                "Trajectory state updated."
+            )
+            st.rerun()

@@ -287,6 +287,10 @@ def draft_scene(
         "continuity_violations": continuity_violations,
         "texture": texture,
     }
+    if consequence_result:
+        result["consequence"] = consequence_result
+
+    return result
 
 
 def _build_texture_repair_prompt(
