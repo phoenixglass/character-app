@@ -28,6 +28,15 @@ from harness.scene_texture_validate import (
     validate_texture,
     check_texture_inclusion,
 )
+from harness.consequence import (
+    load_trajectory_state,
+    save_trajectory_state,
+    extract_outcomes,
+    apply_consequences,
+    compile_behavior_constraints,
+    activate_counterfactual_intrusions,
+    detect_irreversible_change,
+)
 
 from harness.consequence import (
     load_trajectory_state,
@@ -229,6 +238,14 @@ def draft_scene(
             texture = None
 
     # ------------------------------------------------------------------ #
+    # Consequence Engine: load state + compile behavior constraints        #
+    # ------------------------------------------------------------------ #
+    behavior_constraints = None
+    traj_state = None
+    if use_consequence_engine:
+        traj_state = load_trajectory_state(workspace_root)
+        traj_state, _ = activate_counterfactual_intrusions(traj_state)
+        behavior_constraints = compile_behavior_constraints(traj_state)
     # Consequence engine (pre-draft constraint injection)                   #
     # ------------------------------------------------------------------ #
     behavior_constraints = None
@@ -298,6 +315,7 @@ def draft_scene(
             repair_system, repair_user = _build_texture_repair_prompt(
                 draft_text, texture, inclusion.missing_texture_items, ledger, rules,
                 world_bible=world_bible,
+                behavior_constraints=behavior_constraints,
             )
             draft_text = provider.generate(
                 repair_user, max_tokens=_cfg.settings.max_tokens,
@@ -343,8 +361,35 @@ def draft_scene(
         "continuity_violations": continuity_violations,
         "texture": texture,
     }
-    if consequence_result:
-        result["consequence"] = consequence_result
+
+    if use_consequence_engine:
+        if traj_state is None:
+            traj_state = load_trajectory_state(workspace_root)
+        state_before = traj_state.model_copy(deep=True)
+        signals = extract_outcomes(draft_text)
+        updated_state, changelog = apply_consequences(
+            traj_state,
+            signals,
+            scene_label=scene_path.stem,
+        )
+        updated_state, scene_contract = activate_counterfactual_intrusions(updated_state)
+        save_trajectory_state(updated_state, workspace_root)
+
+        gate_report = detect_irreversible_change(
+            draft_text,
+            state_before=state_before,
+            state_after=updated_state,
+            outcome_signals=signals,
+        )
+
+        result["consequence"] = {
+            "trajectory_state": updated_state,
+            "state_before": state_before,
+            "outcome_signals": signals,
+            "changelog": changelog,
+            "scene_contract": scene_contract,
+            "gate_report": gate_report,
+        }
 
     return result
 
@@ -356,6 +401,7 @@ def _build_texture_repair_prompt(
     ledger,
     rules,
     world_bible: str = "",
+    behavior_constraints=None,
 ) -> tuple[str, str]:
     """Build a targeted repair prompt to insert missing texture items."""
     from harness.prompt_builder import PromptBuilder
@@ -377,6 +423,8 @@ CRITICAL:
     builder.add_style_rules(rules)
     if world_bible:
         builder.add_world_bible(world_bible)
+    if behavior_constraints:
+        builder.add_behavior_constraints(behavior_constraints)
 
     missing_block = "## MISSING TEXTURE ITEMS (insert into prose):\n\n"
     for item in missing_items:

@@ -13,6 +13,11 @@ from .models import (
     OutcomeSignals,
     ChangeLogEntry,
     BehaviorConstraints,
+    CounterfactualRecord,
+    ActivePerceptionBias,
+    PerceptionBiasActiveState,
+    RequiredMisread,
+    SceneContract,
     DecisionRecord,
     AlternativePath,
     CounterfactualRecord,
@@ -26,6 +31,8 @@ from .counterfactual_generate import generate_counterfactuals
 from .counterfactual_activate import update_counterfactual_pressure, select_counterfactual_intrusions
 from .counterfactual_inject import compile_counterfactual_beats
 from .gate import detect_irreversible_change
+from .counterfactual_activate import CFEPolicy, activate_counterfactual_intrusions
+from .misread_validate import validate_misread, MisreadValidationResult
 from .storage import load_trajectory_state, save_trajectory_state
 
 __all__ = [
@@ -37,6 +44,11 @@ __all__ = [
     "OutcomeSignals",
     "ChangeLogEntry",
     "BehaviorConstraints",
+    "CounterfactualRecord",
+    "ActivePerceptionBias",
+    "PerceptionBiasActiveState",
+    "RequiredMisread",
+    "SceneContract",
     "DecisionRecord",
     "AlternativePath",
     "CounterfactualRecord",
@@ -50,6 +62,10 @@ __all__ = [
     "select_counterfactual_intrusions",
     "compile_counterfactual_beats",
     "detect_irreversible_change",
+    "CFEPolicy",
+    "activate_counterfactual_intrusions",
+    "validate_misread",
+    "MisreadValidationResult",
     "load_trajectory_state",
     "save_trajectory_state",
 ]

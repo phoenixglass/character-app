@@ -50,6 +50,7 @@ from harness.consequence import (
     extract_outcomes,
     apply_consequences,
     compile_behavior_constraints,
+    activate_counterfactual_intrusions,
 )
 from harness.consequence.storage import reset_trajectory_state
 
@@ -2503,6 +2504,40 @@ with tab_trajectory:
 
     st.divider()
 
+    # ── Active perception bias + required misread ───────────────────────
+    st.markdown("#### Active Perception Bias")
+    _bias_phx = _traj.perception_bias_active.phoenix
+    _bias_him = _traj.perception_bias_active.him
+    _bp_col1, _bp_col2 = st.columns(2)
+    with _bp_col1:
+        st.markdown("**Phoenix**")
+        st.caption(
+            f"bias: `{_bias_phx.bias or 'none'}` · intensity: `{_bias_phx.intensity:.2f}` "
+            f"· source: `{_bias_phx.source_cf_id or 'n/a'}`"
+        )
+    with _bp_col2:
+        st.markdown("**Him**")
+        st.caption(
+            f"bias: `{_bias_him.bias or 'none'}` · intensity: `{_bias_him.intensity:.2f}` "
+            f"· source: `{_bias_him.source_cf_id or 'n/a'}`"
+        )
+
+    st.markdown("#### Required Misread for next scene")
+    _rm = _traj.required_misread_next_scene
+    if _rm is None:
+        st.caption("None currently required.")
+    else:
+        st.markdown(
+            f"- owner: `{_rm.owner}`\n"
+            f"- bias: `{_rm.bias}`\n"
+            f"- intensity: `{_rm.intensity:.2f}`\n"
+            f"- constraint: {_rm.constraint}\n"
+            f"- allowed cues: {', '.join(_rm.allowed_cues)}\n"
+            f"- forbid plot breaking: `{_rm.forbid_plot_breaking}`"
+        )
+
+    st.divider()
+
     # ── Active behavior constraints ───────────────────────────────────────
     _constraints = compile_behavior_constraints(_traj)
     st.markdown("#### Active Behavior Constraints (next scene)")
@@ -2626,6 +2661,7 @@ with tab_trajectory:
             _updated_rc, _changelog_rc = apply_consequences(
                 _fresh_state, _signals_rc, scene_label=_recompute_label
             )
+            _updated_rc, _scene_contract = activate_counterfactual_intrusions(_updated_rc)
             save_trajectory_state(_updated_rc, WORKSPACE_ROOT)
 
             # Update session state so changelog panel refreshes

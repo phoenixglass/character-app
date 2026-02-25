@@ -249,6 +249,20 @@ def compile_behavior_constraints(
             "Behavioral, not verbal."
         )
 
+    # ── Required misread (from active perception bias) ───────────────────
+    if trajectory_state.required_misread_next_scene is not None:
+        rm = trajectory_state.required_misread_next_scene
+        required.append(
+            "Exactly one small, in-the-moment misread is mandatory in this scene: "
+            f"owner={rm.owner}, bias={rm.bias}, intensity={rm.intensity:.2f}. "
+            f"Constraint: {rm.constraint} "
+            f"Allowed cues: {', '.join(rm.allowed_cues)}. "
+            "Do not add plot-breaking events."
+        )
+        rationale_parts.append(
+            f"required_misread_next_scene={rm.owner}:{rm.bias}@{rm.intensity:.2f}"
+        )
+
     # ── Unresolved threads ───────────────────────────────────────────────
     if threads:
         thread_list = "; ".join(f'"{t}"' for t in threads[:3])

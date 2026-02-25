@@ -119,6 +119,17 @@ def _migrate(raw: dict, from_version: int) -> dict:
         raw.setdefault("boundaries_crossed", [])
         raw.setdefault("outcome_window", 10)
 
+    # Version 1 → 2: counterfactual/perception-bias support
+    if from_version < 2:
+        raw.setdefault("counterfactuals", [])
+        raw.setdefault(
+            "perception_bias_active",
+            {
+                "phoenix": {"bias": None, "intensity": 0.0, "source_cf_id": None},
+                "him": {"bias": None, "intensity": 0.0, "source_cf_id": None},
+            },
+        )
+        raw.setdefault("required_misread_next_scene", None)
     if from_version < 2:
         raw.setdefault("decision_ledger_recent", [])
         raw.setdefault("counterfactuals", [])
