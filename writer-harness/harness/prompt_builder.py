@@ -1,5 +1,8 @@
 from typing import Optional, List, TYPE_CHECKING
-from harness.models import ContinuityLedger, StyleRules
+from harness.models import ContinuityLedger, StyleRules, TexturePolicy
+
+if TYPE_CHECKING:
+    from harness.models import SceneTexture
 
 if TYPE_CHECKING:
     from harness.consequence.models import BehaviorConstraints
@@ -115,46 +118,35 @@ class PromptBuilder:
             self.sections["CORRECTIONS"] = text
         return self
 
-    def add_behavior_constraints(
-        self, constraints: "BehaviorConstraints"
-    ) -> "PromptBuilder":
-        """Add trajectory-derived behavior constraints for the next scene.
-
-        These are injected as binding instructions derived from accumulated
-        psychological state — the Consequence Engine's output.
-        """
-        if constraints is None or constraints.is_empty():
+    def add_scene_texture(self, texture: "SceneTexture") -> "PromptBuilder":
+        """Add generated scene texture that MUST appear in the prose."""
+        if texture is None:
             return self
+        lines = ["## SCENE TEXTURE (must appear in prose):\n"]
+        lines.append("These are physical facts of this room and moment.")
+        lines.append("Use them plainly. Do not turn them into mood or metaphor.\n")
 
-        lines = ["## TRAJECTORY CONSTRAINTS (BINDING — derived from accumulated state)\n"]
-        lines.append(
-            "The following behavioral beats are REQUIRED or FORBIDDEN in this scene. "
-            "They reflect psychological residue from prior scenes. "
-            "These must show through concrete behavior — not stated, not summarized.\n"
-        )
+        if texture.ambient_sounds:
+            lines.append("**Ambient sounds** (mention at least one):")
+            for s in texture.ambient_sounds:
+                lines.append(f"- {s}")
+        if texture.lighting_quirk:
+            lines.append(f"\n**Lighting:** {texture.lighting_quirk}")
+        if texture.smell_or_air:
+            lines.append(f"**Smell/air:** {texture.smell_or_air}")
+        if texture.minor_objects:
+            lines.append("\n**Minor objects** (mention at least one):")
+            for o in texture.minor_objects:
+                lines.append(f"- {o}")
+        if texture.micro_event:
+            lines.append(f"\n**Micro-event** (include this):** {texture.micro_event}")
+        if texture.irrelevant_detail:
+            lines.append(
+                f"\n**Irrelevant detail** (include this — it does NOT advance plot; include it anyway):**\n"
+                f"- {texture.irrelevant_detail}"
+            )
 
-        if constraints.required_beats:
-            lines.append("### REQUIRED BEATS (must appear):\n")
-            for beat in constraints.required_beats:
-                lines.append(f"- {beat}")
-            lines.append("")
-
-        if constraints.forbidden_beats:
-            lines.append("### FORBIDDEN BEATS (must NOT appear):\n")
-            for beat in constraints.forbidden_beats:
-                lines.append(f"- {beat}")
-            lines.append("")
-
-        if constraints.tone_modifiers:
-            lines.append("### TONE MODIFIERS:\n")
-            for mod in constraints.tone_modifiers:
-                lines.append(f"- {mod}")
-            lines.append("")
-
-        if constraints.raw_rationale:
-            lines.append(f"*{constraints.raw_rationale}*")
-
-        self.sections["TRAJECTORY_CONSTRAINTS"] = "\n".join(lines)
+        self.sections["SCENE_TEXTURE"] = "\n".join(lines)
         return self
 
     def add_lore_snippets(self, snippets: List[str]) -> "PromptBuilder":
@@ -228,6 +220,7 @@ class PromptBuilder:
             "VIOLATIONS",
             "DRAFT_TEXT",
             "LORE",
+            "SCENE_TEXTURE",
             "SEED",
             "TASK",
         ]
@@ -239,6 +232,26 @@ class PromptBuilder:
         return system.strip(), user.strip()
 
 
+def _build_texture_task_block(texture) -> str:
+    """Build the SCENE TEXTURE inclusion requirements for the task block."""
+    if texture is None:
+        return ""
+    lines = ["\nSCENE TEXTURE REQUIREMENTS (mandatory):"]
+    lines.append("- Include at least 1 ambient sound from the SCENE TEXTURE block.")
+    lines.append("- Include at least 1 minor object from the SCENE TEXTURE block.")
+    if texture.irrelevant_detail:
+        lines.append(
+            "- Include the irrelevant detail (it does NOT advance the plot — include it anyway):"
+            f" '{texture.irrelevant_detail}'"
+        )
+    if texture.micro_event:
+        lines.append(
+            f"- Include the micro-event: '{texture.micro_event}'"
+        )
+    lines.append("- State texture plainly. Do not turn it into mood or symbolism.")
+    return "\n".join(lines) + "\n"
+
+
 def build_draft_prompt(
     ledger: ContinuityLedger,
     rules: StyleRules,
@@ -246,9 +259,23 @@ def build_draft_prompt(
     lore_snippets: Optional[List[str]] = None,
     world_bible: str = "",
     corrections: str = "",
-    behavior_constraints: "Optional[BehaviorConstraints]" = None,
+    texture=None,
+    texture_policy: Optional[TexturePolicy] = None,
 ) -> str:
     """Build a prompt for the draft pass."""
+    # Build texture instructions block for system message
+    texture_system_block = ""
+    if texture is not None and texture_policy is not None and texture_policy.texture_strength > 0:
+        texture_system_block = """
+
+IMAGINATION LAYER — SCENE TEXTURE (BINDING):
+- Write as a precise reconstruction of events, not a romance or thriller.
+- Do not describe mood directly. No "tension hung", no "air heavy", no "weight of silence".
+- The SCENE TEXTURE block in the user message lists physical facts of the room. Mention them plainly. Do not turn them into metaphor or symbolism.
+- At least one detail must be irrelevant to the plot. Include it anyway — it makes the world real.
+- Physical texture goes in the opening paragraph or a natural pause. Not as a list; woven into action.
+"""
+
     builder = PromptBuilder()
     builder.add_system(
         """You are a writing assistant for controlled, high-tension prose.
@@ -385,6 +412,7 @@ Putin looks past him, already finished with the conversation.
 
 'She won't.'"
 RIGHT because: one-line paragraphs for rhythm; white space between every beat; clipped dialogue fragments not full sentences; psychology through physical behavior ("He doesn't wipe it", "He turns before the thought finishes", "Picks up the pen. Doesn't write."); no atmospheric filler; sentence fragments for interiority ("Connecticut. Suburbs. Strip malls."); character revealed through action ("He waits. That's why he's still alive."); attribution only when needed."""
+        + texture_system_block
     )
 
     builder.add_continuity_ledger(ledger)
@@ -396,6 +424,8 @@ RIGHT because: one-line paragraphs for rhythm; white space between every beat; c
     if behavior_constraints:
         builder.add_behavior_constraints(behavior_constraints)
     builder.add_lore_snippets(lore_snippets or [])
+    if texture is not None:
+        builder.add_scene_texture(texture)
     builder.add_user_seed(seed_text)
 
     intimacy_block = ""
@@ -436,6 +466,7 @@ REQUIREMENTS:
 - Do NOT pad with description. Jump to the next action.
 - Russian characters always use Да/Нет, never Yes/No. Occasional Russian phrases.
 
+{_build_texture_task_block(texture)}
 {intimacy_block}
 Output clean prose. Nothing else."""
     )
