@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Literal
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -155,7 +155,62 @@ class BehaviorConstraints(BaseModel):
 # Root trajectory state
 # ---------------------------------------------------------------------------
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
+
+
+class DecisionRecord(BaseModel):
+    """Compact fork candidate from a completed scene."""
+
+    decision_id: str
+    scene_id: str
+    owner: Literal["phoenix", "him"]
+    decision_summary: str
+    cost_item_magnitude: float = 0.0
+    delayed_cost: bool = False
+    crossed_boundary: bool = False
+    leverage_balance_swing: float = 0.0
+    debt_created: bool = False
+
+
+class AlternativePath(BaseModel):
+    alt_id: str
+    alt_action: str
+    predicted_immediate_outcome: str
+    predicted_long_term_outcome: str
+    risk_delta: float = 0.0
+    leverage_delta: float = 0.0
+    plausibility: float = 0.75
+    why_not_chosen: str
+
+
+class CounterfactualRecord(BaseModel):
+    cf_id: str
+    created_scene_id: str
+    owner: Literal["phoenix", "him"]
+    decision_id: str
+    decision_summary: str
+    alternatives: List[AlternativePath] = Field(default_factory=list)
+    imagined_best_case: str
+    imagined_worst_case: str
+    residue_type: Literal["regret", "paranoia", "relief", "longing", "shame", "anger"]
+    residue_intensity: float = 0.5
+    trigger_cues: List[str] = Field(default_factory=list)
+    status: Literal["dormant", "active", "resolved"] = "dormant"
+    decay_or_growth: Literal["decay", "grow"] = "grow"
+    last_activated_scene_id: Optional[str] = None
+
+    @field_validator("residue_intensity", mode="before")
+    @classmethod
+    def clamp_residue(cls, v: float) -> float:
+        return max(0.0, min(1.0, float(v)))
+
+
+class CFEPolicy(BaseModel):
+    max_active_intrusions_per_scene: int = 1
+    repetition_window: int = 5
+    min_intensity_to_intrude: float = 0.65
+    allow_only_if_scene_has_irreversible_change: bool = False
+    resolve_on_surface_probability: float = 0.5
 
 
 class TrajectoryState(BaseModel):
@@ -171,9 +226,17 @@ class TrajectoryState(BaseModel):
     unresolved_threads: List[str] = Field(default_factory=list)
     debts: List[DebtRecord] = Field(default_factory=list)
     boundaries_crossed: List[str] = Field(default_factory=list)
+    decision_ledger_recent: List[DecisionRecord] = Field(default_factory=list)
+    counterfactuals: List[CounterfactualRecord] = Field(default_factory=list)
+    paranoia_index_phoenix: float = 0.0
+    paranoia_index_him: float = 0.0
+    regret_index_phoenix: float = 0.0
+    regret_index_him: float = 0.0
+    cfe_policy: CFEPolicy = Field(default_factory=CFEPolicy)
 
     # Rolling window size for last_scene_outcomes
     outcome_window: int = 10
+    decision_window: int = 30
 
     def add_outcome(self, outcome: OutcomeSummary) -> None:
         """Append outcome and trim to rolling window."""
@@ -191,3 +254,8 @@ class TrajectoryState(BaseModel):
     def add_thread(self, thread: str) -> None:
         if thread not in self.unresolved_threads:
             self.unresolved_threads.append(thread)
+
+    def add_decision(self, decision: DecisionRecord) -> None:
+        self.decision_ledger_recent.append(decision)
+        if len(self.decision_ledger_recent) > self.decision_window:
+            self.decision_ledger_recent = self.decision_ledger_recent[-self.decision_window:]

@@ -17,7 +17,7 @@ from .models import TrajectoryState
 
 log = logging.getLogger(__name__)
 
-_CURRENT_SCHEMA_VERSION = 1
+_CURRENT_SCHEMA_VERSION = 2
 
 
 def _state_path(workspace_root: Path, storyline_id: str) -> Path:
@@ -118,4 +118,15 @@ def _migrate(raw: dict, from_version: int) -> dict:
         raw.setdefault("debts", [])
         raw.setdefault("boundaries_crossed", [])
         raw.setdefault("outcome_window", 10)
+
+    if from_version < 2:
+        raw.setdefault("decision_ledger_recent", [])
+        raw.setdefault("counterfactuals", [])
+        raw.setdefault("paranoia_index_phoenix", 0.0)
+        raw.setdefault("paranoia_index_him", 0.0)
+        raw.setdefault("regret_index_phoenix", 0.0)
+        raw.setdefault("regret_index_him", 0.0)
+        raw.setdefault("decision_window", 30)
+        raw.setdefault("cfe_policy", {})
+        raw["schema_version"] = 2
     return raw
