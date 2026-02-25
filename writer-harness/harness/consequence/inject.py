@@ -7,6 +7,8 @@ next scene. They are what makes the engine actually change future behavior.
 from __future__ import annotations
 
 from .models import TrajectoryState, BehaviorConstraints
+from .counterfactual_activate import update_counterfactual_pressure, select_counterfactual_intrusions
+from .counterfactual_inject import compile_counterfactual_beats
 
 
 # ---------------------------------------------------------------------------
@@ -35,6 +37,7 @@ _HIM_CONTROL_LOW = 0.35
 
 def compile_behavior_constraints(
     trajectory_state: TrajectoryState,
+    scene_context: dict | None = None,
 ) -> BehaviorConstraints:
     """Derive required and forbidden behavioral beats from TrajectoryState.
 
@@ -52,6 +55,9 @@ def compile_behavior_constraints(
     forbidden: list[str] = []
     tone: list[str] = []
     rationale_parts: list[str] = []
+
+    # Counterfactual activation runs before deriving base constraints.
+    update_counterfactual_pressure(trajectory_state, scene_context or {})
 
     # ── Phoenix: defiance high ───────────────────────────────────────────
     if phx.defiance_vs_compliance > _PHX_DEFIANCE_HIGH:
@@ -256,9 +262,25 @@ def compile_behavior_constraints(
         if rationale_parts else ""
     )
 
-    return BehaviorConstraints(
+    base = BehaviorConstraints(
         required_beats=required,
         forbidden_beats=forbidden,
         tone_modifiers=tone,
         raw_rationale=rationale,
+    )
+
+    selected = select_counterfactual_intrusions(
+        trajectory_state,
+        scene_context or {},
+        trajectory_state.cfe_policy,
+    )
+    if not selected:
+        return base
+
+    cf_constraints = compile_counterfactual_beats(trajectory_state, selected)
+    return BehaviorConstraints(
+        required_beats=base.required_beats + cf_constraints.required_beats,
+        forbidden_beats=base.forbidden_beats + cf_constraints.forbidden_beats,
+        tone_modifiers=base.tone_modifiers + cf_constraints.tone_modifiers,
+        raw_rationale="; ".join(part for part in [base.raw_rationale, cf_constraints.raw_rationale] if part),
     )

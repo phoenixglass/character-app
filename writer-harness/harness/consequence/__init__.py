@@ -13,10 +13,18 @@ from .models import (
     OutcomeSignals,
     ChangeLogEntry,
     BehaviorConstraints,
+    DecisionRecord,
+    AlternativePath,
+    CounterfactualRecord,
+    CFEPolicy,
 )
 from .extract import extract_outcomes
 from .update import apply_consequences
 from .inject import compile_behavior_constraints
+from .counterfactual_select import select_fork_decisions
+from .counterfactual_generate import generate_counterfactuals
+from .counterfactual_activate import update_counterfactual_pressure, select_counterfactual_intrusions
+from .counterfactual_inject import compile_counterfactual_beats
 from .gate import detect_irreversible_change
 from .storage import load_trajectory_state, save_trajectory_state
 
@@ -29,9 +37,18 @@ __all__ = [
     "OutcomeSignals",
     "ChangeLogEntry",
     "BehaviorConstraints",
+    "DecisionRecord",
+    "AlternativePath",
+    "CounterfactualRecord",
+    "CFEPolicy",
     "extract_outcomes",
     "apply_consequences",
     "compile_behavior_constraints",
+    "select_fork_decisions",
+    "generate_counterfactuals",
+    "update_counterfactual_pressure",
+    "select_counterfactual_intrusions",
+    "compile_counterfactual_beats",
     "detect_irreversible_change",
     "load_trajectory_state",
     "save_trajectory_state",
