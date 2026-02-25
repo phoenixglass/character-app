@@ -1,5 +1,8 @@
-from typing import Optional, List
+from typing import Optional, List, TYPE_CHECKING
 from harness.models import ContinuityLedger, StyleRules
+
+if TYPE_CHECKING:
+    from harness.consequence.models import BehaviorConstraints
 
 
 def _is_intimacy_scene(ledger: ContinuityLedger, seed_text: str) -> bool:
@@ -112,6 +115,48 @@ class PromptBuilder:
             self.sections["CORRECTIONS"] = text
         return self
 
+    def add_behavior_constraints(
+        self, constraints: "BehaviorConstraints"
+    ) -> "PromptBuilder":
+        """Add trajectory-derived behavior constraints for the next scene.
+
+        These are injected as binding instructions derived from accumulated
+        psychological state — the Consequence Engine's output.
+        """
+        if constraints is None or constraints.is_empty():
+            return self
+
+        lines = ["## TRAJECTORY CONSTRAINTS (BINDING — derived from accumulated state)\n"]
+        lines.append(
+            "The following behavioral beats are REQUIRED or FORBIDDEN in this scene. "
+            "They reflect psychological residue from prior scenes. "
+            "These must show through concrete behavior — not stated, not summarized.\n"
+        )
+
+        if constraints.required_beats:
+            lines.append("### REQUIRED BEATS (must appear):\n")
+            for beat in constraints.required_beats:
+                lines.append(f"- {beat}")
+            lines.append("")
+
+        if constraints.forbidden_beats:
+            lines.append("### FORBIDDEN BEATS (must NOT appear):\n")
+            for beat in constraints.forbidden_beats:
+                lines.append(f"- {beat}")
+            lines.append("")
+
+        if constraints.tone_modifiers:
+            lines.append("### TONE MODIFIERS:\n")
+            for mod in constraints.tone_modifiers:
+                lines.append(f"- {mod}")
+            lines.append("")
+
+        if constraints.raw_rationale:
+            lines.append(f"*{constraints.raw_rationale}*")
+
+        self.sections["TRAJECTORY_CONSTRAINTS"] = "\n".join(lines)
+        return self
+
     def add_lore_snippets(self, snippets: List[str]) -> "PromptBuilder":
         """Add retrieved lore context."""
         if not snippets:
@@ -141,6 +186,7 @@ class PromptBuilder:
             "CONTINUITY_LEDGER",
             "STYLE_RULES",
             "WORLD_BIBLE",
+            "TRAJECTORY_CONSTRAINTS",
             "VIOLATIONS",
             "DRAFT_TEXT",
             "LORE",
@@ -172,6 +218,10 @@ class PromptBuilder:
         if "CORRECTIONS" in self.sections:
             system += f"\n\n{self.sections['CORRECTIONS']}"
 
+        # Trajectory constraints go in system message — binding behavioral constraints
+        if "TRAJECTORY_CONSTRAINTS" in self.sections:
+            system += f"\n\n{self.sections['TRAJECTORY_CONSTRAINTS']}"
+
         user = ""
         user_order = [
             "CONTINUITY_LEDGER",
@@ -196,6 +246,7 @@ def build_draft_prompt(
     lore_snippets: Optional[List[str]] = None,
     world_bible: str = "",
     corrections: str = "",
+    behavior_constraints: "Optional[BehaviorConstraints]" = None,
 ) -> str:
     """Build a prompt for the draft pass."""
     builder = PromptBuilder()
@@ -342,6 +393,8 @@ RIGHT because: one-line paragraphs for rhythm; white space between every beat; c
         builder.add_world_bible(world_bible)
     if corrections:
         builder.add_corrections(corrections)
+    if behavior_constraints:
+        builder.add_behavior_constraints(behavior_constraints)
     builder.add_lore_snippets(lore_snippets or [])
     builder.add_user_seed(seed_text)
 

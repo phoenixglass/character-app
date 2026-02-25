@@ -18,6 +18,15 @@ from harness.feedback import (
     load_recent_scene_examples,
     format_scene_examples_for_prompt,
 )
+from harness.consequence import (
+    load_trajectory_state,
+    save_trajectory_state,
+    extract_outcomes,
+    apply_consequences,
+    compile_behavior_constraints,
+    detect_irreversible_change,
+    TrajectoryState,
+)
 
 
 def _load_recent_scene_context(
@@ -114,8 +123,19 @@ def draft_scene(
     workspace_root: Path = _cfg.settings.workspace_root,
     lore_k: int = 8,
     use_lore: bool = True,
+    use_consequence_engine: bool = True,
+    storyline_id: str = "default",
 ) -> dict:
-    """Generate a draft of a scene."""
+    """Generate a draft of a scene.
+
+    When use_consequence_engine=True (default), the Consequence Engine:
+    1. Loads persisted TrajectoryState for this storyline.
+    2. Compiles BehaviorConstraints from it and injects them into the prompt.
+    3. After generation, extracts OutcomeSignals from the draft.
+    4. Applies them to update TrajectoryState.
+    5. Runs the Irreversibility Gate and flags if the scene changed nothing.
+    6. Saves updated state to disk.
+    """
     with open(scene_path, "r", encoding="utf-8", errors="replace") as f:
         scene_content = f.read()
 
@@ -158,10 +178,18 @@ def draft_scene(
         part for part in (corrections_text, memory_notes_text, scene_examples_text) if part
     )
 
+    # ── Consequence Engine: load state + compile constraints ──────────────
+    trajectory_state: TrajectoryState | None = None
+    behavior_constraints = None
+    if use_consequence_engine:
+        trajectory_state = load_trajectory_state(workspace_root, storyline_id)
+        behavior_constraints = compile_behavior_constraints(trajectory_state)
+
     system_msg, user_msg = build_draft_prompt(
         ledger, rules, seed_text, lore_snippets,
         world_bible=world_bible,
         corrections=guidance_text,
+        behavior_constraints=behavior_constraints,
     )
 
     _cfg.settings.validate_provider()
@@ -194,11 +222,40 @@ def draft_scene(
         style_violations = lint_style(draft_text, banned, scene_location=ledger.location_current)
         continuity_violations = lint_continuity(draft_text, ledger)
 
-    return {
+    # ── Consequence Engine: extract outcomes + update state + gate ────────
+    consequence_result: dict = {}
+    if use_consequence_engine and trajectory_state is not None:
+        import copy
+        state_before = copy.deepcopy(trajectory_state)
+        scene_label = scene_path.stem
+
+        outcome_signals = extract_outcomes(draft_text, scene_label=scene_label)
+        updated_state, changelog = apply_consequences(
+            trajectory_state, outcome_signals, scene_label=scene_label
+        )
+        gate_report = detect_irreversible_change(
+            draft_text, state_before, updated_state, outcome_signals
+        )
+
+        save_trajectory_state(updated_state, workspace_root)
+
+        consequence_result = {
+            "trajectory_state": updated_state,
+            "outcome_signals": outcome_signals,
+            "changelog": changelog,
+            "gate_report": gate_report,
+            "behavior_constraints": behavior_constraints,
+        }
+
+    result = {
         "draft_text": draft_text,
         "style_violations": style_violations,
         "continuity_violations": continuity_violations,
     }
+    if consequence_result:
+        result["consequence"] = consequence_result
+
+    return result
 
 
 def draft_summary(
