@@ -17,6 +17,10 @@ from .models import (
 from .extract import extract_outcomes
 from .update import apply_consequences
 from .inject import compile_behavior_constraints
+from .tension_score import score_scenarios
+from .tension_select import select_primary_scenario
+from .tension_inject import inject_into_scene_contract
+from .tension_validate import validate_scenario_manifested
 from .gate import detect_irreversible_change
 from .storage import load_trajectory_state, save_trajectory_state
 
@@ -32,6 +36,10 @@ __all__ = [
     "extract_outcomes",
     "apply_consequences",
     "compile_behavior_constraints",
+    "score_scenarios",
+    "select_primary_scenario",
+    "inject_into_scene_contract",
+    "validate_scenario_manifested",
     "detect_irreversible_change",
     "load_trajectory_state",
     "save_trajectory_state",

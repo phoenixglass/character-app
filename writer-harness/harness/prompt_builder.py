@@ -143,6 +143,11 @@ class PromptBuilder:
             for modifier in behavior_constraints.tone_modifiers:
                 lines.append(f"- {modifier}")
 
+        if getattr(behavior_constraints, "manifestation_hints", None):
+            lines.append("\nManifestation hints (optional forms):")
+            for hint in behavior_constraints.manifestation_hints:
+                lines.append(f"- {hint}")
+
         if behavior_constraints.raw_rationale:
             lines.append(f"\nRationale:\n- {behavior_constraints.raw_rationale}")
 

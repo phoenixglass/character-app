@@ -141,6 +141,7 @@ class BehaviorConstraints(BaseModel):
     required_beats: List[str] = Field(default_factory=list)
     forbidden_beats: List[str] = Field(default_factory=list)
     tone_modifiers: List[str] = Field(default_factory=list)
+    manifestation_hints: List[str] = Field(default_factory=list)
     raw_rationale: str = ""
 
     def is_empty(self) -> bool:
@@ -148,14 +149,72 @@ class BehaviorConstraints(BaseModel):
             not self.required_beats
             and not self.forbidden_beats
             and not self.tone_modifiers
+            and not self.manifestation_hints
         )
+
+
+class CostBalances(BaseModel):
+    security_posture: float = 0.5
+    protocol_strictness: float = 0.5
+    intimacy_risk: float = 0.0
+    leverage_balance: float = 0.0
+    political_capital_spent: float = 0.0
+
+
+class UnsaidItem(BaseModel):
+    item: str
+    pressure: float = 0.0
+    triggers: List[str] = Field(default_factory=list)
+
+
+class MetaPhase(BaseModel):
+    regime: str = "baseline"
+    overrides: List[str] = Field(default_factory=list)
+
+
+class DecisionRecord(BaseModel):
+    decision: str
+    delayed_cost: Optional[str] = None
+    scene_label: str = "unknown"
+
+
+class FrictionScenario(BaseModel):
+    scenario_id: str
+    type: str
+    actors: List[str] = Field(default_factory=list)
+    tension_pair: List[str] = Field(default_factory=list)
+    predicted_manifestations: List[str] = Field(default_factory=list)
+    trigger_conditions: List[str] = Field(default_factory=list)
+    urgency: float = 0.0
+    risk: float = 0.0
+    confidence: float = 0.0
+    expires_in_scenes: int = 2
+    required_beats: List[str] = Field(default_factory=list)
+    prohibited_moves: List[str] = Field(default_factory=list)
+    notes: str = ""
+
+
+class PTEPolicy(BaseModel):
+    max_required_beats: int = 2
+    scenario_pick_count: int = 1
+    repetition_window: int = 5
+    allow_third_party_intrusion: bool = True
+    min_urgency_to_enforce: float = 0.55
+    randomness: float = 0.15
+
+
+class PTEHistoryEntry(BaseModel):
+    scene_id: str
+    scenario_type: str
+    chosen_manifestation: Optional[str] = None
+    timestamp: Optional[str] = None
 
 
 # ---------------------------------------------------------------------------
 # Root trajectory state
 # ---------------------------------------------------------------------------
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 
 
 class TrajectoryState(BaseModel):
@@ -171,6 +230,14 @@ class TrajectoryState(BaseModel):
     unresolved_threads: List[str] = Field(default_factory=list)
     debts: List[DebtRecord] = Field(default_factory=list)
     boundaries_crossed: List[str] = Field(default_factory=list)
+    cost_balances: CostBalances = Field(default_factory=CostBalances)
+    unsaid_track: List[UnsaidItem] = Field(default_factory=list)
+    boundary_history: List[str] = Field(default_factory=list)
+    meta_phase: MetaPhase = Field(default_factory=MetaPhase)
+    decision_ledger: List[DecisionRecord] = Field(default_factory=list)
+    location_context: Dict[str, Any] = Field(default_factory=dict)
+    pte_history: List[PTEHistoryEntry] = Field(default_factory=list)
+    pte_pending: Optional[FrictionScenario] = None
 
     # Rolling window size for last_scene_outcomes
     outcome_window: int = 10
