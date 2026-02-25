@@ -47,7 +47,21 @@ def create_workspace(workspace_root: Path):
                 "Pen (uncapped, ink won't dry mid-signature)"
             ],
             "scene_goal": "Get the American (Phoenix) to Russia securely",
+            "strategic_goal": "Get the American (Phoenix) to Russia securely",
+            "scene_objective": "Confirm transfer logistics and route custody",
             "tone_profile": "restrained, observational, unsentimental",
+            "scene_mode": "new_scene",
+            "power_dynamics": "principal controls environment",
+            "proximity_level": 0,
+            "fatigue_strain": 0,
+            "last_scene_id": "",
+            "last_scene_generated_at": "",
+            "last_known_locations": {
+                "current": "Valdai Residence — Continuity Office",
+                "previous": "none (first scene)",
+            },
+            "unresolved_objects": [],
+            "open_threads": [],
         }
         with open(state_path, "w") as f:
             yaml.dump(starter_state, f, default_flow_style=False)

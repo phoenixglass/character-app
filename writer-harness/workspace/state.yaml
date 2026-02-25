@@ -1,24 +1,37 @@
 date_or_day_count: Day 0
-persistent_objects: []
 devices_and_objects_in_scene:
 - FSB dossier on Phoenix Glass
 - Desk phone
 - Samovar and mug
 - Pen (uncapped, ink won't dry mid-signature)
 elapsed_time_since_last_scene: 0 minutes
-location_current: "Valdai Residence \u2014 Continuity Office"
+fatigue_strain: 0
+last_known_locations:
+  current: "Valdai Residence — Continuity Office"
+  previous: none (first scene)
+last_scene_generated_at: ''
+last_scene_id: ''
+location_current: "Valdai Residence — Continuity Office"
 location_previous: none (first scene)
+open_threads: []
+persistent_objects: []
 physical_constraints:
   fatigue: []
   injuries: []
   restraints: []
+power_dynamics: principal controls environment
+proximity_level: 0
 relationship_elapsed_time: no contact yet
 relationship_last_contact: Phoenix is still in Norwalk, CT
 relationship_status_note: no contact; Phoenix is unaware she is being observed
 scene_goal: Get the American (Phoenix) to Russia securely
+scene_mode: new_scene
+scene_objective: Confirm transfer logistics and route custody
+strategic_goal: Get the American (Phoenix) to Russia securely
 time_of_day: early afternoon
 tone_profile: restrained, observational, unsentimental
 transport_last_leg: {}
+unresolved_objects: []
 who_present:
 - Putin
 - Patrushev
