@@ -7,6 +7,7 @@ next scene. They are what makes the engine actually change future behavior.
 from __future__ import annotations
 
 from .models import TrajectoryState, BehaviorConstraints
+from .tension_inject import inject_into_scene_contract
 from .counterfactual_activate import update_counterfactual_pressure, select_counterfactual_intrusions
 from .counterfactual_inject import compile_counterfactual_beats
 
@@ -283,6 +284,8 @@ def compile_behavior_constraints(
         raw_rationale=rationale,
     )
 
+    # PTE-selected scenario is binding for the next scene when present.
+    return inject_into_scene_contract(base, trajectory_state.pte_pending)
     selected = select_counterfactual_intrusions(
         trajectory_state,
         scene_context or {},

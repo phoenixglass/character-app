@@ -119,6 +119,15 @@ def _migrate(raw: dict, from_version: int) -> dict:
         raw.setdefault("boundaries_crossed", [])
         raw.setdefault("outcome_window", 10)
 
+    if from_version < 2:
+        raw.setdefault("cost_balances", {})
+        raw.setdefault("unsaid_track", [])
+        raw.setdefault("boundary_history", [])
+        raw.setdefault("meta_phase", {})
+        raw.setdefault("decision_ledger", [])
+        raw.setdefault("location_context", {})
+        raw.setdefault("pte_history", [])
+        raw.setdefault("pte_pending", None)
     # Version 1 → 2: counterfactual/perception-bias support
     if from_version < 2:
         raw.setdefault("counterfactuals", [])

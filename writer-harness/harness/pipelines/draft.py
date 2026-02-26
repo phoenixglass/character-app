@@ -34,6 +34,10 @@ from harness.consequence import (
     extract_outcomes,
     apply_consequences,
     compile_behavior_constraints,
+    detect_irreversible_change,
+    score_scenarios,
+    select_primary_scenario,
+    validate_scenario_manifested,
     activate_counterfactual_intrusions,
     detect_irreversible_change,
 )
@@ -265,6 +269,11 @@ def draft_scene(
     # ------------------------------------------------------------------ #
     # Prompt assembly (texture injected here)                              #
     # ------------------------------------------------------------------ #
+    behavior_constraints = None
+    if use_consequence_engine:
+        _trajectory = load_trajectory_state(workspace_root)
+        behavior_constraints = compile_behavior_constraints(_trajectory)
+
     system_msg, user_msg = build_draft_prompt(
         ledger, rules, seed_text, lore_snippets,
         world_bible=world_bible,
@@ -363,6 +372,50 @@ def draft_scene(
     }
 
     if use_consequence_engine:
+        import copy
+        state_before = load_trajectory_state(workspace_root)
+        state_snapshot = copy.deepcopy(state_before)
+        outcome_signals = extract_outcomes(draft_text, scene_label=scene_path.stem)
+        updated_state, changelog = apply_consequences(
+            state_before,
+            outcome_signals,
+            scene_label=scene_path.stem,
+        )
+        gate_report = detect_irreversible_change(
+            draft_text,
+            state_snapshot,
+            updated_state,
+            outcome_signals,
+        )
+
+        scored = score_scenarios(updated_state)
+        chosen = select_primary_scenario(scored)
+        updated_state.pte_pending = chosen
+        if chosen and not validate_scenario_manifested(draft_text, chosen):
+            repair_system, repair_user = _build_tension_repair_prompt(
+                draft_text,
+                chosen,
+                ledger,
+                rules,
+                world_bible=world_bible,
+            )
+            draft_text = provider.generate(
+                repair_user,
+                max_tokens=_cfg.settings.max_tokens,
+                system=repair_system,
+                temperature=0.5,
+            )
+            result["draft_text"] = draft_text
+
+        save_trajectory_state(updated_state, workspace_root)
+
+        result["consequence"] = {
+            "trajectory_state": updated_state,
+            "outcome_signals": outcome_signals,
+            "changelog": changelog,
+            "gate_report": gate_report,
+            "pte_scored": scored,
+            "pte_chosen": chosen,
         if traj_state is None:
             traj_state = load_trajectory_state(workspace_root)
         state_before = traj_state.model_copy(deep=True)
@@ -394,6 +447,47 @@ def draft_scene(
     return result
 
 
+def _build_tension_repair_prompt(
+    draft_text: str,
+    scenario,
+    ledger,
+    rules,
+    world_bible: str = "",
+) -> tuple[str, str]:
+    """Build targeted repair prompt for missing required tension beat manifestation."""
+    from harness.prompt_builder import PromptBuilder
+
+    builder = PromptBuilder()
+    builder.add_system(
+        """You are a prose repair assistant.
+Your ONLY job: revise the opening paragraph and one mid-scene paragraph so the required predictive tension appears.
+
+CRITICAL:
+- Keep plot, POV, and dialogue intent intact.
+- Do not add tidy closure.
+- Output full revised prose only."""
+    )
+    builder.add_continuity_ledger(ledger)
+    builder.add_style_rules(rules)
+    if world_bible:
+        builder.add_world_bible(world_bible)
+
+    req_block = "## REQUIRED TENSION BEATS (must appear):\n\n"
+    for beat in scenario.required_beats[:2]:
+        req_block += f"- {beat}\n"
+    if scenario.prohibited_moves:
+        req_block += "\n## PROHIBITED MOVES:\n\n"
+        for move in scenario.prohibited_moves:
+            req_block += f"- {move}\n"
+
+    builder.sections["VIOLATIONS"] = req_block
+    builder.sections["DRAFT_TEXT"] = f"```\n{draft_text}\n```"
+    builder.add_task(
+        "Revise only the opening and one mid-scene paragraph to manifest at least one required beat. Return full revised prose."
+    )
+    return builder.build_split()
+
+
 def _build_texture_repair_prompt(
     draft_text: str,
     texture,
@@ -423,6 +517,7 @@ CRITICAL:
     builder.add_style_rules(rules)
     if world_bible:
         builder.add_world_bible(world_bible)
+    if behavior_constraints is not None:
     if behavior_constraints:
         builder.add_behavior_constraints(behavior_constraints)
 
