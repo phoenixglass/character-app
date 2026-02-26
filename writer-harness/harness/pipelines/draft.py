@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Optional
 import re
 import yaml
 
@@ -224,6 +225,12 @@ def draft_scene(
         location_yaml = load_location_yaml(room_id, workspace_root)
 
         mem = TextureMemory(workspace_root)
+        _tex_regime: Optional[str] = regime if regime else None
+        _tex_security_posture: Optional[float] = None
+        _tex_protocol_strictness: Optional[float] = None
+        if trajectory_state is not None:
+            _tex_security_posture = trajectory_state.cost_balances.security_posture
+            _tex_protocol_strictness = trajectory_state.cost_balances.protocol_strictness
         texture = generate_scene_texture(
             scene_id=scene_id,
             room_id=room_id,
@@ -232,6 +239,9 @@ def draft_scene(
             location_yaml=location_yaml,
             policy=texture_policy,
             texture_memory=mem,
+            regime=_tex_regime,
+            security_posture=_tex_security_posture,
+            protocol_strictness=_tex_protocol_strictness,
         )
         texture_report = validate_texture(texture, texture_policy)
         # If structural validation fails, downgrade to no texture rather than
