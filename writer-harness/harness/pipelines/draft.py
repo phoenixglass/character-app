@@ -1,7 +1,8 @@
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Any
 import re
 import yaml
+from pydantic import ValidationError
 
 import harness.config as _cfg
 from harness.models import ContinuityLedger, TexturePolicy
@@ -102,10 +103,63 @@ def load_continuity_ledger(state_path: Path) -> ContinuityLedger:
     except yaml.YAMLError:
         return default_ledger
 
-    if not data:
+    if not data or not isinstance(data, dict):
         return default_ledger
 
-    return ContinuityLedger(**data)
+    def _coerce_list(value: Any) -> list[str]:
+        if value is None:
+            return []
+        if isinstance(value, list):
+            return [str(item) for item in value if item is not None]
+        if isinstance(value, str):
+            return [value]
+        return []
+
+    def _coerce_optional_dict(value: Any) -> dict[str, Any] | None:
+        return value if isinstance(value, dict) else None
+
+    def _coerce_int(value: Any, default: int = 0) -> int:
+        if isinstance(value, bool):
+            return default
+        if isinstance(value, int):
+            return value
+        if isinstance(value, str):
+            try:
+                return int(value.strip())
+            except ValueError:
+                return default
+        return default
+
+    normalized_data = dict(data)
+    normalized_data["who_present"] = _coerce_list(data.get("who_present"))
+    normalized_data["persistent_objects"] = _coerce_list(data.get("persistent_objects"))
+    normalized_data["devices_and_objects_in_scene"] = _coerce_list(data.get("devices_and_objects_in_scene"))
+    normalized_data["unresolved_objects"] = _coerce_list(data.get("unresolved_objects"))
+    normalized_data["open_threads"] = _coerce_list(data.get("open_threads"))
+
+    normalized_data["transport_last_leg"] = _coerce_optional_dict(data.get("transport_last_leg"))
+    normalized_data["physical_constraints"] = _coerce_optional_dict(data.get("physical_constraints"))
+    normalized_data["last_known_locations"] = _coerce_optional_dict(data.get("last_known_locations"))
+
+    normalized_data["proximity_level"] = _coerce_int(data.get("proximity_level"), default=0)
+    normalized_data["fatigue_strain"] = _coerce_int(data.get("fatigue_strain"), default=0)
+
+    for field in (
+        "location_current",
+        "time_of_day",
+        "date_or_day_count",
+        "elapsed_time_since_last_scene",
+    ):
+        value = data.get(field)
+        if value in (None, ""):
+            normalized_data[field] = getattr(default_ledger, field)
+        else:
+            normalized_data[field] = str(value)
+
+    try:
+        return ContinuityLedger(**normalized_data)
+    except ValidationError:
+        return default_ledger
 
 
 def extract_seed_text(scene_content: str) -> str:
