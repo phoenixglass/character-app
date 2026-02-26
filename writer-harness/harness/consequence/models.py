@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import List, Optional, Dict, Any, Literal
 from typing import List, Optional, Literal
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 # ---------------------------------------------------------------------------
@@ -193,6 +193,11 @@ class CostBalances(BaseModel):
     intimacy_risk: float = 0.0
     leverage_balance: float = 0.0
     political_capital_spent: float = 0.0
+    # GCS-fed fields (set via apply_gcs_to_trajectory; only ever raised, never lowered)
+    surveillance_intensity: float = 0.0
+    media_cycle_pressure: float = 0.0
+    institutional_gravity: float = 0.0
+    resource_scarcity: float = 0.0
 
 
 class UnsaidItem(BaseModel):
@@ -410,6 +415,137 @@ class CFEPolicy(BaseModel):
     resolve_on_surface_probability: float = 0.5
 
 
+# ---------------------------------------------------------------------------
+# Geopolitical Context State (Kremlin Context Module)
+# ---------------------------------------------------------------------------
+
+_GCS_UNIT_FIELDS = (
+    "war_intensity", "sanctions_pressure", "elite_fragmentation",
+    "public_stability", "foreign_intel_attention", "media_control_intensity",
+    "internal_security_paranoia", "legal_repression_level", "corruption_friction",
+    "logistics_strain", "leadership_health_rumor_level",
+    "opsec_strictness", "protocol_pressure", "optics_sensitivity",
+    "scheduling_volatility", "leak_risk", "internal_loyalty_test_frequency",
+)
+
+
+class GeopoliticalContextState(BaseModel):
+    """Raw operating-climate variables + derived constraint metrics.
+
+    Raw variables are set by initialization or event-driven updates.
+    Derived metrics are recomputed from raw variables on every update;
+    they are stored for persistence but should never be set directly.
+
+    No exposition is generated here — only numbers that feed:
+      CostBalances, HimState.operational_caution, and MustEvent generation.
+    """
+
+    # ── Raw variables ─────────────────────────────────────────────────────
+    war_active: bool = True
+    war_intensity: float = 0.0
+    sanctions_pressure: float = 0.0
+    elite_fragmentation: float = 0.0
+    public_stability: float = 0.0
+    foreign_intel_attention: float = 0.0
+    media_control_intensity: float = 0.0
+    internal_security_paranoia: float = 0.0
+    legal_repression_level: float = 0.0
+    corruption_friction: float = 0.0
+    logistics_strain: float = 0.0
+    leadership_health_rumor_level: float = 0.0
+
+    # ── Derived metrics (recomputed by model_validator after every init) ──
+    opsec_strictness: float = 0.0
+    protocol_pressure: float = 0.0
+    optics_sensitivity: float = 0.0
+    scheduling_volatility: float = 0.0
+    leak_risk: float = 0.0
+    internal_loyalty_test_frequency: float = 0.0
+
+    @field_validator(*_GCS_UNIT_FIELDS, mode="before")
+    @classmethod
+    def clamp_unit(cls, v: object) -> float:
+        return max(0.0, min(1.0, float(v)))  # type: ignore[arg-type]
+
+    @model_validator(mode="after")
+    def _compute_derived(self) -> "GeopoliticalContextState":
+        """Recompute derived metrics from raw variables."""
+        wi = self.war_intensity
+        sp = self.sanctions_pressure
+        ef = self.elite_fragmentation
+        ps = self.public_stability
+        fi = self.foreign_intel_attention
+        mc = self.media_control_intensity
+        isp = self.internal_security_paranoia
+        lr = self.legal_repression_level
+        cf = self.corruption_friction
+        ls = self.logistics_strain
+
+        object.__setattr__(
+            self, "opsec_strictness",
+            round(max(0.0, min(1.0, 0.35 * fi + 0.35 * isp + 0.30 * wi)), 4)
+        )
+        object.__setattr__(
+            self, "protocol_pressure",
+            round(max(0.0, min(1.0, 0.50 * isp + 0.30 * mc + 0.20 * wi)), 4)
+        )
+        object.__setattr__(
+            self, "optics_sensitivity",
+            round(max(0.0, min(1.0, 0.50 * mc + 0.30 * ps + 0.20 * sp)), 4)
+        )
+        object.__setattr__(
+            self, "scheduling_volatility",
+            round(max(0.0, min(1.0, 0.45 * wi + 0.30 * ls + 0.25 * isp)), 4)
+        )
+        object.__setattr__(
+            self, "leak_risk",
+            round(max(0.0, min(1.0, 0.45 * ef + 0.35 * cf + 0.20 * fi)), 4)
+        )
+        object.__setattr__(
+            self, "internal_loyalty_test_frequency",
+            round(max(0.0, min(1.0, 0.50 * ef + 0.30 * isp + 0.20 * lr)), 4)
+        )
+        return self
+
+
+class OffscreenEvent(BaseModel):
+    """An event that happens off-page and nudges the geopolitical context."""
+
+    id: str
+    type: Literal[
+        "battlefield_spike",
+        "sanctions_update",
+        "elite_arrest",
+        "leak",
+        "public_unrest",
+        "intl_summit",
+        "security_incident",
+        "propaganda_cycle_shift",
+    ]
+    severity: float = 0.5
+    occurs_at_utc: Optional[str] = None
+    # field-name → float delta applied scaled by severity
+    effects: Dict[str, float] = Field(default_factory=dict)
+
+    @field_validator("severity", mode="before")
+    @classmethod
+    def clamp_severity(cls, v: object) -> float:
+        return max(0.0, min(1.0, float(v)))  # type: ignore[arg-type]
+
+
+class MustEvent(BaseModel):
+    """A mechanical beat the scene generator must satisfy.
+
+    Produced when a GCS derived metric crosses a threshold.
+    Contains a constraint string (not exposition).
+    """
+
+    event_type: str       # e.g. "OPSEC_TIGHTENING"
+    description: str      # short label for logging
+    constraint: str       # binding instruction for scene generation
+    triggered_by: str     # which metric/threshold caused this
+
+
 class TrajectoryState(BaseModel):
     """Persistent psychological state across scenes for one storyline."""
 
@@ -451,6 +587,10 @@ class TrajectoryState(BaseModel):
     regret_index_phoenix: float = 0.0
     regret_index_him: float = 0.0
     cfe_policy: CFEPolicy = Field(default_factory=CFEPolicy)
+
+    # ── Geopolitical Context Module ───────────────────────────────────────
+    geopolitical_context: Optional[GeopoliticalContextState] = None
+    must_events_pending: List[MustEvent] = Field(default_factory=list)
 
     # Rolling window size for last_scene_outcomes
     outcome_window: int = 10

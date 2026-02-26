@@ -48,6 +48,14 @@ from .phase_rules import get_phase_rules, PhaseRules
 from .phase_validate import validate_scene_for_phase, PhaseValidationReport
 from .phase_transition_detect import detect_phase_transition, apply_phase_transition
 from .regime_rules import compile_regime_overrides, validate_scene_against_regime
+from .models import GeopoliticalContextState, OffscreenEvent, MustEvent
+from .context_engine import (
+    MODERN_RUSSIA_BASELINE,
+    build_baseline,
+    update_geopolitical_context,
+    apply_gcs_to_trajectory,
+    tick_context,
+)
 
 __all__ = [
     "TrajectoryState",
@@ -102,4 +110,12 @@ __all__ = [
     "apply_phase_transition",
     "compile_regime_overrides",
     "validate_scene_against_regime",
+    "GeopoliticalContextState",
+    "OffscreenEvent",
+    "MustEvent",
+    "MODERN_RUSSIA_BASELINE",
+    "build_baseline",
+    "update_geopolitical_context",
+    "apply_gcs_to_trajectory",
+    "tick_context",
 ]
