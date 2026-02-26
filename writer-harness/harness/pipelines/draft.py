@@ -85,26 +85,25 @@ def _load_recent_scene_context(
 
 def load_continuity_ledger(state_path: Path) -> ContinuityLedger:
     """Load ledger from YAML."""
-    if not state_path.exists():
-        return ContinuityLedger(
-            location_current="Unknown",
-            time_of_day="unknown",
-            date_or_day_count="unknown",
-            elapsed_time_since_last_scene="unknown",
-            who_present=[],
-        )
+    default_ledger = ContinuityLedger(
+        location_current="Unknown",
+        time_of_day="unknown",
+        date_or_day_count="unknown",
+        elapsed_time_since_last_scene="unknown",
+        who_present=[],
+    )
 
-    with open(state_path, "r", encoding="utf-8", errors="replace") as f:
-        data = yaml.safe_load(f) or {}
+    if not state_path.exists():
+        return default_ledger
+
+    try:
+        with open(state_path, "r", encoding="utf-8", errors="replace") as f:
+            data = yaml.safe_load(f) or {}
+    except yaml.YAMLError:
+        return default_ledger
 
     if not data:
-        return ContinuityLedger(
-            location_current="Unknown",
-            time_of_day="unknown",
-            date_or_day_count="unknown",
-            elapsed_time_since_last_scene="unknown",
-            who_present=[],
-        )
+        return default_ledger
 
     return ContinuityLedger(**data)
 

@@ -38,6 +38,15 @@ class TestLoadContinuityLedger:
         assert ledger.location_current == "Unknown"
         assert ledger.who_present == []
 
+    def test_malformed_yaml_returns_defaults(self, tmp_path):
+        state_path = tmp_path / "state.yaml"
+        state_path.write_text("""who_present:
+  - Alice
+  bad: value""")
+        ledger = load_continuity_ledger(state_path)
+        assert ledger.location_current == "Unknown"
+        assert ledger.who_present == []
+
 
 # ── extract_seed_text ───────────────────────────────────────────────
 class TestExtractSeedText:
