@@ -7,7 +7,8 @@ incremental (0.02–0.15 per event). All changes are logged for debugging.
 from __future__ import annotations
 
 import copy
-from typing import List, Tuple
+from datetime import datetime, timezone
+from typing import Any, List, Optional, Tuple
 
 from .models import (
     TrajectoryState,
@@ -15,6 +16,9 @@ from .models import (
     OutcomeSummary,
     DebtRecord,
     ChangeLogEntry,
+    PhaseEvent,
+)
+from .phase_shift_detect import PhaseShiftResult, detect_phase_shift
     DecisionRecord,
 )
 from .counterfactual_select import select_fork_decisions
@@ -282,3 +286,52 @@ def apply_consequences(
         )
 
     return state, log
+
+
+def apply_phase_shift(
+    before_state: TrajectoryState,
+    updated_state: TrajectoryState,
+    outcome_signals: OutcomeSignals,
+    scene_id: str,
+    decisions: Any = None,
+    scene_context: Optional[dict[str, Any]] = None,
+) -> Optional[PhaseShiftResult]:
+    """Apply phase-transition metadata after a scene passes irreversibility."""
+    result = detect_phase_shift(
+        before_state=before_state,
+        outcome_signals=outcome_signals,
+        decisions=decisions,
+        scene_context=scene_context,
+    )
+
+    if not result:
+        updated_state.phase_shift = False
+        return None
+
+    updated_state.phase_shift = True
+    updated_state.phase.current_phase = result.to_phase
+    updated_state.last_phase_shift_scene_id = scene_id
+    updated_state.phase_shift_type = result.phase_shift_type
+    updated_state.phase_shift_details = result.details
+    updated_state.phase_history.append(
+        PhaseEvent(
+            scene_id=scene_id,
+            from_phase=result.from_phase,
+            to_phase=result.to_phase,
+            phase_shift_type=result.phase_shift_type,
+            timestamp=datetime.now(timezone.utc).isoformat(),
+            notes=f"{result.phase_shift_type}: {result.from_phase} → {result.to_phase}",
+        )
+    )
+
+    if result.phase_shift_type == "FIRST_INTIMACY":
+        updated_state.milestones.first_intimacy.occurred = True
+        updated_state.milestones.first_intimacy.scene_id = scene_id
+    elif result.phase_shift_type == "FIRST_BETRAYAL":
+        updated_state.milestones.first_betrayal.occurred = True
+        updated_state.milestones.first_betrayal.scene_id = scene_id
+    elif result.phase_shift_type == "FIRST_PROTOCOL_BREACH":
+        updated_state.milestones.first_protocol_breach.occurred = True
+        updated_state.milestones.first_protocol_breach.scene_id = scene_id
+
+    return result

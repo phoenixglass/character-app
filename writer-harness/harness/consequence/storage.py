@@ -120,6 +120,23 @@ def _migrate(raw: dict, from_version: int) -> dict:
         raw.setdefault("outcome_window", 10)
     if from_version < 2:
         raw.setdefault("schema_version", 2)
+        raw.setdefault("phase", {"current_phase": "containment"})
+        raw.setdefault("phase_shift", False)
+        raw.setdefault("last_phase_shift_scene_id", None)
+        raw.setdefault("phase_shift_type", None)
+        raw.setdefault("phase_shift_details", None)
+        raw.setdefault("phase_history", [])
+        raw.setdefault(
+            "milestones",
+            {
+                "first_intimacy": {"occurred": False, "scene_id": None},
+                "first_betrayal": {"occurred": False, "scene_id": None},
+                "first_protocol_breach": {"occurred": False, "scene_id": None},
+                "first_truth_exchange": {"occurred": False, "scene_id": None},
+                "first_overt_threat": {"occurred": False, "scene_id": None},
+                "first_bargain": {"occurred": False, "scene_id": None},
+            },
+        )
         raw.setdefault("meta_phase", {
             "regime": "containment",
             "regime_stability": 1.0,

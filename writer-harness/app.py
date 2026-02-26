@@ -2456,6 +2456,34 @@ with tab_trajectory:
     # ── Load current state ────────────────────────────────────────────────
     _traj = load_trajectory_state(WORKSPACE_ROOT)
 
+    st.markdown("#### Phase")
+    st.markdown(f"**Current phase:** `{_traj.phase.current_phase}`")
+    if _traj.phase_shift:
+        _from_phase = (
+            _traj.phase_history[-1].from_phase if _traj.phase_history else "unknown"
+        )
+        st.warning(
+            "PHASE SHIFT — "
+            f"{_traj.phase_shift_type or 'UNKNOWN'} ({_from_phase} → {_traj.phase.current_phase})"
+        )
+
+    _phase_override = st.text_input(
+        "Override phase (debug)",
+        value=_traj.phase.current_phase,
+        help="Debug only: set a phase value and persist it immediately.",
+    )
+    if st.button("Apply phase override", key="apply_phase_override_btn"):
+        _traj.phase.current_phase = (_phase_override or _traj.phase.current_phase).strip()
+        _traj.phase_shift = False
+        save_trajectory_state(_traj, WORKSPACE_ROOT)
+        st.success(f"Phase set to {_traj.phase.current_phase}.")
+        st.rerun()
+
+    if _traj.phase_history:
+        st.markdown("**Phase history:**")
+        for _evt in reversed(_traj.phase_history[-10:]):
+            st.markdown(
+                f"- `{_evt.scene_id}` — {_evt.phase_shift_type}: {_evt.from_phase} → {_evt.to_phase}"
     _recent_transition = (
         st.session_state.get("_post_draft", {}).get("consequence", {}) or {}
     ).get("transition")
