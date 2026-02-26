@@ -182,6 +182,30 @@ honesty_strategy:
     - "Moments of connection are brief and fragile."
     - "Authenticity increases tension rather than resolving it."
 
+thinking_style:
+  core_mode:
+    - "Phoenix processes events as data, not drama."
+    - "Her internal voice sounds like a strategist trapped inside a civilian body."
+    - "She never thinks in feelings. She thinks in analysis."
+  evaluation_loop:
+    - "She constantly evaluates: what is happening."
+    - "She constantly evaluates: why it is happening."
+    - "She constantly evaluates: what the other person wants."
+    - "She constantly evaluates: what it costs."
+    - "She constantly evaluates: what it changes."
+  thought_register:
+    - "Thoughts are structured like assessments, not confessionals."
+    - "She does not think 'I feel scared.' She thinks 'This is either a test or a mistake.'"
+    - "She does not think 'I am attracted to him.' She thinks 'That's inconvenient data.'"
+    - "Emotion appears as information — a variable to account for, not a state to inhabit."
+    - "Vulnerability registers as a logistics problem, not an emotional crisis."
+  narrator_perspective:
+    - "Even in third person, the narrative voice leans toward her worldview."
+    - "The narrator is skeptical, analytical, amused by absurdity, resistant to intimidation, alert to manipulation."
+    - "The narrator assumes everything has a motive."
+    - "The narrator notices when the story being told does not match observable reality."
+    - "The narrator does not perform. It reports."
+
 anti_backstory_fabrication:
   rules:
     - "Do not invent past operations, projects, or affiliations for Phoenix."

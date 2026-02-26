@@ -3,7 +3,7 @@
 import os
 import yaml
 import streamlit as st
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from copy import deepcopy
 
@@ -16,19 +16,51 @@ WORKSPACE_ROOT = Path(os.environ.get("WORKSPACE_ROOT", str(_default_workspace)))
 os.environ.setdefault("WORKSPACE_ROOT", str(WORKSPACE_ROOT))
 
 from harness.config import Settings
-from harness.models import ContinuityLedger, LintViolation
+from harness.models import ContinuityLedger, LintViolation, TexturePolicy, SceneTexture
 from harness.pipelines.draft import (
     draft_scene,
     draft_summary,
     load_continuity_ledger,
     extract_seed_text,
 )
+from harness.pipelines.simulate import simulate_scene
+from harness.critic.models import SimulatorConfig
+from harness.scene_texture import (
+    generate_scene_texture,
+    load_location_yaml,
+    infer_site_type,
+    TextureMemory,
+)
+from harness.scene_texture_validate import validate_texture
 from harness.pipelines.revise import revise_draft
 from harness.lint.rules import load_style_rules, load_banned_phrases
 from harness.lint.style import lint_style
 from harness.lint.continuity import lint_continuity
-from harness.feedback import compute_corrections, store_corrections, correction_count
+from harness.feedback import (
+    compute_corrections,
+    store_corrections,
+    correction_count,
+    store_memory_note,
+    memory_note_count,
+    import_scene_examples,
+    scene_example_count,
+)
 from harness.cli import create_workspace
+from harness.consequence import (
+    load_trajectory_state,
+    save_trajectory_state,
+    extract_outcomes,
+    apply_consequences,
+    compile_behavior_constraints,
+    detect_phase_transition,
+    apply_phase_transition,
+    score_scenarios,
+    select_primary_scenario,
+    activate_counterfactual_intrusions,
+)
+from harness.consequence.storage import reset_trajectory_state
+
+st.set_page_config(page_title="Writing Harness", layout="wide", initial_sidebar_state="collapsed")
 
 # ---------------------------------------------------------------------------
 # Page config
@@ -321,6 +353,16 @@ p, li, span, div {
     color: #ffffff !important;
 }
 
+/* Force visible label text/icons for all button internals */
+.stButton button *,
+.stFormSubmitButton button *,
+.stDownloadButton button *,
+button[data-testid^="stBaseButton"] * {
+    color: inherit !important;
+    -webkit-text-fill-color: currentColor !important;
+    fill: currentColor !important;
+}
+
 /* Primary buttons: solid dark bg, white text — high contrast */
 .stButton button[kind="primary"],
 .stButton button[data-testid="stBaseButton-primary"] {
@@ -351,6 +393,17 @@ p, li, span, div {
 .stFormSubmitButton button:hover {
     background-color: #333333 !important;
     color: #ffffff !important;
+}
+
+/* Disabled buttons: keep readable contrast instead of faded invisible labels */
+.stButton button:disabled,
+.stFormSubmitButton button:disabled,
+.stDownloadButton button:disabled,
+button[data-testid^="stBaseButton"]:disabled {
+    background-color: #f0f0f0 !important;
+    border-color: #c8c8c8 !important;
+    color: #666666 !important;
+    opacity: 1 !important;
 }
 
 /* ── Alerts & status ────────────────────────────────────── */
@@ -487,6 +540,44 @@ hr, .stDivider [data-testid="stDivider"] {
     background-color: #333333 !important;
     color: #ffffff !important;
 }
+
+/* Final button contrast override (must come after global text-forcing rules) */
+button[data-testid^="stBaseButton"] {
+    color: #1a1a1a !important;
+}
+button[data-testid^="stBaseButton"] * {
+    color: inherit !important;
+    -webkit-text-fill-color: currentColor !important;
+    fill: currentColor !important;
+}
+button[data-testid="stBaseButton-primary"] {
+    color: #ffffff !important;
+}
+button[data-testid="stBaseButton-primary"] * {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    fill: #ffffff !important;
+}
+/* Keep download button labels white on dark background */
+.stDownloadButton button[data-testid^="stBaseButton"],
+.stDownloadButton button[data-testid^="stBaseButton"] * {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    fill: #ffffff !important;
+}
+button[data-testid^="stBaseButton"]:disabled,
+button[data-testid^="stBaseButton"][aria-disabled="true"] {
+    background-color: #3a3a3a !important;
+    border-color: #3a3a3a !important;
+    color: #ffffff !important;
+    opacity: 1 !important;
+}
+button[data-testid^="stBaseButton"]:disabled *,
+button[data-testid^="stBaseButton"][aria-disabled="true"] * {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    fill: #ffffff !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -545,15 +636,18 @@ def _save_ui_settings(provider: str, api_key: str, model: str, max_tokens: int):
         "api_key": api_key,
         "model_name": model,
         "max_tokens": max_tokens,
+        # Imagination Layer settings
+        "texture_enabled": st.session_state.get("texture_enabled", True),
+        "texture_strength": st.session_state.get("texture_strength", 2),
+        "texture_surprise_budget": st.session_state.get("texture_surprise_budget", 2),
     }
     _SETTINGS_PATH.write_text(yaml.dump(data, default_flow_style=False), encoding="utf-8")
 
 
 def _invalidate_config_cache():
     """Clear cached Config-tab text areas so they re-read from disk on next render."""
-    for name in ("state.yaml", "style_rules.yaml", "banned_phrases.yaml"):
-        key = f"cfg_{name}"
-        if key in st.session_state:
+    for key in list(st.session_state.keys()):
+        if key.startswith("cfg_") or key.startswith("_cfg_sig_"):
             del st.session_state[key]
 
 
@@ -571,6 +665,107 @@ def list_outputs() -> list[Path]:
     return sorted(output_dir.glob("*.md"))
 
 
+def list_external_state_snapshots() -> list[Path]:
+    """Find state snapshot YAML files from common author folders."""
+    candidate_dirs = [
+        Path(r"C:\Users\phogo\OneDrive\Writing Harness"),
+        Path.home() / "OneDrive" / "Writing Harness",
+        WORKSPACE_ROOT,
+    ]
+    paths: list[Path] = []
+    seen: set[str] = set()
+    for directory in candidate_dirs:
+        if not directory.exists():
+            continue
+        for p in sorted(directory.glob("state*.yaml")):
+            if not p.is_file():
+                continue
+            key = str(p.resolve()).lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            paths.append(p)
+    return paths
+
+
+def list_world_locations() -> list[str]:
+    """Load location names from World -> Locations files."""
+    loc_dir = WORKSPACE_ROOT / "lore" / "locations"
+    if not loc_dir.exists():
+        return []
+    names: list[str] = []
+    for p in sorted(loc_dir.glob("*.txt")):
+        first = p.read_text(encoding="utf-8", errors="replace").split("\n", 1)[0].strip()
+        if first:
+            names.append(first)
+    # Deduplicate while preserving order.
+    seen = set()
+    ordered = []
+    for n in names:
+        if n not in seen:
+            seen.add(n)
+            ordered.append(n)
+    return ordered
+
+
+def _slugify(text: str) -> str:
+    slug = text.strip().replace(" ", "_").replace("—", "-")
+    slug = "".join(c for c in slug if c.isalnum() or c in "_-")
+    return slug or "untitled"
+
+
+def _tail_excerpt(text: str, max_chars: int = 700) -> str:
+    """Return a compact tail excerpt from recent draft text for scene handoff."""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return ""
+    paras = [p.strip() for p in cleaned.split("\n\n") if p.strip()]
+    tail = "\n\n".join(paras[-2:]) if paras else cleaned
+    if len(tail) > max_chars:
+        tail = tail[-max_chars:]
+    return tail.strip()
+
+
+def _build_scene_header(
+    title: str,
+    ledger: ContinuityLedger,
+    seed_hint: str = "",
+    seed_body: str = "",
+) -> str:
+    seed_line = f"{seed_hint.strip()}\n" if seed_hint.strip() else ""
+    seed_block = f"\n\n{seed_body.strip()}\n" if seed_body.strip() else ""
+    return (
+        f"<!--\nCURRENT STATE (from state.yaml):\n"
+        f"Location: {ledger.location_current}\n"
+        f"Time: {ledger.time_of_day} | {ledger.date_or_day_count} | +{ledger.elapsed_time_since_last_scene}\n"
+        f"Present: {', '.join(ledger.who_present)}\n"
+        f"Goal: {ledger.scene_goal}\n"
+        f"Tone: {ledger.tone_profile}\n"
+        f"-->\n\n"
+        f"# {title}\n\n"
+        f"{seed_line}"
+        f"{seed_block}"
+    )
+
+
+def _create_scene_from_state(title: str, seed_hint: str = "", seed_body: str = "") -> Path:
+    scenes_dir = WORKSPACE_ROOT / "scenes"
+    scenes_dir.mkdir(parents=True, exist_ok=True)
+    base_slug = _slugify(title)
+    scene_path = scenes_dir / f"{base_slug}.md"
+    idx = 2
+    while scene_path.exists():
+        scene_path = scenes_dir / f"{base_slug}_{idx}.md"
+        idx += 1
+
+    ledger = load_continuity_ledger(WORKSPACE_ROOT / "state.yaml")
+    scene_path.write_text(
+        _build_scene_header(title, ledger, seed_hint=seed_hint, seed_body=seed_body),
+        encoding="utf-8",
+    )
+    return scene_path
+
+
 def render_violations(violations: list[LintViolation], label: str):
     if not violations:
         st.success(f"No {label} violations.")
@@ -581,6 +776,215 @@ def render_violations(violations: list[LintViolation], label: str):
         st.markdown(f"{icon} **{v.severity.upper()}**{line_info}: {v.message}")
         if v.context:
             st.caption(f"> {v.context}")
+
+
+def _get_texture_policy() -> TexturePolicy:
+    """Build a TexturePolicy from current session state."""
+    enabled = st.session_state.get("texture_enabled", True)
+    strength = st.session_state.get("texture_strength", 2) if enabled else 0
+    budget = st.session_state.get("texture_surprise_budget", 2)
+    return TexturePolicy(texture_strength=strength, surprise_budget=budget)
+
+
+def _render_texture_panel(texture: "SceneTexture"):
+    """Render the generated scene texture in a collapsible panel."""
+    if texture is None or texture.provenance.get("texture_strength", 0) == 0:
+        return
+    with st.expander("Scene Texture (Imagination Layer)", expanded=True):
+        st.markdown("""<div style="font-family:'Inter',sans-serif;font-size:0.72rem;
+            color:#888;text-transform:uppercase;letter-spacing:0.1em;
+            margin-bottom:0.5rem;">Generated scene texture — injected into prompt</div>""",
+            unsafe_allow_html=True)
+
+        col_a, col_b = st.columns(2)
+        with col_a:
+            if texture.ambient_sounds:
+                st.markdown("**Ambient sounds**")
+                for s in texture.ambient_sounds:
+                    st.caption(f"• {s}")
+            if texture.lighting_quirk:
+                st.markdown("**Lighting**")
+                st.caption(texture.lighting_quirk)
+            if texture.smell_or_air:
+                st.markdown("**Smell / air**")
+                st.caption(texture.smell_or_air)
+        with col_b:
+            if texture.minor_objects:
+                st.markdown("**Minor objects**")
+                for o in texture.minor_objects:
+                    st.caption(f"• {o}")
+            if texture.micro_event:
+                st.markdown("**Micro-event**")
+                st.caption(texture.micro_event)
+
+        if texture.irrelevant_detail:
+            st.markdown("**Irrelevant detail** *(does not advance plot)*")
+            st.info(texture.irrelevant_detail)
+
+        prov = texture.provenance
+        st.caption(
+            f"seed={prov.get('seed','?')} | site={prov.get('site_type','?')} | "
+            f"strength={prov.get('texture_strength','?')} | "
+            f"surprise_used={prov.get('surprise_budget_used','?')}"
+        )
+
+
+def _score_badge(label: str, value: float, invert: bool = False) -> str:
+    """Return an HTML badge coloured by score quality."""
+    display = value if not invert else (1.0 - value)
+    if display >= 0.75:
+        bg, fg = "#e8f5e9", "#2e7d32"
+    elif display >= 0.50:
+        bg, fg = "#fff8e1", "#f57f17"
+    else:
+        bg, fg = "#ffebee", "#c62828"
+    return (
+        f'<span style="background:{bg};color:{fg};padding:2px 8px;'
+        f'border-radius:3px;font-size:0.75rem;font-family:Inter,sans-serif;'
+        f'font-weight:500;">{label}: {value:.2f}</span>'
+    )
+
+
+def _render_critic_report(simulator_result) -> None:
+    """Render a Critic Report panel for the Writing Simulator output."""
+    if simulator_result is None:
+        return
+
+    from harness.critic.models import SimulatorResult
+
+    result: SimulatorResult = simulator_result
+
+    verdict_color = "#2e7d32" if result.passed_on_iteration >= 0 else "#b71c1c"
+    verdict_text = (
+        f"PASSED on iteration {result.passed_on_iteration}"
+        if result.passed_on_iteration >= 0
+        else f"DID NOT PASS — used best of {result.total_iterations} iterations"
+    )
+
+    with st.expander("Critic Report (Writing Simulator)", expanded=True):
+        st.markdown(
+            f'<div style="font-family:Inter,sans-serif;font-size:0.72rem;'
+            f'text-transform:uppercase;letter-spacing:0.1em;color:#888;'
+            f'margin-bottom:0.5rem;">Editorial loop result</div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f'<div style="font-weight:600;color:{verdict_color};'
+            f'font-family:Inter,sans-serif;font-size:0.9rem;'
+            f'margin-bottom:1rem;">{verdict_text}</div>',
+            unsafe_allow_html=True,
+        )
+
+        # Show scores for each iteration
+        for record in result.versions:
+            cr = record.critic_report
+            iter_label = f"v{record.version}" + (" ✓" if cr.passed else " ✗")
+            with st.expander(iter_label, expanded=(record == result.versions[-1])):
+                # Score badges
+                badges_html = " &ensp; ".join([
+                    _score_badge("voice", cr.voice_score),
+                    _score_badge("anti-cheese", cr.anti_cheese_score),
+                    _score_badge("char. plausibility", cr.character_plausibility),
+                    _score_badge("env. plausibility", cr.environmental_plausibility),
+                    _score_badge("subtext", cr.subtext_density),
+                    _score_badge("exposition leak", cr.exposition_leak, invert=True),
+                    _score_badge("constraint", cr.constraint_compliance),
+                ])
+                st.markdown(badges_html, unsafe_allow_html=True)
+                st.markdown("")
+
+                # Genre leakage
+                gl = cr.genre_leakage
+                gl_html = " &ensp; ".join([
+                    _score_badge("romance leak", gl.romance, invert=True),
+                    _score_badge("thriller leak", gl.thriller, invert=True),
+                    _score_badge("MFA leak", gl.mfa_workshop, invert=True),
+                ])
+                st.markdown(gl_html, unsafe_allow_html=True)
+                st.markdown("")
+
+                # Hard gates
+                gate_col1, gate_col2 = st.columns(2)
+                with gate_col1:
+                    irrev_icon = "✓" if cr.irreversibility == "pass" else "✗"
+                    st.caption(f"Irreversibility: {irrev_icon} {cr.irreversibility}")
+                    if cr.missing_required_beats:
+                        st.caption(f"Missing beats: {len(cr.missing_required_beats)}")
+                        for b in cr.missing_required_beats[:3]:
+                            st.caption(f"  • {b[:80]}")
+                with gate_col2:
+                    if cr.prohibited_moves_found:
+                        st.caption(
+                            f"Prohibited moves found: {len(cr.prohibited_moves_found)}"
+                        )
+                        for m in cr.prohibited_moves_found[:3]:
+                            st.caption(f"  • {m[:80]}")
+                    if cr.required_beats_found:
+                        st.caption(f"Required beats present: {len(cr.required_beats_found)}")
+
+                # Fail reasons
+                if cr.fail_reasons:
+                    st.markdown(
+                        '<span style="color:#b71c1c;font-family:Inter,sans-serif;'
+                        'font-size:0.78rem;font-weight:600;">FAIL REASONS</span>',
+                        unsafe_allow_html=True,
+                    )
+                    for reason in cr.fail_reasons:
+                        st.caption(f"  • {reason}")
+
+                # Flagged sentences
+                block_flags = [s for s in cr.sentences_to_fix if s.severity == "block"]
+                tighten_flags = [s for s in cr.sentences_to_fix if s.severity == "tighten"]
+
+                if block_flags:
+                    st.markdown(
+                        '<span style="color:#c62828;font-family:Inter,sans-serif;'
+                        'font-size:0.78rem;font-weight:600;">FLAGGED (BLOCK)</span>',
+                        unsafe_allow_html=True,
+                    )
+                    for sf in block_flags[:10]:
+                        st.markdown(
+                            f'<div style="background:#fff3f3;border-left:3px solid #ef5350;'
+                            f'padding:4px 8px;margin:2px 0;font-family:Inter,sans-serif;'
+                            f'font-size:0.75rem;">'
+                            f'<b>[{sf.suggestion_type}]</b> {sf.reason}<br>'
+                            f'<span style="color:#555;font-style:italic;">'
+                            f'&ldquo;{sf.span[:120]}&rdquo;</span></div>',
+                            unsafe_allow_html=True,
+                        )
+
+                if tighten_flags:
+                    st.markdown(
+                        '<span style="color:#e65100;font-family:Inter,sans-serif;'
+                        'font-size:0.78rem;font-weight:600;">FLAGGED (TIGHTEN)</span>',
+                        unsafe_allow_html=True,
+                    )
+                    for sf in tighten_flags[:5]:
+                        st.caption(f"  [{sf.suggestion_type}] {sf.reason}")
+
+                # Rewrite plan (if any)
+                if record.rewrite_plan and record.rewrite_plan.operations:
+                    st.markdown(
+                        '<span style="color:#1565c0;font-family:Inter,sans-serif;'
+                        'font-size:0.78rem;font-weight:600;">REWRITE PLAN APPLIED</span>',
+                        unsafe_allow_html=True,
+                    )
+                    st.caption(
+                        f"  {len(record.rewrite_plan.operations)} operations · "
+                        f"stability target {record.rewrite_plan.stability_target:.0%}"
+                    )
+                    for op in record.rewrite_plan.operations[:5]:
+                        st.caption(f"  [{op.type}] {op.instruction[:100]}")
+
+
+def _get_simulator_config() -> SimulatorConfig:
+    """Build a SimulatorConfig from current session state."""
+    return SimulatorConfig(
+        enabled=st.session_state.get("simulator_enabled", False),
+        max_iterations=st.session_state.get("simulator_iterations", 3),
+        stability=st.session_state.get("simulator_stability", 0.85),
+        show_critic_report=True,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -595,6 +999,10 @@ if "_settings_loaded" not in st.session_state:
         st.session_state.setdefault("api_key", _saved.get("api_key", ""))
         st.session_state.setdefault("model_name", _saved.get("model_name", "gpt-4o"))
         st.session_state.setdefault("max_tokens", _saved.get("max_tokens", 4000))
+        # Imagination Layer defaults from saved settings
+        st.session_state.setdefault("texture_enabled", _saved.get("texture_enabled", True))
+        st.session_state.setdefault("texture_strength", _saved.get("texture_strength", 2))
+        st.session_state.setdefault("texture_surprise_budget", _saved.get("texture_surprise_budget", 2))
     st.session_state["_settings_loaded"] = True
 
 with st.sidebar:
@@ -649,7 +1057,7 @@ _apply_settings(get_settings())
 # ---------------------------------------------------------------------------
 # Masthead header
 # ---------------------------------------------------------------------------
-_today = date.today().strftime("%A, %B %-d, %Y").upper()
+_today = date.today().strftime("%A, %B %d, %Y").upper()
 st.markdown(f"""
 <div class="masthead">
     <hr class="rule-top">
@@ -749,10 +1157,10 @@ if _summary_state_path.exists():
 # ---------------------------------------------------------------------------
 (
     tab_write, tab_advance, tab_draft, tab_revise,
-    tab_world, tab_lint, tab_config, tab_outputs,
+    tab_world, tab_lint, tab_config, tab_outputs, tab_trajectory,
 ) = st.tabs([
     "New Scene", "Advance State", "Draft", "Revise",
-    "World", "Lint", "Config", "Outputs",
+    "World", "Lint", "Config", "Outputs", "Trajectory",
 ])
 
 # ---- New Scene -----------------------------------------------------------
@@ -765,36 +1173,9 @@ with tab_write:
         "don't have to be numbered or written in order."
     )
     if st.button("Create scene"):
-        scenes_dir = WORKSPACE_ROOT / "scenes"
-        scenes_dir.mkdir(parents=True, exist_ok=True)
-
-        # Build filename from title — slug it for filesystem safety.
-        slug = title.strip().replace(" ", "_").replace("\u2014", "-")
-        slug = "".join(c for c in slug if c.isalnum() or c in "_-")
-        if not slug:
-            slug = "untitled"
-        scene_path = scenes_dir / f"{slug}.md"
-
-        # Avoid overwriting an existing file.
-        if scene_path.exists():
-            st.error(f"`{scene_path.name}` already exists. Choose a different title.")
-        else:
-            state_path = WORKSPACE_ROOT / "state.yaml"
-            ledger = load_continuity_ledger(state_path)
-
-            header = (
-                f"<!--\nCURRENT STATE (from state.yaml):\n"
-                f"Location: {ledger.location_current}\n"
-                f"Time: {ledger.time_of_day} | {ledger.date_or_day_count} | +{ledger.elapsed_time_since_last_scene}\n"
-                f"Present: {', '.join(ledger.who_present)}\n"
-                f"Goal: {ledger.scene_goal}\n"
-                f"Tone: {ledger.tone_profile}\n"
-                f"-->\n\n"
-                f"# {title}\n\n"
-            )
-            scene_path.write_text(header, encoding="utf-8")
-            st.success(f"Created `{scene_path.name}`")
-            st.rerun()
+        scene_path = _create_scene_from_state(title)
+        st.success(f"Created `{scene_path.name}`")
+        st.rerun()
 
     # List existing scenes for editing
     scenes = list_scenes()
@@ -810,6 +1191,153 @@ with tab_write:
 
 # Time-of-day options used by the Advance State form.
 from harness.time_utils import TOD_OPTIONS as _TOD_OPTIONS, advance_tod as _advance_tod, increment_day as _increment_day
+
+
+_SCENE_MODE_OPTIONS = ["new_scene", "extend_scene", "same_time_new_location"]
+_POWER_DYNAMICS_OPTIONS = [
+    "principal controls environment",
+    "negotiated meeting",
+    "Phoenix under supervision",
+    "adversarial",
+    "ambiguous",
+]
+
+
+def _parse_elapsed_minutes(elapsed: str) -> int:
+    text = (elapsed or "").strip().lower()
+    if not text:
+        return 0
+    if "overnight" in text:
+        return 8 * 60
+    import re
+    m = re.search(r"(\d+)", text)
+    if not m:
+        return 0
+    value = int(m.group(1))
+    if "hour" in text:
+        return value * 60
+    return value
+
+
+def _compute_fatigue_strain(prev: int, elapsed: str, day_changed: bool = False) -> int:
+    minutes = _parse_elapsed_minutes(elapsed)
+    increment = 0
+    if minutes > 0:
+        increment = max(1, minutes // 120)
+    if day_changed:
+        increment += 1
+    return max(0, int(prev or 0) + increment)
+
+
+def _persist_world_state(*, state_path: Path, updates: dict) -> None:
+    with open(state_path, "r") as f:
+        existing = yaml.safe_load(f) or {}
+
+    merged = deepcopy(existing)
+    merged.update(updates)
+
+    with open(state_path, "w") as f:
+        yaml.dump(merged, f, default_flow_style=False)
+
+
+def _append_world_state_snapshot(scene_id: str, state_path: Path) -> None:
+    """Append immutable scene snapshot history for continuity auditability."""
+    with open(state_path, "r") as f:
+        current = yaml.safe_load(f) or {}
+
+    history_path = WORKSPACE_ROOT / "world_state_history.yaml"
+    history = []
+    if history_path.exists():
+        with open(history_path, "r") as f:
+            history = yaml.safe_load(f) or []
+
+    history.append({
+        "scene_id": scene_id,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "state": current,
+    })
+
+    with open(history_path, "w") as f:
+        yaml.dump(history, f, default_flow_style=False)
+
+
+def _apply_scene_mode_defaults(mode: str) -> None:
+    """Apply canonical defaults based on continuation mode."""
+    state_path = WORKSPACE_ROOT / "state.yaml"
+    ledger = load_continuity_ledger(state_path)
+
+    if mode == "extend_scene":
+        st.session_state["adv_location_prev"] = ledger.location_current
+        st.session_state["adv_location"] = ledger.location_current
+        st.session_state["adv_tod"] = ledger.time_of_day if ledger.time_of_day in _TOD_OPTIONS else _TOD_OPTIONS[0]
+        st.session_state["adv_day"] = ledger.date_or_day_count
+        st.session_state["adv_elapsed"] = "0 minutes"
+    elif mode == "same_time_new_location":
+        st.session_state["adv_location_prev"] = ledger.location_current
+        st.session_state["adv_tod"] = ledger.time_of_day if ledger.time_of_day in _TOD_OPTIONS else _TOD_OPTIONS[0]
+        st.session_state["adv_day"] = ledger.date_or_day_count
+        st.session_state["adv_elapsed"] = "0 minutes"
+    else:  # new_scene
+        next_tod = _advance_tod(ledger.time_of_day, steps=2)
+        wrapped = (
+            _TOD_OPTIONS.index(next_tod) < _TOD_OPTIONS.index(ledger.time_of_day)
+            if ledger.time_of_day in _TOD_OPTIONS and next_tod in _TOD_OPTIONS
+            else False
+        )
+        st.session_state["adv_location_prev"] = ledger.location_current
+        st.session_state["adv_location"] = ledger.location_current
+        st.session_state["adv_tod"] = next_tod
+        st.session_state["adv_day"] = _increment_day(ledger.date_or_day_count) if wrapped else ledger.date_or_day_count
+        st.session_state["adv_elapsed"] = "30 minutes"
+
+
+def _record_scene_completion(scene_id: str) -> None:
+    state_path = WORKSPACE_ROOT / "state.yaml"
+    ledger = load_continuity_ledger(state_path)
+    now = datetime.now(timezone.utc).isoformat()
+
+    updates = {
+        "last_scene_id": scene_id,
+        "last_scene_generated_at": now,
+        "last_known_locations": {
+            "current": ledger.location_current,
+            "previous": ledger.location_previous or ledger.location_current,
+        },
+        "location_previous": ledger.location_current,
+        "location_current": ledger.location_current,
+        "elapsed_time_since_last_scene": "0 minutes",
+        "who_present": ledger.who_present,
+        "devices_and_objects_in_scene": ledger.devices_and_objects_in_scene,
+        "relationship_elapsed_time": ledger.relationship_elapsed_time or "",
+        "relationship_last_contact": ledger.relationship_last_contact or "",
+        "relationship_status_note": ledger.relationship_status_note or "",
+        "physical_constraints": ledger.physical_constraints or {"injuries": [], "restraints": [], "fatigue": []},
+        "unresolved_objects": ledger.unresolved_objects or ledger.devices_and_objects_in_scene,
+        "open_threads": ledger.open_threads or ([ledger.scene_objective or ledger.scene_goal] if (ledger.scene_objective or ledger.scene_goal) else []),
+        "fatigue_strain": _compute_fatigue_strain(ledger.fatigue_strain, ledger.elapsed_time_since_last_scene),
+    }
+
+    _persist_world_state(state_path=state_path, updates=updates)
+    _append_world_state_snapshot(scene_id, state_path)
+
+
+def _canon_summary(ledger: ContinuityLedger) -> str:
+    present = ", ".join(ledger.who_present) if ledger.who_present else "No one recorded"
+    constraints = ledger.physical_constraints or {}
+    has_constraints = any(constraints.get(k) for k in ["injuries", "restraints", "fatigue"])
+    constraints_text = "Physical constraints recorded." if has_constraints else "No physical constraints recorded."
+    objective = ledger.scene_objective or ledger.scene_goal or "No objective recorded"
+    unresolved = ", ".join(ledger.unresolved_objects) if ledger.unresolved_objects else "none"
+    threads = ", ".join(ledger.open_threads) if ledger.open_threads else "none"
+    return (
+        f"Scene {ledger.last_scene_id or '(none)'}. {ledger.date_or_day_count}, {ledger.time_of_day}.\n"
+        f"Location: {ledger.location_current} (prev: {ledger.location_previous or ledger.location_current}).\n"
+        f"Present: {present}.\n"
+        f"Objective: {objective}.\n"
+        f"Unresolved objects: {unresolved}.\n"
+        f"Open threads: {threads}.\n"
+        f"{constraints_text}"
+    )
 
 
 def _load_adv_from_file():
@@ -846,7 +1374,34 @@ def _load_adv_from_file():
     st.session_state["adv_persistent_objects"] = "\n".join(ledger.persistent_objects)
     st.session_state["adv_objects"] = "\n".join(ledger.devices_and_objects_in_scene)
     st.session_state["adv_goal"] = ledger.scene_goal
+    st.session_state["adv_strategic_goal"] = ledger.strategic_goal or ledger.scene_goal
+    st.session_state["adv_scene_objective"] = ledger.scene_objective or ledger.scene_goal
     st.session_state["adv_tone"] = ledger.tone_profile
+    st.session_state["adv_scene_mode"] = ledger.scene_mode if ledger.scene_mode in _SCENE_MODE_OPTIONS else _SCENE_MODE_OPTIONS[0]
+    st.session_state["adv_power_dynamics"] = ledger.power_dynamics if ledger.power_dynamics in _POWER_DYNAMICS_OPTIONS else "ambiguous"
+    st.session_state["adv_proximity"] = int(ledger.proximity_level or 0)
+    st.session_state["adv_fatigue_strain"] = int(ledger.fatigue_strain or 0)
+    st.session_state["adv_last_scene_id"] = ledger.last_scene_id or "(none)"
+    st.session_state["adv_unresolved_objects"] = "\n".join(ledger.unresolved_objects)
+    st.session_state["adv_open_threads"] = "\n".join(ledger.open_threads)
+
+    # Auto-compute elapsed from timestamp when possible.
+    with open(state_path, "r") as f:
+        raw = yaml.safe_load(f) or {}
+
+    last_known = raw.get("last_known_locations") or {}
+    st.session_state["adv_last_known_current"] = last_known.get("current", ledger.location_current)
+    st.session_state["adv_last_known_previous"] = last_known.get("previous", ledger.location_previous or ledger.location_current)
+
+    last_generated_at = raw.get("last_scene_generated_at")
+    if last_generated_at:
+        try:
+            then = datetime.fromisoformat(last_generated_at.replace("Z", "+00:00"))
+            mins = max(0, int((datetime.now(timezone.utc) - then).total_seconds() // 60))
+            st.session_state["adv_elapsed"] = f"{mins} minutes"
+        except Exception:
+            pass
+
     st.session_state["_adv_loaded"] = True
 
 
@@ -855,6 +1410,11 @@ if "_adv_loaded" not in st.session_state:
     _load_adv_from_file()
 
 with tab_advance:
+    st.subheader("Advance State")
+    st.caption(
+        "Use this form to edit and save `workspace/state.yaml` directly."
+    )
+
     st.subheader("Advance state for next scene")
     st.caption(
         "After you finish a scene, update the fields that changed here. "
@@ -872,17 +1432,29 @@ with tab_advance:
     # == ESSENTIALS (always visible) ==
     st.markdown("#### Where, when, who")
     st.caption("The three things that change most often between scenes.")
+    _location_options = list_world_locations()
+    _curr_loc_value = st.session_state.get("adv_location", "")
+    _prev_loc_value = st.session_state.get("adv_location_prev", "")
+    for _v in (_curr_loc_value, _prev_loc_value):
+        if _v and _v not in _location_options:
+            _location_options.insert(0, _v)
+    if not _location_options:
+        _location_options = [_curr_loc_value or "Unknown"]
 
     col_loc1, col_loc2 = st.columns(2)
     with col_loc1:
-        adv_location = st.text_input(
+        adv_location = st.selectbox(
             "Current location",
+            _location_options,
+            index=_location_options.index(_curr_loc_value) if _curr_loc_value in _location_options else 0,
             key="adv_location",
             help="Where is the next scene set?",
         )
     with col_loc2:
-        adv_location_prev = st.text_input(
+        adv_location_prev = st.selectbox(
             "Previous location",
+            _location_options,
+            index=_location_options.index(_prev_loc_value) if _prev_loc_value in _location_options else 0,
             key="adv_location_prev",
             help="Auto-filled from the last scene's location.",
         )
@@ -912,16 +1484,59 @@ with tab_advance:
     # == SCENE DIRECTION ==
     st.markdown("#### Scene direction")
     st.caption("What the next scene is driving toward.")
+
+    st.caption("Scene mode is set by action buttons and used as hidden generation context.")
+    mode_c1, mode_c2, mode_c3 = st.columns(3)
+    with mode_c1:
+        if st.button("New scene", key="mode_new_scene"):
+            st.session_state["adv_scene_mode"] = "new_scene"
+            _apply_scene_mode_defaults("new_scene")
+    with mode_c2:
+        if st.button("Extend scene", key="mode_extend_scene"):
+            st.session_state["adv_scene_mode"] = "extend_scene"
+            _apply_scene_mode_defaults("extend_scene")
+    with mode_c3:
+        if st.button("Same time, new location", key="mode_same_time_new_loc"):
+            st.session_state["adv_scene_mode"] = "same_time_new_location"
+            _apply_scene_mode_defaults("same_time_new_location")
+
     adv_goal = st.text_input(
         "Scene goal",
         key="adv_goal",
-        help="One-line intent, e.g. 'Establish first eye contact between Putin and Phoenix'",
+        help="Backwards-compatible field retained for older prompts and tools.",
+    )
+    adv_strategic_goal = st.text_input(
+        "Strategic goal (long arc)",
+        key="adv_strategic_goal",
+        help="Long-horizon objective across scenes.",
+    )
+    adv_scene_objective = st.text_input(
+        "Scene objective (immediate)",
+        key="adv_scene_objective",
+        help="Immediate action objective for this scene.",
     )
     adv_tone = st.text_input(
         "Tone profile",
         key="adv_tone",
         help="e.g. 'restrained, observational, unsentimental'",
     )
+
+    power_c1, power_c2 = st.columns([2, 1])
+    with power_c1:
+        adv_power_dynamics = st.selectbox(
+            "Power dynamics",
+            _POWER_DYNAMICS_OPTIONS,
+            key="adv_power_dynamics",
+        )
+    with power_c2:
+        adv_proximity = st.selectbox(
+            "Proximity level",
+            [0, 1, 2, 3],
+            key="adv_proximity",
+            help="0=formal distance, 3=physical contact permitted",
+        )
+
+    st.caption(f"Auto-calculated fatigue/strain: {st.session_state.get('adv_fatigue_strain', 0)}")
 
     # == LESS-FREQUENT FIELDS (collapsed by default) ==
     with st.expander("Transport — only if characters traveled between scenes"):
@@ -986,6 +1601,20 @@ with tab_advance:
             key="adv_objects",
         )
 
+    st.markdown("#### Continuity lock")
+    st.caption("Read-only continuity preview from persisted canon.")
+    st.text_input("Last scene ID", key="adv_last_scene_id", disabled=True)
+    _lock_col1, _lock_col2 = st.columns(2)
+    with _lock_col1:
+        st.text_input("Last known current location", key="adv_last_known_current", disabled=True)
+    with _lock_col2:
+        st.text_input("Last known previous location", key="adv_last_known_previous", disabled=True)
+    st.text_area("Unresolved objects", key="adv_unresolved_objects", height=80, disabled=True)
+    st.text_area("Open threads", key="adv_open_threads", height=80, disabled=True)
+
+    if st.button("Show Canon Summary", key="show_canon_summary"):
+        st.info(_canon_summary(load_continuity_ledger(WORKSPACE_ROOT / "state.yaml")))
+
     # == SAVE ==
     st.divider()
     if st.button("Save state", key="adv_save", type="primary"):
@@ -1002,9 +1631,13 @@ with tab_advance:
             }
 
         state_path = WORKSPACE_ROOT / "state.yaml"
+        with open(state_path, "r") as f:
+            prior_state = yaml.safe_load(f) or {}
+        prior_day = prior_state.get("date_or_day_count", "")
+
         new_state = {
             "location_current": adv_location.strip(),
-            "location_previous": adv_location_prev.strip(),
+            "location_previous": adv_location_prev.strip() or adv_location.strip(),
             "time_of_day": adv_tod,
             "date_or_day_count": adv_day.strip(),
             "elapsed_time_since_last_scene": adv_elapsed.strip(),
@@ -1025,15 +1658,75 @@ with tab_advance:
                 line.strip() for line in adv_objects.split("\n") if line.strip()
             ],
             "scene_goal": adv_goal.strip(),
+            "strategic_goal": adv_strategic_goal.strip(),
+            "scene_objective": adv_scene_objective.strip(),
             "tone_profile": adv_tone.strip(),
+            "scene_mode": st.session_state.get("adv_scene_mode", "new_scene"),
+            "power_dynamics": adv_power_dynamics,
+            "proximity_level": int(adv_proximity),
+            "fatigue_strain": _compute_fatigue_strain(
+                int(prior_state.get("fatigue_strain", 0) or 0),
+                adv_elapsed.strip(),
+                day_changed=prior_day != adv_day.strip(),
+            ),
+            "unresolved_objects": [
+                line.strip() for line in st.session_state.get("adv_unresolved_objects", "").split("\n") if line.strip()
+            ],
+            "open_threads": [
+                line.strip() for line in st.session_state.get("adv_open_threads", "").split("\n") if line.strip()
+            ],
         }
 
-        with open(state_path, "w") as f:
-            yaml.dump(new_state, f, default_flow_style=False)
+        with open(state_path, "w", encoding="utf-8") as f:
+            yaml.safe_dump(new_state, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
         # Delete flag and rerun — the pre-widget loader will re-read the file.
         del st.session_state["_adv_loaded"]
         _invalidate_config_cache()
+        st.success("Saved `state.yaml`.")
         st.rerun()
+
+    st.divider()
+    _state_path_adv = WORKSPACE_ROOT / "state.yaml"
+    if _state_path_adv.exists():
+        _state_raw_adv = _state_path_adv.read_text(encoding="utf-8", errors="replace")
+        st.download_button(
+            "Download current state.yaml",
+            data=_state_raw_adv,
+            file_name="state.yaml",
+            mime="text/yaml",
+            key="adv_download_state",
+        )
+
+        _uploaded_state = st.file_uploader(
+            "Upload state.yaml",
+            type=["yaml", "yml"],
+            key="adv_upload_state",
+            help="Upload a saved state snapshot to replace the current workspace state.",
+        )
+        if _uploaded_state is not None:
+            if st.button("Apply uploaded state", type="primary", key="adv_apply_uploaded_state"):
+                try:
+                    _incoming_raw = _uploaded_state.getvalue().decode("utf-8", errors="replace")
+                    _incoming_obj = yaml.safe_load(_incoming_raw)
+                    if not isinstance(_incoming_obj, dict):
+                        st.error("Uploaded YAML must be a mapping/object at the top level.")
+                    else:
+                        _state_path_adv.write_text(
+                            yaml.safe_dump(
+                                _incoming_obj,
+                                default_flow_style=False,
+                                sort_keys=False,
+                                allow_unicode=True,
+                            ),
+                            encoding="utf-8",
+                        )
+                        if "_adv_loaded" in st.session_state:
+                            del st.session_state["_adv_loaded"]
+                        _invalidate_config_cache()
+                        st.success("Uploaded state applied to `state.yaml`.")
+                        st.rerun()
+                except yaml.YAMLError as _e:
+                    st.error(f"Invalid YAML: {_e}")
 
 # ---- Draft ---------------------------------------------------------------
 with tab_draft:
@@ -1053,23 +1746,141 @@ with tab_draft:
             st.info("No scenes yet. Create one in the **New Scene** tab.")
         else:
             scene_choice = st.selectbox("Scene file", scenes, format_func=lambda p: p.name, key="draft_scene")
+            _draft_ledger = load_continuity_ledger(WORKSPACE_ROOT / "state.yaml")
+            st.caption(
+                f"Using current state: {_draft_ledger.location_current} | "
+                f"{_draft_ledger.time_of_day} | {_draft_ledger.date_or_day_count}"
+            )
             col_d1, col_d2 = st.columns([2, 1])
             with col_d1:
                 lore_k = st.slider("Lore snippets (k)", 0, 20, 8)
             with col_d2:
                 no_lore = st.checkbox("Disable lore retrieval")
 
+            # ---- Imagination Layer controls -----------------------------------
+            with st.expander("Imagination Layer", expanded=False):
+                st.caption(
+                    "Generates physical scene texture (sounds, objects, micro-events) "
+                    "and enforces its inclusion in the draft."
+                )
+                _il_col1, _il_col2, _il_col3 = st.columns(3)
+                with _il_col1:
+                    st.checkbox("Enable", value=True, key="texture_enabled")
+                with _il_col2:
+                    st.slider(
+                        "Texture Strength",
+                        min_value=0, max_value=3,
+                        value=st.session_state.get("texture_strength", 2),
+                        key="texture_strength",
+                        help="0=off, 1=minimal, 2=moderate, 3=rich",
+                    )
+                with _il_col3:
+                    st.number_input(
+                        "Surprise Budget",
+                        min_value=0, max_value=3,
+                        value=st.session_state.get("texture_surprise_budget", 2),
+                        key="texture_surprise_budget",
+                        help="Max non-obvious details per scene (0–3)",
+                    )
+
+                # Preview / Regenerate Texture
+                _preview_ledger = load_continuity_ledger(WORKSPACE_ROOT / "state.yaml")
+                _il_btn_col, _il_info_col = st.columns([1, 3])
+                with _il_btn_col:
+                    _regen_clicked = st.button(
+                        "Preview Texture", key="regen_texture",
+                        help="Generate texture without drafting prose",
+                    )
+                if _regen_clicked or "_preview_texture" in st.session_state:
+                    if _regen_clicked:
+                        _policy = _get_texture_policy()
+                        if _policy.texture_strength > 0:
+                            _mem = TextureMemory(WORKSPACE_ROOT)
+                            _preview_tex = generate_scene_texture(
+                                scene_id=scene_choice.stem,
+                                room_id=_preview_ledger.location_current,
+                                time_of_day=_preview_ledger.time_of_day,
+                                site_type=infer_site_type(_preview_ledger.location_current),
+                                location_yaml=load_location_yaml(
+                                    _preview_ledger.location_current, WORKSPACE_ROOT
+                                ),
+                                policy=_policy,
+                                texture_memory=_mem,
+                            )
+                            st.session_state["_preview_texture"] = _preview_tex
+                    if "_preview_texture" in st.session_state:
+                        _render_texture_panel(st.session_state["_preview_texture"])
+            # ------------------------------------------------------------------
+
+            # ---- Writing Simulator Mode controls ------------------------------
+            with st.expander("Writing Simulator Mode", expanded=False):
+                st.caption(
+                    "Adds an internal editorial loop: draft → critic → rewrite → repeat. "
+                    "The critic scores voice, anti-cheese, genre leakage, beat compliance "
+                    "and runs the blacklist filter. Targeted rewrites fix only flagged spans."
+                )
+                _sim_col1, _sim_col2, _sim_col3 = st.columns(3)
+                with _sim_col1:
+                    st.checkbox(
+                        "Enable",
+                        value=st.session_state.get("simulator_enabled", False),
+                        key="simulator_enabled",
+                        help="Off = single-pass generation (current behaviour). On = editor loop.",
+                    )
+                with _sim_col2:
+                    st.slider(
+                        "Max iterations",
+                        min_value=1,
+                        max_value=5,
+                        value=st.session_state.get("simulator_iterations", 3),
+                        key="simulator_iterations",
+                        help="Number of draft-critique-rewrite cycles (default 3).",
+                    )
+                with _sim_col3:
+                    st.slider(
+                        "Stability",
+                        min_value=0.50,
+                        max_value=0.95,
+                        step=0.05,
+                        value=st.session_state.get("simulator_stability", 0.85),
+                        key="simulator_stability",
+                        help=(
+                            "Fraction of text to keep unchanged per iteration. "
+                            "0.85 = conservative (rewrite worst 10–20%). "
+                            "0.50 = aggressive (rewrite up to half)."
+                        ),
+                        format="%.2f",
+                    )
+                if st.session_state.get("simulator_enabled", False):
+                    _iters = st.session_state.get("simulator_iterations", 3)
+                    _stab = st.session_state.get("simulator_stability", 0.85)
+                    st.info(
+                        f"Simulator ON — up to {_iters} iteration{'s' if _iters != 1 else ''} · "
+                        f"stability {_stab:.0%} · critic report will appear after generation."
+                    )
+            # ------------------------------------------------------------------
+
             if st.button("Draft scene", type="primary"):
                 if not st.session_state.get("api_key"):
                     st.error("Enter your API key in the sidebar first.")
                 else:
-                    with st.spinner("Drafting..."):
+                    _sim_cfg = _get_simulator_config()
+                    _spinner_msg = (
+                        f"Writing Simulator — up to {_sim_cfg.max_iterations} iterations…"
+                        if _sim_cfg.enabled
+                        else "Drafting..."
+                    )
+                    with st.spinner(_spinner_msg):
                         try:
-                            result = draft_scene(
+                            _tp = _get_texture_policy()
+                            result = simulate_scene(
                                 scene_choice,
                                 WORKSPACE_ROOT,
+                                simulator_config=_sim_cfg,
                                 lore_k=lore_k,
                                 use_lore=not no_lore,
+                                texture_policy=_tp,
+                                use_consequence_engine=st.session_state.get("consequence_engine_enabled", True),
                             )
 
                             # Save outputs — derive name from scene filename.
@@ -1079,15 +1890,25 @@ with tab_draft:
 
                             draft_path = output_dir / f"{scene_stem}_draft.md"
                             draft_path.write_text(result["draft_text"], encoding="utf-8")
+                            _record_scene_completion(scene_stem)
 
                             st.success(f"Draft saved to `{draft_path.name}`")
 
                             # Stash for post-draft advance form (rendered outside callback)
-                            st.session_state["_post_draft"] = {
+                            _post = {
                                 "draft_text": result["draft_text"],
                                 "style_violations": result["style_violations"],
                                 "continuity_violations": result["continuity_violations"],
+                                "texture": result.get("texture"),
+                                "simulator": result.get("simulator"),
                             }
+                            if result.get("consequence"):
+                                _post["consequence"] = result["consequence"]
+                            st.session_state["_post_draft"] = _post
+                            st.session_state["draft_edit_area"] = result["draft_text"]
+                            st.session_state["draft_memory_note"] = ""
+                            # Clear any stale preview texture
+                            st.session_state.pop("_preview_texture", None)
                         except Exception as e:
                             st.error(f"Draft failed: {e}")
 
@@ -1096,13 +1917,23 @@ with tab_draft:
                 pd = st.session_state["_post_draft"]
                 st.divider()
 
+                # Texture panel (shown above the draft editor)
+                if pd.get("texture") is not None:
+                    _render_texture_panel(pd["texture"])
+
+                # Critic Report panel (shown when Writing Simulator Mode was used)
+                if pd.get("simulator") is not None:
+                    _render_critic_report(pd["simulator"])
+
                 # Correction count badge
                 _n_corrections = correction_count(WORKSPACE_ROOT)
+                _n_notes = memory_note_count(WORKSPACE_ROOT)
                 _corr_label = f" ({_n_corrections} corrections learned)" if _n_corrections else ""
-                st.markdown(f"### Edit & Teach{_corr_label}")
+                _note_label = f", {_n_notes} memory note{'s' if _n_notes != 1 else ''}" if _n_notes else ""
+                st.markdown(f"### Edit & Teach{_corr_label}{_note_label}")
                 st.caption(
                     "Edit the draft below. When you submit, the harness learns from "
-                    "your changes and applies them to future drafts."
+                    "your changes and memory notes, and applies them immediately."
                 )
 
                 _draft_edited = st.text_area(
@@ -1111,46 +1942,163 @@ with tab_draft:
                     height=500,
                     key="draft_edit_area",
                 )
+                _draft_memory_note = st.text_area(
+                    "Memory note (optional, factual rule to remember)",
+                    height=90,
+                    key="draft_memory_note",
+                    placeholder="Example: Continuity Offices have no windows.",
+                )
 
                 _col_submit, _col_accept, _col_spacer = st.columns([1, 1, 3])
                 with _col_submit:
                     if st.button("Submit corrections", type="primary", key="submit_corrections"):
                         original = pd["draft_text"]
                         edited = _draft_edited
-                        if original.strip() == edited.strip():
-                            st.info("No changes detected.")
+                        scene_name = st.session_state.get("draft_scene", None)
+                        scene_label = scene_name.stem if scene_name else "unknown"
+                        note_text = _draft_memory_note.strip()
+
+                        has_text_changes = original.strip() != edited.strip()
+                        if not has_text_changes and not note_text:
+                            st.info("No changes or memory note detected.")
                         else:
-                            corrections = compute_corrections(original, edited)
-                            if corrections:
-                                scene_name = st.session_state.get("draft_scene", None)
-                                scene_label = scene_name.stem if scene_name else "unknown"
-                                n = store_corrections(scene_label, corrections, WORKSPACE_ROOT)
+                            parts = []
 
-                                # Update the stored draft to the edited version
-                                st.session_state["_post_draft"]["draft_text"] = edited
+                            if has_text_changes:
+                                corrections = compute_corrections(original, edited)
+                                if corrections:
+                                    store_corrections(scene_label, corrections, WORKSPACE_ROOT)
 
-                                # Save edited version to outputs
-                                if scene_name:
-                                    output_dir = WORKSPACE_ROOT / "outputs"
-                                    edited_path = output_dir / f"{scene_name.stem}_edited.md"
-                                    edited_path.write_text(edited, encoding="utf-8")
+                                    # Update the stored draft to the edited version
+                                    st.session_state["_post_draft"]["draft_text"] = edited
 
-                                replacements = sum(1 for c in corrections if c["type"] == "replacement")
-                                deletions = sum(1 for c in corrections if c["type"] == "deletion")
-                                insertions = sum(1 for c in corrections if c["type"] == "insertion")
-                                parts = []
-                                if replacements:
-                                    parts.append(f"{replacements} replacement{'s' if replacements != 1 else ''}")
-                                if deletions:
-                                    parts.append(f"{deletions} deletion{'s' if deletions != 1 else ''}")
-                                if insertions:
-                                    parts.append(f"{insertions} insertion{'s' if insertions != 1 else ''}")
-                                st.success(f"Learned {', '.join(parts)}. Future drafts will reflect your preferences.")
-                            else:
-                                st.info("Changes detected but no sentence-level corrections extracted.")
+                                    # Save edited version to outputs and sync the active draft
+                                    if scene_name:
+                                        output_dir = WORKSPACE_ROOT / "outputs"
+                                        edited_path = output_dir / f"{scene_name.stem}_edited.md"
+                                        edited_path.write_text(edited, encoding="utf-8")
+                                        draft_sync_path = output_dir / f"{scene_name.stem}_draft.md"
+                                        draft_sync_path.write_text(edited, encoding="utf-8")
+
+                                    replacements = sum(1 for c in corrections if c["type"] == "replacement")
+                                    deletions = sum(1 for c in corrections if c["type"] == "deletion")
+                                    insertions = sum(1 for c in corrections if c["type"] == "insertion")
+                                    if replacements:
+                                        parts.append(f"{replacements} replacement{'s' if replacements != 1 else ''}")
+                                    if deletions:
+                                        parts.append(f"{deletions} deletion{'s' if deletions != 1 else ''}")
+                                    if insertions:
+                                        parts.append(f"{insertions} insertion{'s' if insertions != 1 else ''}")
+                                else:
+                                    st.info("Text changed, but no sentence-level corrections were extracted.")
+
+                            if note_text:
+                                store_memory_note(scene_label, note_text, WORKSPACE_ROOT)
+                                st.session_state["draft_memory_note"] = ""
+                                parts.append("1 memory note")
+
+                            if parts:
+                                st.success(
+                                    "Learned "
+                                    + ", ".join(parts)
+                                    + ". Changes apply immediately to Draft and Revise."
+                                )
                 with _col_accept:
                     if st.button("Accept as-is", key="accept_draft"):
                         st.success("Draft accepted without corrections.")
+
+                st.markdown("#### Next Scene Actions")
+                st.caption(
+                    "Create the next scene scaffold directly from the current state, "
+                    "or progress to a new location and create the scene in one step."
+                )
+                _next_scene_ledger = load_continuity_ledger(WORKSPACE_ROOT / "state.yaml")
+                next_who = st.text_input(
+                    "Next scene characters (comma-separated)",
+                    value=", ".join(_next_scene_ledger.who_present),
+                    key="draft_next_who",
+                    placeholder="e.g. Putin, Patrushev",
+                )
+                _act_col1, _act_col2 = st.columns(2)
+                with _act_col1:
+                    if st.button("Continue Current Scene (Same Location)", key="draft_continue_same_loc"):
+                        state_path = WORKSPACE_ROOT / "state.yaml"
+                        with open(state_path, "r", encoding="utf-8", errors="replace") as f:
+                            existing_state = yaml.safe_load(f) or {}
+                        if next_who.strip():
+                            existing_state["who_present"] = [
+                                x.strip() for x in next_who.split(",") if x.strip()
+                            ]
+                            with open(state_path, "w", encoding="utf-8") as f:
+                                yaml.safe_dump(existing_state, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
+                            if "_adv_loaded" in st.session_state:
+                                del st.session_state["_adv_loaded"]
+                            _invalidate_config_cache()
+
+                        scene_name = st.session_state.get("draft_scene", None)
+                        base = scene_name.stem if scene_name else "scene"
+                        next_title = f"{base} - Continuation"
+                        carry_text = _tail_excerpt(pd.get("draft_text", ""))
+                        created = _create_scene_from_state(
+                            next_title,
+                            seed_hint=(
+                                "Continue directly from the previous scene in the same location. "
+                                "Do not rewrite the excerpt below; start with the next beat."
+                            ),
+                            seed_body=(
+                                (
+                                    "[END OF PREVIOUS SCENE EXCERPT — CONTEXT ONLY]\n\n"
+                                    f"{carry_text}"
+                                ) if carry_text else ""
+                            ),
+                        )
+                        st.success(f"Created `{created.name}`.")
+                        st.rerun()
+                with _act_col2:
+                    next_location = st.text_input(
+                        "New location for next scene",
+                        key="draft_next_location",
+                        placeholder="e.g. Novo-Ogaryovo — Private Study",
+                    )
+                    if st.button("Progress To New Location", key="draft_progress_new_loc"):
+                        if not next_location.strip():
+                            st.error("Enter a new location first.")
+                        else:
+                            state_path = WORKSPACE_ROOT / "state.yaml"
+                            with open(state_path, "r", encoding="utf-8", errors="replace") as f:
+                                existing_state = yaml.safe_load(f) or {}
+                            existing_state["location_previous"] = existing_state.get("location_current", "")
+                            existing_state["location_current"] = next_location.strip()
+                            if next_who.strip():
+                                existing_state["who_present"] = [
+                                    x.strip() for x in next_who.split(",") if x.strip()
+                                ]
+                            with open(state_path, "w", encoding="utf-8") as f:
+                                yaml.safe_dump(existing_state, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
+
+                            if "_adv_loaded" in st.session_state:
+                                del st.session_state["_adv_loaded"]
+                            _invalidate_config_cache()
+
+                            scene_name = st.session_state.get("draft_scene", None)
+                            base = scene_name.stem if scene_name else "scene"
+                            next_title = f"{base} - {next_location.strip()}"
+                            carry_text = _tail_excerpt(pd.get("draft_text", ""))
+                            created = _create_scene_from_state(
+                                next_title,
+                                seed_hint=(
+                                    f"Arrive at {next_location.strip()} and continue from the previous scene. "
+                                    "Do not rewrite the excerpt below; start with the next beat."
+                                ),
+                                seed_body=(
+                                    (
+                                        "[END OF PREVIOUS SCENE EXCERPT — CONTEXT ONLY]\n\n"
+                                        f"{carry_text}"
+                                    ) if carry_text else ""
+                                ),
+                            )
+                            st.success(f"State updated and created `{created.name}`.")
+                            st.rerun()
 
                 st.divider()
                 col1, col2 = st.columns(2)
@@ -1215,7 +2163,7 @@ with tab_draft:
 
                         if st.form_submit_button("Save state", type="primary"):
                             state_path = WORKSPACE_ROOT / "state.yaml"
-                            with open(state_path, "r") as f:
+                            with open(state_path, "r", encoding="utf-8", errors="replace") as f:
                                 existing_state = yaml.safe_load(f) or {}
                             existing_state["location_previous"] = existing_state.get("location_current", "")
                             existing_state["location_current"] = qa_loc.strip()
@@ -1226,8 +2174,8 @@ with tab_draft:
                                 x.strip() for x in qa_who.split(",") if x.strip()
                             ]
                             existing_state["scene_goal"] = qa_goal.strip()
-                            with open(state_path, "w") as f:
-                                yaml.dump(existing_state, f, default_flow_style=False)
+                            with open(state_path, "w", encoding="utf-8") as f:
+                                yaml.safe_dump(existing_state, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
                             # Invalidate advance-state and config caches so they re-read
                             if "_adv_loaded" in st.session_state:
                                 del st.session_state["_adv_loaded"]
@@ -1305,18 +2253,19 @@ with tab_draft:
                         next_num = len(existing) + 1
                         summary_path = output_dir / f"{next_num:04d}_summary.md"
                         summary_path.write_text(result["draft_text"], encoding="utf-8")
+                        _record_scene_completion(summary_path.stem)
 
                         st.success(f"Summary saved to `{summary_path.name}`")
 
                         # Update state.yaml with ending location if provided
                         if summary_end.strip():
                             state_path = WORKSPACE_ROOT / "state.yaml"
-                            with open(state_path, "r") as f:
+                            with open(state_path, "r", encoding="utf-8", errors="replace") as f:
                                 state_data = yaml.safe_load(f) or {}
                             state_data["location_previous"] = state_data.get("location_current", "")
                             state_data["location_current"] = summary_end.strip()
-                            with open(state_path, "w") as f:
-                                yaml.dump(state_data, f, default_flow_style=False)
+                            with open(state_path, "w", encoding="utf-8") as f:
+                                yaml.safe_dump(state_data, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
                             st.info(f"State updated: location \u2192 {summary_end.strip()}")
                             # Reset advance-state and config caches so they re-read
                             if "_adv_loaded" in st.session_state:
@@ -1393,36 +2342,56 @@ with tab_revise:
                 height=500,
                 key="revise_edit_area",
             )
+            _rev_memory_note = st.text_area(
+                "Memory note (optional, factual rule to remember)",
+                height=90,
+                key="revise_memory_note",
+                placeholder="Example: Continuity Offices have no windows.",
+            )
 
             _col_rev_submit, _col_rev_accept, _col_rev_spacer = st.columns([1, 1, 3])
             with _col_rev_submit:
                 if st.button("Submit corrections", type="primary", key="submit_revise_corrections"):
                     original = pr["revised_text"]
                     edited = _rev_edited
-                    if original.strip() == edited.strip():
-                        st.info("No changes detected.")
+                    note_text = _rev_memory_note.strip()
+                    has_text_changes = original.strip() != edited.strip()
+                    if not has_text_changes and not note_text:
+                        st.info("No changes or memory note detected.")
                     else:
-                        corrections = compute_corrections(original, edited)
-                        if corrections:
-                            n = store_corrections(pr["scene_stem"], corrections, WORKSPACE_ROOT)
+                        parts = []
+                        if has_text_changes:
+                            corrections = compute_corrections(original, edited)
+                            if corrections:
+                                store_corrections(pr["scene_stem"], corrections, WORKSPACE_ROOT)
 
-                            # Save edited version
-                            output_dir = WORKSPACE_ROOT / "outputs"
-                            edited_path = output_dir / f"{pr['scene_stem']}_edited.md"
-                            edited_path.write_text(edited, encoding="utf-8")
+                                # Save edited version
+                                output_dir = WORKSPACE_ROOT / "outputs"
+                                edited_path = output_dir / f"{pr['scene_stem']}_edited.md"
+                                edited_path.write_text(edited, encoding="utf-8")
 
-                            st.session_state["_post_revise"]["revised_text"] = edited
+                                st.session_state["_post_revise"]["revised_text"] = edited
 
-                            replacements = sum(1 for c in corrections if c["type"] == "replacement")
-                            deletions = sum(1 for c in corrections if c["type"] == "deletion")
-                            parts = []
-                            if replacements:
-                                parts.append(f"{replacements} replacement{'s' if replacements != 1 else ''}")
-                            if deletions:
-                                parts.append(f"{deletions} deletion{'s' if deletions != 1 else ''}")
-                            st.success(f"Learned {', '.join(parts)}.")
-                        else:
-                            st.info("Changes detected but no sentence-level corrections extracted.")
+                                replacements = sum(1 for c in corrections if c["type"] == "replacement")
+                                deletions = sum(1 for c in corrections if c["type"] == "deletion")
+                                if replacements:
+                                    parts.append(f"{replacements} replacement{'s' if replacements != 1 else ''}")
+                                if deletions:
+                                    parts.append(f"{deletions} deletion{'s' if deletions != 1 else ''}")
+                            else:
+                                st.info("Text changed, but no sentence-level corrections were extracted.")
+
+                        if note_text:
+                            store_memory_note(pr["scene_stem"], note_text, WORKSPACE_ROOT)
+                            st.session_state["revise_memory_note"] = ""
+                            parts.append("1 memory note")
+
+                        if parts:
+                            st.success(
+                                "Learned "
+                                + ", ".join(parts)
+                                + ". Changes apply immediately to Draft and Revise."
+                            )
             with _col_rev_accept:
                 if st.button("Accept as-is", key="accept_revise"):
                     st.success("Revision accepted.")
@@ -1702,6 +2671,9 @@ with tab_config:
         "style_rules.yaml": WORKSPACE_ROOT / "style_rules.yaml",
         "banned_phrases.yaml": WORKSPACE_ROOT / "banned_phrases.yaml",
     }
+    for _snap in list_external_state_snapshots():
+        if _snap.name.lower().startswith("state_"):
+            config_files[f"state snapshot: {_snap.name}"] = _snap
 
     cfg_choice = st.selectbox("Config file", list(config_files.keys()), key="cfg_select")
     cfg_path = config_files[cfg_choice]
@@ -1715,6 +2687,12 @@ with tab_config:
             st.rerun()
 
         raw = cfg_path.read_text(encoding="utf-8", errors="replace")
+        cfg_key = f"cfg_{cfg_choice}"
+        sig_key = f"_cfg_sig_{cfg_choice}"
+        file_sig = f"{cfg_path.stat().st_mtime_ns}:{cfg_path.stat().st_size}"
+        if st.session_state.get(sig_key) != file_sig:
+            st.session_state.pop(cfg_key, None)
+            st.session_state[sig_key] = file_sig
         edited_cfg = st.text_area("YAML content", value=raw, height=500, key=f"cfg_{cfg_choice}")
 
         # Visual diff: show when the editor contents differ from what's on disk.
@@ -1736,6 +2714,41 @@ with tab_config:
                 st.error(f"Invalid YAML: {e}")
     else:
         st.warning(f"`{cfg_choice}` does not exist. Run **Initialize workspace** in the sidebar first.")
+
+    # -- State snapshots -----------------------------------------------------
+    st.divider()
+    st.markdown("#### State snapshots")
+    st.caption(
+        "Load a saved `state*.yaml` snapshot into `workspace/state.yaml`."
+    )
+    _state_snapshots = list_external_state_snapshots()
+    if _state_snapshots:
+        _state_snap = st.selectbox(
+            "Available state snapshots",
+            _state_snapshots,
+            format_func=lambda p: p.name,
+            key="state_snapshot_select",
+        )
+        st.caption(str(_state_snap))
+        if st.button("Apply snapshot to state.yaml", key="apply_state_snapshot_btn", type="primary"):
+            try:
+                _raw_state = _state_snap.read_text(encoding="utf-8", errors="replace")
+                _parsed_state = yaml.safe_load(_raw_state)
+                if not isinstance(_parsed_state, dict):
+                    raise ValueError("State snapshot must be a YAML mapping/object.")
+                (WORKSPACE_ROOT / "state.yaml").write_text(_raw_state, encoding="utf-8")
+                if "_adv_loaded" in st.session_state:
+                    del st.session_state["_adv_loaded"]
+                _invalidate_config_cache()
+                st.success(f"Loaded `{_state_snap.name}` into `state.yaml`.")
+                st.rerun()
+            except Exception as e:
+                st.error(f"Failed to apply snapshot: {e}")
+    else:
+        st.info(
+            "No snapshot files found. Add files like `state_*.yaml` under "
+            r"`C:\Users\phogo\OneDrive\Writing Harness`."
+        )
 
     # -- Learned corrections viewer --
     st.divider()
@@ -1767,6 +2780,68 @@ with tab_config:
         st.caption(
             "No corrections yet. Edit a draft in the Draft or Revise tab "
             "and submit your changes to start teaching the harness."
+        )
+
+    # -- Imported scene examples --
+    st.divider()
+    st.markdown("#### Imported scene exemplars")
+    _examples_path = WORKSPACE_ROOT / ".scene_examples.json"
+    _n_examples = scene_example_count(WORKSPACE_ROOT)
+
+    _default_scene_source = r"C:\Users\phogo\OneDrive\Writing Harness\Scenes.txt"
+    _scene_source_input = st.text_input(
+        "Scene source (.txt path)",
+        value=st.session_state.get("scene_source_path", _default_scene_source),
+        key="scene_source_path",
+    )
+    _scene_source = Path(_scene_source_input).expanduser()
+
+    _col_import, _col_clear = st.columns([1, 1])
+    with _col_import:
+        if st.button("Import scenes", key="import_scene_examples_btn", type="primary"):
+            try:
+                _result = import_scene_examples(_scene_source, WORKSPACE_ROOT)
+                st.success(
+                    f"Imported {_result['imported']} scene exemplar(s) "
+                    f"({_result['parsed']} parsed, {_result['skipped']} skipped duplicates)."
+                )
+                st.rerun()
+            except FileNotFoundError as e:
+                st.error(str(e))
+            except Exception as e:
+                st.error(f"Import failed: {e}")
+
+    with _col_clear:
+        if st.button("Clear imported exemplars", key="clear_scene_examples_btn"):
+            if _examples_path.exists():
+                _examples_path.unlink()
+                st.success("Imported scene exemplars cleared.")
+                st.rerun()
+            else:
+                st.info("No imported exemplars to clear.")
+
+    if _n_examples > 0:
+        st.caption(
+            f"{_n_examples} scene exemplar{'s' if _n_examples != 1 else ''} imported. "
+            "These are injected into Draft/Revise prompts as style examples."
+        )
+        with st.expander("View imported exemplars"):
+            import json as _json
+            _examples_data = _json.loads(_examples_path.read_text(encoding="utf-8"))
+            for _entry in reversed(_examples_data):
+                _scene = _entry.get("scene", "unknown")
+                _ts = (_entry.get("timestamp") or "")[:10]
+                _source = _entry.get("source", "")
+                _excerpt = (_entry.get("excerpt") or "").strip()
+                st.markdown(f"**{_scene}** — {_ts}")
+                if _source:
+                    st.caption(_source)
+                st.code(_excerpt[:1200], language="markdown")
+                st.markdown("---")
+    else:
+        st.caption(
+            "No imported exemplars yet. Import a `SCENE - TITLE` text file to "
+            "teach the harness your scene rhythm and voice from prior prose."
         )
 
 # ---- Outputs -------------------------------------------------------------
@@ -1820,3 +2895,369 @@ with tab_outputs:
 
         st.divider()
         st.markdown(_out_text)
+
+# ---- Trajectory (Consequence Engine) -------------------------------------
+with tab_trajectory:
+    st.subheader("Trajectory Engine")
+    st.caption(
+        "Psychological state accumulated across scenes. "
+        "Variables constrain future scene behavior mechanically — "
+        "actions leave residue that haunts later choices."
+    )
+
+    # ── Enable/disable toggle stored in session_state ─────────────────────
+    if "consequence_engine_enabled" not in st.session_state:
+        st.session_state["consequence_engine_enabled"] = True
+
+    _eng_col, _eng_reset_col = st.columns([3, 1])
+    with _eng_col:
+        st.session_state["consequence_engine_enabled"] = st.toggle(
+            "Enable Consequence Engine",
+            value=st.session_state["consequence_engine_enabled"],
+            help="When ON, each scene updates psychological state and future scenes are constrained by it.",
+        )
+    with _eng_reset_col:
+        if st.button("Reset trajectory", help="Wipe all accumulated state and start fresh."):
+            reset_trajectory_state(WORKSPACE_ROOT)
+            if "_traj_state" in st.session_state:
+                del st.session_state["_traj_state"]
+            st.success("Trajectory state reset.")
+            st.rerun()
+
+    st.divider()
+
+    # ── Load current state ────────────────────────────────────────────────
+    _traj = load_trajectory_state(WORKSPACE_ROOT)
+
+    st.markdown("#### Phase")
+    st.markdown(f"**Current phase:** `{_traj.phase.current_phase}`")
+    if _traj.phase_shift:
+        _from_phase = (
+            _traj.phase_history[-1].from_phase if _traj.phase_history else "unknown"
+        )
+        st.warning(
+            "PHASE SHIFT — "
+            f"{_traj.phase_shift_type or 'UNKNOWN'} ({_from_phase} → {_traj.phase.current_phase})"
+        )
+
+    _phase_override = st.text_input(
+        "Override phase (debug)",
+        value=_traj.phase.current_phase,
+        help="Debug only: set a phase value and persist it immediately.",
+    )
+    if st.button("Apply phase override", key="apply_phase_override_btn"):
+        _traj.phase.current_phase = (_phase_override or _traj.phase.current_phase).strip()
+        _traj.phase_shift = False
+        save_trajectory_state(_traj, WORKSPACE_ROOT)
+        st.success(f"Phase set to {_traj.phase.current_phase}.")
+        st.rerun()
+
+    if _traj.phase_history:
+        st.markdown("**Phase history:**")
+        for _evt in reversed(_traj.phase_history[-10:]):
+            st.markdown(
+                f"- `{_evt.scene_id}` — {_evt.phase_shift_type}: {_evt.from_phase} → {_evt.to_phase}"
+            )
+
+    _recent_transition = (
+        st.session_state.get("_post_draft", {}).get("consequence", {}) or {}
+    ).get("transition")
+    if _recent_transition:
+        st.warning(
+            f"Phase transition: {_recent_transition.from_regime} → {_recent_transition.to_regime} "
+            f"({_recent_transition.transition_type})."
+        )
+
+    st.markdown("#### Current Regime")
+    st.markdown(f"**{_traj.meta_phase.regime}** (stability: {_traj.meta_phase.regime_stability:.2f})")
+    if _traj.meta_phase.rule_overrides:
+        st.caption("Active rule overrides:")
+        for _k, _vals in _traj.meta_phase.rule_overrides.items():
+            if isinstance(_vals, list):
+                for _v in _vals:
+                    st.markdown(f"- {_k}: {_v}")
+            else:
+                st.markdown(f"- {_k}: {_vals}")
+
+    if _traj.meta_phase.regime_history:
+        st.markdown("#### Regime Transition History")
+        for _event in reversed(_traj.meta_phase.regime_history[-10:]):
+            st.markdown(
+                f"- `{_event.scene_id}`: **{_event.from_regime} → {_event.to_regime}** "
+                f"({_event.transition_type}) — {_event.trigger_summary}"
+            )
+
+    st.divider()
+
+    def _pct(v: float, lo: float = 0.0, hi: float = 1.0) -> int:
+        """Convert float to 0–100 for display."""
+        return int(round((v - lo) / (hi - lo) * 100))
+
+    def _signed_bar(v: float, label: str, help_text: str = ""):
+        """Render a signed variable as a progress bar centered at 50."""
+        pct = _pct(v, -1.0, 1.0)
+        col_label, col_bar, col_val = st.columns([2, 4, 1])
+        with col_label:
+            st.caption(label)
+        with col_bar:
+            st.progress(pct, text="")
+        with col_val:
+            st.caption(f"{v:+.2f}")
+
+    def _unit_bar(v: float, label: str, help_text: str = ""):
+        """Render a unit [0..1] variable as a progress bar."""
+        pct = _pct(v, 0.0, 1.0)
+        col_label, col_bar, col_val = st.columns([2, 4, 1])
+        with col_label:
+            st.caption(label)
+        with col_bar:
+            st.progress(pct, text="")
+        with col_val:
+            st.caption(f"{v:.2f}")
+
+    # ── Phoenix ───────────────────────────────────────────────────────────
+    col_phoenix, col_him = st.columns(2)
+    with col_phoenix:
+        st.markdown("#### Phoenix")
+        phx = _traj.phoenix
+        _signed_bar(phx.trust_delta, "trust delta", "Net trust toward him [-1..+1]")
+        _unit_bar(phx.perceived_leverage, "perceived leverage")
+        _unit_bar(phx.risk_tolerance, "risk tolerance")
+        _signed_bar(phx.defiance_vs_compliance, "defiance ↔ compliance",
+                    "−1 = compliant, +1 = defiant")
+        _unit_bar(phx.attraction_confusion, "attraction confusion")
+        _unit_bar(phx.fatigue, "fatigue")
+        _unit_bar(phx.humiliation_residue, "humiliation residue")
+        _unit_bar(phx.curiosity_escalation, "curiosity escalation")
+
+    # ── Him ───────────────────────────────────────────────────────────────
+    with col_him:
+        st.markdown("#### Him")
+        him = _traj.him
+        _unit_bar(him.control_confidence, "control confidence")
+        _unit_bar(him.unpredictability_tolerance, "unpredictability tolerance")
+        _unit_bar(him.attachment_risk, "attachment risk")
+        _unit_bar(him.operational_caution, "operational caution")
+        _signed_bar(him.curiosity_vs_suspicion, "curiosity ↔ suspicion",
+                    "−1 = suspicious, +1 = curious")
+        _unit_bar(him.willingness_break_protocol, "willingness break protocol")
+
+    st.divider()
+
+    # ── Predicted Tension (PTE) ───────────────────────────────────────────
+    st.markdown("#### Predicted Tension (next scene)")
+    _pte_min = st.slider("min_urgency_to_enforce", 0.0, 1.0, 0.55, 0.01, key="pte_min_urgency")
+    _pte_repeat = st.slider("repetition_window", 1, 12, 5, 1, key="pte_repetition_window")
+    _pte_max_beats = st.slider("max_required_beats", 1, 4, 2, 1, key="pte_max_required_beats")
+    _pte_third_party = st.checkbox("allow_third_party_intrusion", value=True, key="pte_allow_third_party")
+
+    from harness.consequence.models import PTEPolicy
+    _policy = PTEPolicy(
+        min_urgency_to_enforce=_pte_min,
+        repetition_window=_pte_repeat,
+        max_required_beats=_pte_max_beats,
+        allow_third_party_intrusion=_pte_third_party,
+    )
+    _scored_live = score_scenarios(_traj, policy=_policy)
+    _chosen_live = select_primary_scenario(_scored_live, policy=_policy)
+
+    if _scored_live:
+        for _idx, _sc in enumerate(_scored_live[:5], start=1):
+            _badge = " **← chosen**" if _chosen_live and _chosen_live.type == _sc.type else ""
+            st.markdown(f"{_idx}. **{_sc.type}** — urgency `{_sc.urgency:.2f}` / confidence `{_sc.confidence:.2f}`{_badge}")
+            if _sc.trigger_conditions:
+                st.caption("Triggers: " + "; ".join(_sc.trigger_conditions))
+
+    _choices = [s.type for s in _scored_live]
+    if _choices:
+        _default_idx = _choices.index(_chosen_live.type) if _chosen_live else 0
+        _override = st.selectbox("Manual override scenario", options=_choices, index=_default_idx, key="pte_override")
+        _manual = next((x for x in _scored_live if x.type == _override), None)
+        if st.button("Apply PTE override", key="pte_apply_override"):
+            _traj.pte_pending = _manual
+            save_trajectory_state(_traj, WORKSPACE_ROOT)
+            st.success(f"Pending scenario set to {_override}.")
+            st.rerun()
+    # ── Active perception bias + required misread ───────────────────────
+    st.markdown("#### Active Perception Bias")
+    _bias_phx = _traj.perception_bias_active.phoenix
+    _bias_him = _traj.perception_bias_active.him
+    _bp_col1, _bp_col2 = st.columns(2)
+    with _bp_col1:
+        st.markdown("**Phoenix**")
+        st.caption(
+            f"bias: `{_bias_phx.bias or 'none'}` · intensity: `{_bias_phx.intensity:.2f}` "
+            f"· source: `{_bias_phx.source_cf_id or 'n/a'}`"
+        )
+    with _bp_col2:
+        st.markdown("**Him**")
+        st.caption(
+            f"bias: `{_bias_him.bias or 'none'}` · intensity: `{_bias_him.intensity:.2f}` "
+            f"· source: `{_bias_him.source_cf_id or 'n/a'}`"
+        )
+
+    st.markdown("#### Required Misread for next scene")
+    _rm = _traj.required_misread_next_scene
+    if _rm is None:
+        st.caption("None currently required.")
+    else:
+        st.markdown(
+            f"- owner: `{_rm.owner}`\n"
+            f"- bias: `{_rm.bias}`\n"
+            f"- intensity: `{_rm.intensity:.2f}`\n"
+            f"- constraint: {_rm.constraint}\n"
+            f"- allowed cues: {', '.join(_rm.allowed_cues)}\n"
+            f"- forbid plot breaking: `{_rm.forbid_plot_breaking}`"
+        )
+
+    st.divider()
+
+    # ── Active behavior constraints ───────────────────────────────────────
+    _constraints = compile_behavior_constraints(_traj)
+    st.markdown("#### Active Behavior Constraints (next scene)")
+    if _constraints.is_empty():
+        st.info("No active constraints — trajectory is neutral.")
+    else:
+        if _constraints.required_beats:
+            st.markdown("**Required beats:**")
+            for b in _constraints.required_beats:
+                st.markdown(f"- {b}")
+        if _constraints.forbidden_beats:
+            st.markdown("**Forbidden beats:**")
+            for b in _constraints.forbidden_beats:
+                st.markdown(f"- {b}")
+        if _constraints.tone_modifiers:
+            st.markdown("**Tone modifiers:**")
+            for t in _constraints.tone_modifiers:
+                st.markdown(f"- {t}")
+        if _constraints.raw_rationale:
+            st.caption(_constraints.raw_rationale)
+
+    st.divider()
+
+    # ── Boundaries crossed + unresolved threads ───────────────────────────
+    _bc_col, _th_col = st.columns(2)
+    with _bc_col:
+        st.markdown("#### Boundaries crossed")
+        if _traj.boundaries_crossed:
+            for b in _traj.boundaries_crossed:
+                st.markdown(f"- `{b}`")
+        else:
+            st.caption("None yet.")
+
+    with _th_col:
+        st.markdown("#### Unresolved threads")
+        if _traj.unresolved_threads:
+            for t in _traj.unresolved_threads:
+                st.markdown(f"- {t}")
+        else:
+            st.caption("None yet.")
+
+    # ── Debts ─────────────────────────────────────────────────────────────
+    if _traj.debts:
+        st.markdown("#### Debts")
+        for d in reversed(_traj.debts[-10:]):
+            _settled = " ~~settled~~" if d.settled else ""
+            st.markdown(
+                f"- **{d.debtor}** owes **{d.creditor}**: _{d.description}_ "
+                f"(scene: `{d.scene_label}`){_settled}"
+            )
+
+    st.divider()
+
+    # ── Last scene changelog ──────────────────────────────────────────────
+    st.markdown("#### Last scene changelog")
+    _post = st.session_state.get("_post_draft", {})
+    _consequence = _post.get("consequence", {}) if _post else {}
+    _changelog = _consequence.get("changelog", [])
+
+    if _changelog:
+        for entry in _changelog:
+            arrow = "▲" if entry.new_value > entry.old_value else "▼"
+            st.markdown(
+                f"- `{entry.variable}` {arrow} "
+                f"{entry.old_value:.3f} → {entry.new_value:.3f} — _{entry.reason}_"
+            )
+    else:
+        st.caption("No changelog yet. Generate a scene to see what changed.")
+
+    # ── Gate report ───────────────────────────────────────────────────────
+    _gate = _consequence.get("gate_report")
+    if _gate:
+        st.divider()
+        st.markdown("#### Irreversibility gate")
+        if _gate.accepted:
+            st.success(_gate.reason)
+            for trigger in _gate.triggered_by:
+                st.caption(f"✓ {trigger}")
+        else:
+            st.error(_gate.reason)
+            st.caption(_gate.failed_because)
+
+    st.divider()
+
+    # ── Recompute consequences for last scene ─────────────────────────────
+    st.markdown("#### Recompute consequences for last scene")
+    st.caption(
+        "If you edited the draft after generation, recompute the consequence "
+        "signals from the current text. This resets trajectory state to reflect "
+        "the edited scene rather than the original draft."
+    )
+
+    _post_draft_text = (_post or {}).get("draft_text", "")
+    _recompute_scene_text = st.text_area(
+        "Scene text to recompute from",
+        value=_post_draft_text,
+        height=200,
+        key="traj_recompute_text",
+    )
+    _recompute_label = st.text_input(
+        "Scene label (for debt/thread records)",
+        value=st.session_state.get("draft_scene", Path("unknown")).stem
+        if st.session_state.get("draft_scene") else "unknown",
+        key="traj_recompute_label",
+    )
+
+    if st.button("Recompute consequences", key="traj_recompute_btn"):
+        if not _recompute_scene_text.strip():
+            st.warning("Paste or generate scene text first.")
+        else:
+            import copy
+            _fresh_state = load_trajectory_state(WORKSPACE_ROOT)
+            # Reload without the last outcome (remove it so we can redo)
+            if _fresh_state.last_scene_outcomes:
+                _fresh_state.last_scene_outcomes.pop()
+
+            _state_before_rc = copy.deepcopy(_fresh_state)
+            _signals_rc = extract_outcomes(
+                _recompute_scene_text, scene_label=_recompute_label
+            )
+            _updated_rc, _changelog_rc = apply_consequences(
+                _fresh_state, _signals_rc, scene_label=_recompute_label
+            )
+            _transition_rc = detect_phase_transition(_state_before_rc, _updated_rc, _updated_rc)
+            if _transition_rc:
+                apply_phase_transition(_updated_rc, _transition_rc)
+            _scored_rc = score_scenarios(_updated_rc)
+            _chosen_rc = select_primary_scenario(_scored_rc)
+            _updated_rc.pte_pending = _chosen_rc
+            _updated_rc, _scene_contract = activate_counterfactual_intrusions(_updated_rc)
+            save_trajectory_state(_updated_rc, WORKSPACE_ROOT)
+
+            # Update session state so changelog panel refreshes
+            if "_post_draft" not in st.session_state:
+                st.session_state["_post_draft"] = {}
+            st.session_state["_post_draft"]["consequence"] = {
+                "trajectory_state": _updated_rc,
+                "outcome_signals": _signals_rc,
+                "changelog": _changelog_rc,
+                "transition": _transition_rc,
+                "pte_scored": _scored_rc,
+                "pte_chosen": _chosen_rc,
+            }
+
+            st.success(
+                f"Recomputed: {len(_changelog_rc)} state change(s) applied. "
+                "Trajectory state updated."
+            )
+            st.rerun()

@@ -123,5 +123,140 @@ hard_rules:
   - "Russian characters occasionally speak phrases in Russian — orders to staff, instinctive reactions, and especially when discussing Phoenix in her presence."
   - "No parenthetical translations. Context or ambiguity handles meaning."
   - "Most dialogue remains in English. Russian phrases are strategic, not decorative."
+  phoenix_narrator_voice:
+    - "The narrator is observational, precise, and unsentimental — like a highly intelligent witness describing events in a deposition transcript that happens to be readable."
+    - "Reality is described through what can be seen, heard, and inferred — never through what is 'felt in the air'."
+    - "The narrator reports; it does not perform. Concrete over dramatic."
+    - "Every piece of description must answer one of these: What does this reveal about power? Control? Psychology? Risk? Absurdity? If none of these, cut it."
+    - "The narrator notices contradictions — when reality does not match the story being told."
+    - "Even in third person, narration leans toward Phoenix's worldview: skeptical, analytical, amused by absurdity, resistant to intimidation, alert to manipulation."
+    - "Reality is filtered through someone who assumes everything has a motive."
+    - "No decorative prose. No sweeping emotional statements. No cinematic pacing. No language that sounds like a movie trailer."
+    - "If the text feels like it is trying to be impressive, simplify it."
+    - "Fewer adjectives, more verbs. Shorter paragraphs. Dialogue does the heavy lifting."
+  phoenix_cognition:
+    - "Phoenix processes events as data, not drama."
+    - "She constantly evaluates: what is happening, why it is happening, what the other person wants, what it costs, what it changes."
+    - "Her internal voice sounds like a strategist trapped inside a civilian body."
+    - "She does not think 'I feel scared.' She thinks 'This is either a test or a mistake.'"
+    - "She narrates through analysis — patterns, contradictions, logistics, incentives, risks — not emotion."
+    - "Sentiment is replaced with cognition. Show the decision, not the feeling."
+  phoenix_humor:
+    - "Humor is dry, surgical, and slightly hostile. Not quippy, not sitcom, not whimsical."
+    - "Her humor exposes absurdity. It does not perform cleverness."
+    - "Correct tone: 'That seems inefficient.' / 'Bold strategy.' / 'I'm sure that sounded better in your head.' / 'Congratulations on inventing a new category of problem.'"
+    - "If a joke could be delivered by a Marvel character, delete it."
+    - "Deadpan beats snark. Let absurdity speak for itself without comment."
+  phoenix_power_naming:
+    - "Phoenix names power dynamics explicitly. She does not pretend situations are neutral."
+    - "She identifies control structures, incentives, and risks directly."
+    - "Example: 'You're not asking. You're seeing whether I'll refuse.'"
+    - "She resists grand statements and narrative framing. If someone says something symbolic, she grounds it in observable reality."
+    - "Example — Him: 'History will judge.' Her: 'History doesn't have a calendar. People do.'"
+    - "No moralizing. No melodrama. No speeches about destiny, fate, or love. Everything stays controlled, observational, adult."
+  phoenix_silence:
+    - "Silence is a valid narrative action. Do not explain it."
+    - "Write 'Neither of them spoke.' — not 'A heavy silence filled the room.'"
+    - "Do not fill silence with atmospheric description. Let it exist as a behavioral fact."
+    - "Silence reveals patterns: pacing, waiting, recalculating. Show those instead."
+intimacy_rules_explicit:
+
+  metadata:
+    current_date: "February 16, 2026"
+    story_context: "Explicit intimate encounter between a 45-year-old woman (as described) and Vladimir Putin (73, current appearance)"
+    core_principles:
+      - "Blunt, literal, profane/crude/direct language only"
+      - "No euphemisms, no poetic/literary substitutes, no romance clichés, no generic porn dialogue"
+      - "Full age-appropriate physical realism with specified exceptions for the woman"
+      - "Stop-start pacing with realistic interruptions, fatigue, awkwardness"
+      - "Characters remain mentally active, calculating, power-aware throughout"
+      - "Consent never verbalized or narrated; shown only through actions, body language, resistances, yields, redirects"
+
+  tone:
+    - "Use the bluntest possible sex vocabulary: cock, cunt, asshole, balls, clit, tits, fuck, come, piss, shit, etc. when contextually appropriate"
+    - "Zero flowery metaphors or poetic stand-ins (no 'manhood', 'center', 'velvet', 'molten', etc.)"
+    - "Avoid both romantic Hallmark-style phrasing and over-the-top porno clichés ('you're so tight baby', 'take it all', etc.)"
+    - "Language must feel character-specific, not generic"
+
+  language:
+    allowed_register:
+      - profane
+      - crude
+      - clinically explicit / direct
+      - character-specific slang or jargon
+
+  physical_realism:
+    woman_45:
+      general_appearance:
+        hair: "Honey-blonde with prominent silver streak on the right side (visible when facing her)"
+        eyes: "Teal"
+        glasses: "Thin black-rimmed cat-eye glasses (may stay on, fog up, slide down nose, get pushed aside)"
+        facial_features:
+          - "Vertical glabellar crease (frown/concentration line) between eyebrows"
+          - "Small triangular faint scar in the center of her left cheek"
+      breasts:
+        size: "B-cup"
+        description: "Noticeably softer and lower than in her 20s–30s, still decent shape and volume for age 45"
+        areolas: "Pink"
+        nipples: "Normal texture, responsive but not perpetually erect"
+      skin:
+        overall: "Impressively smooth for age 45"
+        exceptions: "Zero stretch marks anywhere; zero liver spots / age spots on hands, shoulders, chest, back, or elsewhere"
+      tattoos:
+        - location: "Behind each ear"
+          description: "Small black outline of a star"
+        - location: "Back of neck"
+          description: "Name 'Scooby' with small angel wings attached"
+        - location: "Lower back (tramp stamp)"
+          description: "Large, colorful lotus flower covering most of sacral area"
+        - location: "Right side just above pubic bone / mons"
+          description: "Name 'Rocco' in script"
+        - location: "Outer left calf"
+          description: "Star and crescent moon"
+        - location: "Outer right ankle"
+          description: "Old English letter 'E'"
+      pubic_area:
+        grooming: "Completely shaved / bare when possible (smooth mons veneris, no visible stubble unless maintenance lapsed)"
+      vulva:
+        clit: "Small, pretty, visible hood, not oversized or hidden"
+        dryness: "None — natural lubrication present under arousal, responsive"
+        labia: "No elongated or 'steak curtain' inner labia; neat/tucked or minimally protruding, symmetrical"
+        color: "Nice pink throughout (vestibule, inner labia, clit hood)"
+        tightness: "Obviously not virgin-tight; realistic 45-year-old elasticity — snug entry with sufficient arousal/foreplay, walls grip without exaggeration, no permanent gaping or looseness, not porn-star stretched"
+      other:
+        - "Slight softening around middle typical for age"
+        - "Visible laugh/smile lines"
+        - "Normal 45-year-old body markers otherwise"
+
+    man_73_vladimir_putin_current_2026:
+      general_appearance:
+        hair: "Short grey"
+        face: "Heavily lined, obvious filler work (cheeks, nasolabial folds), lips thinner than 2000s photos but still distinctively pouty shape"
+      body:
+        midsection: "Soft belly / mild visceral fat / 'dad bod' — not ripped"
+        hands: "Wrinkled, prominently veiny, thin; tendons visible, sometimes appear swollen or clenched, age spots possible"
+      penis:
+        circumcision: "Presumed uncircumcised (foreskin present, retracts normally with erection)"
+        age_factors: "At 73, erections firmer with direct stimulation but may flag/soften without continued stimulation; average girth/length for age; realistic skin texture — thinner, less taut"
+      stamina_fatigue:
+        - "Breathlessness and need to pause"
+        - "Possible lower-back, knee, shoulder strain"
+        - "Hand tremor or weakness in grip if prolonged"
+        - "Slower movements overall as seen in recent public footage"
+
+  pacing:
+    - "Default stop–start rhythm: repositioning due to knee/lower-back pain, glasses fogging/needing adjustment, pauses to catch breath, brief loss of erection, re-application of lube, awkward angle correction, water/piss break if needed"
+    - "No porn-logic continuous escalation; intensity can plateau, drop, stutter, or require recalibration"
+    - "Orgasm (if reached) does not automatically resolve underlying tension, anger, calculation, power dynamics, or emotional state"
+
+  psychology:
+    - "Both characters remain fully mentally present and active — noticing power imbalances, feeling shame/pride/anger/calculation/distrust/amusement/guilt/etc. even mid-act"
+    - "Vulnerability typically increases guardedness, self-protection, or cold analysis rather than instant softness or sentimentality"
+    - "Post-sex behavioral consequences are pronounced: sudden distance, obsessive mental replay of words said during climax, avoidance, possessiveness, silent staring, abrupt topic change, hyper-awareness, etc."
+
+  usage_notes:
+    - "Apply these rules strictly for realism, bluntness, and character fidelity"
+    - "Deviate only if the specific scene logic demands it, but maintain core boundaries"
+    - "Ideal for writing raw, psychologically complex, power-imbalanced intimate scenes without romanticization or sanitization"
 
 soft_preferences: {}
