@@ -35,23 +35,8 @@ from harness.consequence import (
     apply_consequences,
     compile_behavior_constraints,
     detect_irreversible_change,
-    detect_phase_transition,
-    apply_phase_transition,
     validate_scene_against_regime,
-    score_scenarios,
-    select_primary_scenario,
-    validate_scenario_manifested,
     activate_counterfactual_intrusions,
-    detect_irreversible_change,
-)
-
-from harness.consequence import (
-    load_trajectory_state,
-    save_trajectory_state,
-    extract_outcomes,
-    apply_consequences,
-    compile_behavior_constraints,
-    detect_irreversible_change,
 )
 
 
@@ -151,7 +136,6 @@ def draft_scene(
     use_lore: bool = True,
     use_consequence_engine: bool = True,
     texture_policy: TexturePolicy | None = None,
-    use_consequence_engine: bool = True,
 ) -> dict:
     """Generate a draft of a scene.
 
@@ -391,101 +375,8 @@ def draft_scene(
         "continuity_violations": continuity_violations,
         "texture": texture,
     }
-
-    if use_consequence_engine and trajectory_state is not None:
-        import copy
-
-        state_before = copy.deepcopy(trajectory_state)
-        outcome_signals = extract_outcomes(draft_text, scene_label=scene_path.stem)
-        updated_state, changelog = apply_consequences(
-            trajectory_state,
-            outcome_signals,
-            scene_label=scene_path.stem,
-        )
-
-        transition = detect_phase_transition(state_before, updated_state, updated_state)
-        if transition:
-            apply_phase_transition(updated_state, transition)
-        elif not updated_state.meta_phase.rule_overrides:
-            updated_state.meta_phase.rule_overrides = regime_overrides
-
-        gate_report = detect_irreversible_change(
-            draft_text,
-            state_before,
-    if use_consequence_engine:
-        import copy
-        state_before = load_trajectory_state(workspace_root)
-        state_snapshot = copy.deepcopy(state_before)
-        outcome_signals = extract_outcomes(draft_text, scene_label=scene_path.stem)
-        updated_state, changelog = apply_consequences(
-            state_before,
-            outcome_signals,
-            scene_label=scene_path.stem,
-        )
-        gate_report = detect_irreversible_change(
-            draft_text,
-            state_snapshot,
-            updated_state,
-            outcome_signals,
-        )
-
-        save_trajectory_state(updated_state, workspace_root)
-        scored = score_scenarios(updated_state)
-        chosen = select_primary_scenario(scored)
-        updated_state.pte_pending = chosen
-        if chosen and not validate_scenario_manifested(draft_text, chosen):
-            repair_system, repair_user = _build_tension_repair_prompt(
-                draft_text,
-                chosen,
-                ledger,
-                rules,
-                world_bible=world_bible,
-            )
-            draft_text = provider.generate(
-                repair_user,
-                max_tokens=_cfg.settings.max_tokens,
-                system=repair_system,
-                temperature=0.5,
-            )
-            result["draft_text"] = draft_text
-
-        save_trajectory_state(updated_state, workspace_root)
-
-        result["consequence"] = {
-            "trajectory_state": updated_state,
-            "outcome_signals": outcome_signals,
-            "changelog": changelog,
-            "gate_report": gate_report,
-            "transition": transition,
-            "pte_scored": scored,
-            "pte_chosen": chosen,
-        if traj_state is None:
-            traj_state = load_trajectory_state(workspace_root)
-        state_before = traj_state.model_copy(deep=True)
-        signals = extract_outcomes(draft_text)
-        updated_state, changelog = apply_consequences(
-            traj_state,
-            signals,
-            scene_label=scene_path.stem,
-        )
-        updated_state, scene_contract = activate_counterfactual_intrusions(updated_state)
-        save_trajectory_state(updated_state, workspace_root)
-
-        gate_report = detect_irreversible_change(
-            draft_text,
-            state_before=state_before,
-            state_after=updated_state,
-            outcome_signals=signals,
-        )
-
-        result["consequence"] = {
-            "trajectory_state": updated_state,
-            "state_before": state_before,
-            "outcome_signals": signals,
-            "changelog": changelog,
-            "scene_contract": scene_contract,
-            "gate_report": gate_report,
-        }
+    if consequence_result is not None:
+        result["consequence"] = consequence_result
 
     return result
 
@@ -560,7 +451,6 @@ CRITICAL:
     builder.add_style_rules(rules)
     if world_bible:
         builder.add_world_bible(world_bible)
-    if behavior_constraints is not None:
     if behavior_constraints:
         builder.add_behavior_constraints(behavior_constraints)
 

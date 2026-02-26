@@ -379,14 +379,17 @@ class AlternativePath(BaseModel):
 
 class CounterfactualRecord(BaseModel):
     cf_id: str
-    created_scene_id: str
     owner: Literal["phoenix", "him"]
-    decision_id: str
-    decision_summary: str
+    created_scene_id: str = "unknown"
+    decision_id: str = "unknown"
+    decision_summary: str = ""
     alternatives: List[AlternativePath] = Field(default_factory=list)
-    imagined_best_case: str
-    imagined_worst_case: str
-    residue_type: Literal["regret", "paranoia", "relief", "longing", "shame", "anger"]
+    imagined_best_case: str = ""
+    imagined_worst_case: str = ""
+    residue_type: Literal["regret", "paranoia", "relief", "longing", "shame", "anger"] = "regret"
+    decision_type: Optional[str] = None
+    perception_bias: Optional[PerceptionBias] = None
+    misread_templates: List[str] = Field(default_factory=list)
     residue_intensity: float = 0.5
     trigger_cues: List[str] = Field(default_factory=list)
     status: Literal["dormant", "active", "resolved"] = "dormant"

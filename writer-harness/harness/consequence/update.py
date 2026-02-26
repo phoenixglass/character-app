@@ -17,10 +17,9 @@ from .models import (
     DebtRecord,
     ChangeLogEntry,
     PhaseEvent,
-)
-from .phase_shift_detect import PhaseShiftResult, detect_phase_shift
     DecisionRecord,
 )
+from .phase_shift_detect import PhaseShiftResult, detect_phase_shift
 from .counterfactual_select import select_fork_decisions
 from .counterfactual_generate import generate_counterfactuals
 

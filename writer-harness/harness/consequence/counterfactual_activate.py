@@ -144,13 +144,6 @@ def activate_counterfactual_intrusions(
 
     state.required_misread_next_scene = build_required_misread(state, policy)
     return state, SceneContract(required_misread=state.required_misread_next_scene)
-"""Activation and pressure updates for stored counterfactuals."""
-
-from __future__ import annotations
-
-from .models import CounterfactualRecord, TrajectoryState
-
-
 _DEF_DECAY = 0.03
 _DEF_GROW = 0.05
 
