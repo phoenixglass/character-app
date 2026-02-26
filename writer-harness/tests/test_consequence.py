@@ -23,6 +23,7 @@ from harness.consequence.extract import extract_outcomes
 from harness.consequence.update import apply_consequences
 from harness.consequence.inject import compile_behavior_constraints
 from harness.consequence.gate import detect_irreversible_change, IrreversibilityReport
+from harness.consequence.phase_transition_detect import detect_phase_transition, apply_phase_transition
 from harness.consequence.storage import (
     load_trajectory_state, save_trajectory_state, reset_trajectory_state,
 )
@@ -616,10 +617,14 @@ class TestDraftSceneIntegration:
         draft_scene(scene_path, workspace_root=workspace, use_lore=False, use_consequence_engine=True)
 
         # Check the system message sent to the provider contains constraint text
-        call_args = mock_provider.generate.call_args
-        # system kwarg contains the binding constraints
-        system_msg = call_args[1].get("system", "") or call_args[0][0]
-        assert "TRAJECTORY CONSTRAINTS" in system_msg or "defiant" in system_msg.lower()
+        system_messages = []
+        for call in mock_provider.generate.call_args_list:
+            msg = call[1].get("system", "") or (call[0][0] if call[0] else "")
+            system_messages.append(msg)
+        assert any(
+            ("TRAJECTORY CONSTRAINTS" in msg) or ("defiant" in msg.lower())
+            for msg in system_messages
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -663,3 +668,42 @@ class TestModelValidation:
         state.add_thread("some thread")
         state.add_thread("some thread")
         assert state.unresolved_threads.count("some thread") == 1
+
+
+class TestPhaseTransitions:
+
+    def test_power_inversion_changes_regime(self):
+        before = TrajectoryState()
+        before.him = HimState(control_confidence=0.8)
+        before.phoenix = PhoenixState(perceived_leverage=0.2)
+
+        after = copy.deepcopy(before)
+        after.him = HimState(control_confidence=0.2)
+        after.phoenix = PhoenixState(perceived_leverage=0.8)
+        after.add_outcome(OutcomeSummary(scene_label="s10"))
+
+        transition = detect_phase_transition(before, after, after)
+        assert transition is not None
+        assert transition.transition_type == "POWER_INVERSION"
+        apply_phase_transition(after, transition)
+        assert after.meta_phase.regime == "negotiation"
+
+    def test_transition_updates_rule_overrides_for_future_scenes(self):
+        before = TrajectoryState()
+        before.meta_phase.regime = "containment"
+
+        after = copy.deepcopy(before)
+        # trigger normalization through repeated crossings
+        for i in range(3):
+            after.add_outcome(
+                OutcomeSummary(
+                    scene_label=f"s{i}",
+                    boundary_crossed=["physical_proximity", "protocol_bent"],
+                )
+            )
+
+        transition = detect_phase_transition(before, after, after)
+        assert transition is not None
+        apply_phase_transition(after, transition)
+        assert after.meta_phase.rule_overrides
+        assert "scene_contract_defaults" in after.meta_phase.rule_overrides

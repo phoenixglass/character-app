@@ -17,7 +17,7 @@ from .models import TrajectoryState
 
 log = logging.getLogger(__name__)
 
-_CURRENT_SCHEMA_VERSION = 1
+_CURRENT_SCHEMA_VERSION = 2
 
 
 def _state_path(workspace_root: Path, storyline_id: str) -> Path:
@@ -118,4 +118,14 @@ def _migrate(raw: dict, from_version: int) -> dict:
         raw.setdefault("debts", [])
         raw.setdefault("boundaries_crossed", [])
         raw.setdefault("outcome_window", 10)
+    if from_version < 2:
+        raw.setdefault("schema_version", 2)
+        raw.setdefault("meta_phase", {
+            "regime": "containment",
+            "regime_stability": 1.0,
+            "last_transition_scene_id": None,
+            "transition_type": None,
+            "rule_overrides": {},
+            "regime_history": [],
+        })
     return raw

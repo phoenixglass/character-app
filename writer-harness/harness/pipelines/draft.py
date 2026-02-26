@@ -28,6 +28,17 @@ from harness.scene_texture_validate import (
     validate_texture,
     check_texture_inclusion,
 )
+from harness.consequence import (
+    load_trajectory_state,
+    save_trajectory_state,
+    extract_outcomes,
+    apply_consequences,
+    compile_behavior_constraints,
+    detect_irreversible_change,
+    detect_phase_transition,
+    apply_phase_transition,
+    validate_scene_against_regime,
+)
 
 
 def _load_recent_scene_context(
@@ -124,6 +135,7 @@ def draft_scene(
     workspace_root: Path = _cfg.settings.workspace_root,
     lore_k: int = 8,
     use_lore: bool = True,
+    use_consequence_engine: bool = True,
     texture_policy: TexturePolicy | None = None,
 ) -> dict:
     """Generate a draft of a scene.
@@ -184,6 +196,16 @@ def draft_scene(
         part for part in (corrections_text, memory_notes_text, scene_examples_text) if part
     )
 
+    trajectory_state = None
+    behavior_constraints = None
+    regime = ""
+    regime_overrides = {}
+    if use_consequence_engine:
+        trajectory_state = load_trajectory_state(workspace_root)
+        behavior_constraints = compile_behavior_constraints(trajectory_state)
+        regime = trajectory_state.meta_phase.regime
+        regime_overrides = trajectory_state.meta_phase.rule_overrides
+
     # ------------------------------------------------------------------ #
     # Imagination Layer — generate scene texture                           #
     # ------------------------------------------------------------------ #
@@ -222,6 +244,9 @@ def draft_scene(
         ledger, rules, seed_text, lore_snippets,
         world_bible=world_bible,
         corrections=guidance_text,
+        behavior_constraints=behavior_constraints,
+        regime=regime,
+        regime_overrides=regime_overrides,
         texture=texture,
         texture_policy=texture_policy,
     )
@@ -240,10 +265,15 @@ def draft_scene(
     style_violations = lint_style(draft_text, banned, scene_location=ledger.location_current)
     continuity_violations = lint_continuity(draft_text, ledger)
 
+    regime_violations = []
+    if use_consequence_engine and regime:
+        regime_violations = validate_scene_against_regime(draft_text, regime)
+
     # Auto-revise: if violations found, run one revision pass automatically
     errors = [v for v in style_violations if v.severity == "error"]
-    if errors:
+    if errors or regime_violations:
         style_msgs = [v.message for v in style_violations]
+        style_msgs.extend(regime_violations)
         cont_msgs = [v.message for v in continuity_violations]
         rev_system, rev_user = build_revise_prompt(
             draft_text, style_msgs, cont_msgs, ledger, rules,
@@ -281,14 +311,45 @@ def draft_scene(
         mem.record_texture(texture, scene_path.stem)
         mem.save()
 
-    return {
+    result = {
         "draft_text": draft_text,
         "style_violations": style_violations,
         "continuity_violations": continuity_violations,
         "texture": texture,
     }
-    if consequence_result:
-        result["consequence"] = consequence_result
+
+    if use_consequence_engine and trajectory_state is not None:
+        import copy
+
+        state_before = copy.deepcopy(trajectory_state)
+        outcome_signals = extract_outcomes(draft_text, scene_label=scene_path.stem)
+        updated_state, changelog = apply_consequences(
+            trajectory_state,
+            outcome_signals,
+            scene_label=scene_path.stem,
+        )
+
+        transition = detect_phase_transition(state_before, updated_state, updated_state)
+        if transition:
+            apply_phase_transition(updated_state, transition)
+        elif not updated_state.meta_phase.rule_overrides:
+            updated_state.meta_phase.rule_overrides = regime_overrides
+
+        gate_report = detect_irreversible_change(
+            draft_text,
+            state_before,
+            updated_state,
+            outcome_signals,
+        )
+
+        save_trajectory_state(updated_state, workspace_root)
+        result["consequence"] = {
+            "trajectory_state": updated_state,
+            "outcome_signals": outcome_signals,
+            "changelog": changelog,
+            "gate_report": gate_report,
+            "transition": transition,
+        }
 
     return result
 

@@ -155,7 +155,34 @@ class BehaviorConstraints(BaseModel):
 # Root trajectory state
 # ---------------------------------------------------------------------------
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
+
+
+class RegimeEvent(BaseModel):
+    """Audit record for a global story regime transition."""
+
+    scene_id: str
+    from_regime: str
+    to_regime: str
+    transition_type: str
+    trigger_summary: str
+    timestamp: str
+
+
+class MetaPhase(BaseModel):
+    """Story-wide governing logic for generation constraints."""
+
+    regime: str = "containment"
+    regime_stability: float = 1.0
+    last_transition_scene_id: Optional[str] = None
+    transition_type: Optional[str] = None
+    rule_overrides: Dict[str, Any] = Field(default_factory=dict)
+    regime_history: List[RegimeEvent] = Field(default_factory=list)
+
+    @field_validator("regime_stability", mode="before")
+    @classmethod
+    def clamp_unit(cls, v: float) -> float:
+        return max(0.0, min(1.0, float(v)))
 
 
 class TrajectoryState(BaseModel):
@@ -171,6 +198,7 @@ class TrajectoryState(BaseModel):
     unresolved_threads: List[str] = Field(default_factory=list)
     debts: List[DebtRecord] = Field(default_factory=list)
     boundaries_crossed: List[str] = Field(default_factory=list)
+    meta_phase: MetaPhase = Field(default_factory=MetaPhase)
 
     # Rolling window size for last_scene_outcomes
     outcome_window: int = 10
@@ -191,3 +219,6 @@ class TrajectoryState(BaseModel):
     def add_thread(self, thread: str) -> None:
         if thread not in self.unresolved_threads:
             self.unresolved_threads.append(thread)
+
+    def add_regime_event(self, event: RegimeEvent) -> None:
+        self.meta_phase.regime_history.append(event)
