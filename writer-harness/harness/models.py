@@ -83,6 +83,10 @@ class TexturePolicy:
         r"electricity",
         r"charged",
         r"palpable",
+        r"\bsqueak\w*\b",
+        r"\bbroken\b",
+        r"\bbent\b",
+        r"\bdust\w*\b",
     ])
     banned_symbols: List[str] = dc_field(default_factory=lambda: [
         r"axis shift",
