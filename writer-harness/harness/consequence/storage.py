@@ -128,5 +128,25 @@ def _migrate(raw: dict, from_version: int) -> dict:
         raw.setdefault("location_context", {})
         raw.setdefault("pte_history", [])
         raw.setdefault("pte_pending", None)
+    # Version 1 → 2: counterfactual/perception-bias support
+    if from_version < 2:
+        raw.setdefault("counterfactuals", [])
+        raw.setdefault(
+            "perception_bias_active",
+            {
+                "phoenix": {"bias": None, "intensity": 0.0, "source_cf_id": None},
+                "him": {"bias": None, "intensity": 0.0, "source_cf_id": None},
+            },
+        )
+        raw.setdefault("required_misread_next_scene", None)
+    if from_version < 2:
+        raw.setdefault("decision_ledger_recent", [])
+        raw.setdefault("counterfactuals", [])
+        raw.setdefault("paranoia_index_phoenix", 0.0)
+        raw.setdefault("paranoia_index_him", 0.0)
+        raw.setdefault("regret_index_phoenix", 0.0)
+        raw.setdefault("regret_index_him", 0.0)
+        raw.setdefault("decision_window", 30)
+        raw.setdefault("cfe_policy", {})
         raw["schema_version"] = 2
     return raw
