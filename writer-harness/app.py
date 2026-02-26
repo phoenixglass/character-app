@@ -83,6 +83,21 @@ _required = [
 if not all(p.exists() for p in _required):
     create_workspace(WORKSPACE_ROOT)
 
+
+def _safe_load_yaml(path: Path, *, default, expected_type: type):
+    """Load YAML from disk, returning `default` on parse/type/read errors."""
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            parsed = yaml.safe_load(f)
+    except (OSError, yaml.YAMLError):
+        return default
+
+    if parsed is None:
+        return default
+    if not isinstance(parsed, expected_type):
+        return default
+    return parsed
+
 # ---------------------------------------------------------------------------
 # Editorial CSS — light grayscale editorial
 # ---------------------------------------------------------------------------
@@ -1230,8 +1245,7 @@ def _compute_fatigue_strain(prev: int, elapsed: str, day_changed: bool = False) 
 
 
 def _persist_world_state(*, state_path: Path, updates: dict) -> None:
-    with open(state_path, "r") as f:
-        existing = yaml.safe_load(f) or {}
+    existing = _safe_load_yaml(state_path, default={}, expected_type=dict)
 
     merged = deepcopy(existing)
     merged.update(updates)
@@ -1242,14 +1256,12 @@ def _persist_world_state(*, state_path: Path, updates: dict) -> None:
 
 def _append_world_state_snapshot(scene_id: str, state_path: Path) -> None:
     """Append immutable scene snapshot history for continuity auditability."""
-    with open(state_path, "r") as f:
-        current = yaml.safe_load(f) or {}
+    current = _safe_load_yaml(state_path, default={}, expected_type=dict)
 
     history_path = WORKSPACE_ROOT / "world_state_history.yaml"
     history = []
     if history_path.exists():
-        with open(history_path, "r") as f:
-            history = yaml.safe_load(f) or []
+        history = _safe_load_yaml(history_path, default=[], expected_type=list)
 
     history.append({
         "scene_id": scene_id,
@@ -1386,8 +1398,7 @@ def _load_adv_from_file():
     st.session_state["adv_open_threads"] = "\n".join(ledger.open_threads)
 
     # Auto-compute elapsed from timestamp when possible.
-    with open(state_path, "r") as f:
-        raw = yaml.safe_load(f) or {}
+    raw = _safe_load_yaml(state_path, default={}, expected_type=dict)
 
     last_known = raw.get("last_known_locations") or {}
     st.session_state["adv_last_known_current"] = last_known.get("current", ledger.location_current)
@@ -1631,8 +1642,7 @@ with tab_advance:
             }
 
         state_path = WORKSPACE_ROOT / "state.yaml"
-        with open(state_path, "r") as f:
-            prior_state = yaml.safe_load(f) or {}
+        prior_state = _safe_load_yaml(state_path, default={}, expected_type=dict)
         prior_day = prior_state.get("date_or_day_count", "")
 
         new_state = {
@@ -2023,8 +2033,7 @@ with tab_draft:
                 with _act_col1:
                     if st.button("Continue Current Scene (Same Location)", key="draft_continue_same_loc"):
                         state_path = WORKSPACE_ROOT / "state.yaml"
-                        with open(state_path, "r", encoding="utf-8", errors="replace") as f:
-                            existing_state = yaml.safe_load(f) or {}
+                        existing_state = _safe_load_yaml(state_path, default={}, expected_type=dict)
                         if next_who.strip():
                             existing_state["who_present"] = [
                                 x.strip() for x in next_who.split(",") if x.strip()
@@ -2065,8 +2074,7 @@ with tab_draft:
                             st.error("Enter a new location first.")
                         else:
                             state_path = WORKSPACE_ROOT / "state.yaml"
-                            with open(state_path, "r", encoding="utf-8", errors="replace") as f:
-                                existing_state = yaml.safe_load(f) or {}
+                            existing_state = _safe_load_yaml(state_path, default={}, expected_type=dict)
                             existing_state["location_previous"] = existing_state.get("location_current", "")
                             existing_state["location_current"] = next_location.strip()
                             if next_who.strip():
@@ -2163,8 +2171,7 @@ with tab_draft:
 
                         if st.form_submit_button("Save state", type="primary"):
                             state_path = WORKSPACE_ROOT / "state.yaml"
-                            with open(state_path, "r", encoding="utf-8", errors="replace") as f:
-                                existing_state = yaml.safe_load(f) or {}
+                            existing_state = _safe_load_yaml(state_path, default={}, expected_type=dict)
                             existing_state["location_previous"] = existing_state.get("location_current", "")
                             existing_state["location_current"] = qa_loc.strip()
                             existing_state["time_of_day"] = qa_tod
@@ -2260,8 +2267,7 @@ with tab_draft:
                         # Update state.yaml with ending location if provided
                         if summary_end.strip():
                             state_path = WORKSPACE_ROOT / "state.yaml"
-                            with open(state_path, "r", encoding="utf-8", errors="replace") as f:
-                                state_data = yaml.safe_load(f) or {}
+                            state_data = _safe_load_yaml(state_path, default={}, expected_type=dict)
                             state_data["location_previous"] = state_data.get("location_current", "")
                             state_data["location_current"] = summary_end.strip()
                             with open(state_path, "w", encoding="utf-8") as f:
