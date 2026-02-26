@@ -2484,6 +2484,8 @@ with tab_trajectory:
         for _evt in reversed(_traj.phase_history[-10:]):
             st.markdown(
                 f"- `{_evt.scene_id}` — {_evt.phase_shift_type}: {_evt.from_phase} → {_evt.to_phase}"
+            )
+
     _recent_transition = (
         st.session_state.get("_post_draft", {}).get("consequence", {}) or {}
     ).get("transition")
