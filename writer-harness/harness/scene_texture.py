@@ -340,6 +340,92 @@ _OBVIOUSNESS: Dict[str, float] = {
 _DEFAULT_OBVIOUSNESS = 0.6  # assumed for items without an explicit tag
 
 
+# Entropy governor patterns. If control is high / tolerance low, these details
+# are rejected and replaced with control-consistent alternatives.
+_ENTROPY_FORBIDDEN_PATTERNS: Dict[str, List[re.Pattern[str]]] = {
+    "broken_fixtures": [
+        re.compile(r"\bflicker\w*\b", re.IGNORECASE),
+        re.compile(r"\bbuzz\w*\b", re.IGNORECASE),
+        re.compile(r"\bburned out\b", re.IGNORECASE),
+        re.compile(r"\bbent\b", re.IGNORECASE),
+        re.compile(r"\bwater stain\b", re.IGNORECASE),
+        re.compile(r"\bcrack\w*\b", re.IGNORECASE),
+        re.compile(r"\bwarp\w*\b", re.IGNORECASE),
+        re.compile(r"\bwobble\w*\b", re.IGNORECASE),
+        re.compile(r"\bsqueak\w*\b", re.IGNORECASE),
+        re.compile(r"\bdrip\w*\b", re.IGNORECASE),
+    ],
+    "mismatched_lighting": [
+        re.compile(r"\byellowish cast\b", re.IGNORECASE),
+        re.compile(r"\bcooler color temperature\b", re.IGNORECASE),
+        re.compile(r"\basymmetrically lit\b", re.IGNORECASE),
+        re.compile(r"\bdidn't fully reach the corners\b", re.IGNORECASE),
+    ],
+    "stray_objects": [
+        re.compile(r"\bon the floor\b", re.IGNORECASE),
+        re.compile(r"\bwedged under\b", re.IGNORECASE),
+        re.compile(r"\bextension cable taped\b", re.IGNORECASE),
+        re.compile(r"\bempty paper cup\b", re.IGNORECASE),
+        re.compile(r"\bsticky note\b", re.IGNORECASE),
+        re.compile(r"\btape over\b", re.IGNORECASE),
+        re.compile(r"\bwithout its cap\b", re.IGNORECASE),
+    ],
+    "uncontrolled_noise": [
+        re.compile(r"\bcar alarm\b", re.IGNORECASE),
+        re.compile(r"\bradio transmission\b", re.IGNORECASE),
+        re.compile(r"\btelevision\b", re.IGNORECASE),
+        re.compile(r"\bhum of fluorescent\b", re.IGNORECASE),
+    ],
+    "maintenance_failures": [
+        re.compile(r"\bdidn't latch\b", re.IGNORECASE),
+        re.compile(r"\bwouldn't turn\b", re.IGNORECASE),
+        re.compile(r"\bblinking 12:00\b", re.IGNORECASE),
+        re.compile(r"\bkept it from closing\b", re.IGNORECASE),
+    ],
+    "random_staff_movement": [
+        re.compile(r"\bhousekeep\w*\b", re.IGNORECASE),
+        re.compile(r"\bsomeone visible through\b", re.IGNORECASE),
+        re.compile(r"\btwo men talking\b", re.IGNORECASE),
+        re.compile(r"\bsomeone clearing a throat\b", re.IGNORECASE),
+        re.compile(r"\bmoth\b", re.IGNORECASE),
+        re.compile(r"\bfly\b", re.IGNORECASE),
+        re.compile(r"\bpigeon\b", re.IGNORECASE),
+    ],
+}
+
+_CONTROLLED_REPLACEMENTS: Dict[str, List[str]] = {
+    "ambient_sounds": [
+        "silence — monitored, uninterrupted, and intentional",
+        "distant, damped footfall that passed without pause",
+        "the HVAC system held a steady, near-inaudible airflow",
+    ],
+    "minor_objects": [
+        "every visible object appeared deliberately placed and aligned",
+        "a single writing instrument rested parallel to the edge of the desk",
+        "a folded document sat centered on the table, untouched",
+    ],
+    "lighting_quirks": [
+        "silent indirect lighting layered across the room with no visible flicker",
+        "shadow gradients came from deliberate layered lighting, not bulb mismatch",
+        "light levels remained exact and even across all surfaces",
+    ],
+    "smells": [
+        "filtered air carried no distinct scent",
+        "a neutral, precisely climate-controlled atmosphere held steady",
+    ],
+    "micro_events": [
+        "a status light shifted once on a concealed panel and returned to steady",
+        "a reflection moved across a perfectly sealed window and vanished",
+        "no movement occurred without clear purpose",
+    ],
+    "irrelevant_details": [
+        "the room's stillness felt maintained rather than incidental",
+        "the spacing of objects suggested routine inspection and exact reset",
+        "nothing appeared out of place long enough to become noticeable",
+    ],
+}
+
+
 # ---------------------------------------------------------------------------
 # TextureMemory — thin persistence layer
 # ---------------------------------------------------------------------------
@@ -461,6 +547,8 @@ def _select(
     recent: List[str],
     policy: TexturePolicy,
     surprise_budget_remaining: list,  # mutable [int]
+    category: str,
+    entropy_profile: Optional[Dict[str, float]],
 ) -> List[str]:
     """Pick *n* distinct items from *pool* applying all filters."""
     # Filter: remove banned, already used exactly, and too-similar items.
@@ -471,16 +559,32 @@ def _select(
         and not _is_too_similar_to_recent(c, recent)
     ]
 
+    if entropy_profile is not None:
+        candidates = [
+            c for c in candidates
+            if not _violates_entropy_constraints(c, category, entropy_profile)
+        ]
+
     if not candidates:
         # Fall back: only drop exact matches and banned.
         candidates = [
             c for c in pool
             if _passes_banned(c, policy) and c not in recent
         ]
+        if entropy_profile is not None:
+            candidates = [
+                c for c in candidates
+                if not _violates_entropy_constraints(c, category, entropy_profile)
+            ]
     if not candidates:
         candidates = [c for c in pool if _passes_banned(c, policy)]
+        if entropy_profile is not None:
+            candidates = [
+                c for c in candidates
+                if not _violates_entropy_constraints(c, category, entropy_profile)
+            ]
     if not candidates:
-        candidates = pool[:]
+        candidates = _CONTROLLED_REPLACEMENTS.get(category, [])[:]
 
     # Sort by (desirability): prefer low-obviousness if budget allows.
     rng.shuffle(candidates)
@@ -502,7 +606,88 @@ def _select(
     while len(selected) < n and remaining:
         selected.append(remaining.pop(0))
 
+    if len(selected) < n and entropy_profile is not None:
+        replacement_pool = _CONTROLLED_REPLACEMENTS.get(category, [])
+        replacement_pool = [
+            x for x in replacement_pool
+            if x not in selected and x not in recent and _passes_banned(x, policy)
+        ]
+        rng.shuffle(replacement_pool)
+        while len(selected) < n and replacement_pool:
+            selected.append(replacement_pool.pop(0))
+
     return selected
+
+
+def _clamp01(value: Any, default: float) -> float:
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError):
+        return default
+    return max(0.0, min(1.0, numeric))
+
+
+def _extract_entropy_profile(location_yaml: Optional[Dict[str, Any]]) -> Optional[Dict[str, float]]:
+    if not isinstance(location_yaml, dict):
+        return None
+
+    env = location_yaml.get("environment_control")
+    tol = location_yaml.get("owner_tolerance")
+    if not isinstance(env, dict) and not isinstance(tol, dict):
+        return None
+
+    env = env or {}
+    tol = tol or {}
+    return {
+        "cleanliness": _clamp01(env.get("cleanliness"), 0.5),
+        "maintenance_level": _clamp01(env.get("maintenance_level"), 0.5),
+        "unpredictability": _clamp01(env.get("unpredictability"), 0.5),
+        "access_control": _clamp01(env.get("access_control"), 0.5),
+        "personalization": _clamp01(env.get("personalization"), 0.5),
+        "imperfection_tolerance": _clamp01(tol.get("imperfection_tolerance"), 0.5),
+        "noise_tolerance": _clamp01(tol.get("noise_tolerance"), 0.5),
+        "intrusion_tolerance": _clamp01(tol.get("intrusion_tolerance"), 0.5),
+    }
+
+
+def _profile_is_low_entropy(profile: Dict[str, float]) -> bool:
+    return (
+        profile["cleanliness"] >= 0.8
+        and profile["maintenance_level"] >= 0.8
+        and profile["unpredictability"] <= 0.2
+        and profile["access_control"] >= 0.8
+    )
+
+
+def _violates_entropy_constraints(text: str, category: str, profile: Dict[str, float]) -> bool:
+    if not _profile_is_low_entropy(profile):
+        return False
+
+    control_strict = profile["cleanliness"] >= 0.85 or profile["maintenance_level"] >= 0.85
+    low_imperfection = profile["imperfection_tolerance"] <= 0.15
+    low_noise = profile["noise_tolerance"] <= 0.2
+    low_intrusion = profile["intrusion_tolerance"] <= 0.2
+
+    checks: List[str] = []
+    if control_strict and low_imperfection:
+        checks.extend(["broken_fixtures", "mismatched_lighting", "stray_objects", "maintenance_failures"])
+    if low_noise or profile["unpredictability"] <= 0.15:
+        checks.append("uncontrolled_noise")
+    if low_intrusion or profile["access_control"] >= 0.9:
+        checks.append("random_staff_movement")
+
+    # Weight by category so replacement remains semantically coherent.
+    category_map = {
+        "ambient_sounds": {"uncontrolled_noise", "random_staff_movement"},
+        "minor_objects": {"stray_objects", "maintenance_failures"},
+        "lighting_quirks": {"mismatched_lighting", "broken_fixtures"},
+        "smells": {"maintenance_failures"},
+        "micro_events": {"random_staff_movement", "uncontrolled_noise", "broken_fixtures"},
+        "irrelevant_details": {"broken_fixtures", "stray_objects", "maintenance_failures", "mismatched_lighting"},
+    }
+    active = [c for c in checks if c in category_map.get(category, set())]
+
+    return any(p.search(text) for key in active for p in _ENTROPY_FORBIDDEN_PATTERNS[key])
 
 
 # ---------------------------------------------------------------------------
@@ -567,6 +752,7 @@ def generate_scene_texture(
     rng = random.Random(seed)
 
     pools = _resolve_pools(site_type, location_yaml)
+    entropy_profile = _extract_entropy_profile(location_yaml)
 
     # Determine scale from texture_strength.
     # strength 1: minimal, 2: moderate, 3: rich
@@ -582,38 +768,89 @@ def generate_scene_texture(
 
     # --- Ambient sounds ---
     recent_sounds = texture_memory.get_recent("ambient_sounds", window) if texture_memory else []
-    sounds = _select(rng, pools.get("ambient_sounds", []), n_sounds, recent_sounds, policy, budget)
+    sounds = _select(
+        rng,
+        pools.get("ambient_sounds", []),
+        n_sounds,
+        recent_sounds,
+        policy,
+        budget,
+        "ambient_sounds",
+        entropy_profile,
+    )
 
     # --- Minor objects ---
     recent_objects = texture_memory.get_recent("minor_objects", window) if texture_memory else []
-    objects = _select(rng, pools.get("minor_objects", []), n_objects, recent_objects, policy, budget)
+    objects = _select(
+        rng,
+        pools.get("minor_objects", []),
+        n_objects,
+        recent_objects,
+        policy,
+        budget,
+        "minor_objects",
+        entropy_profile,
+    )
 
     # --- Lighting quirk ---
     lighting = ""
     if include_lighting and pools.get("lighting_quirks"):
         recent_lighting = texture_memory.get_recent("lighting_quirks", window) if texture_memory else []
-        chosen = _select(rng, pools["lighting_quirks"], 1, recent_lighting, policy, budget)
+        chosen = _select(
+            rng,
+            pools["lighting_quirks"],
+            1,
+            recent_lighting,
+            policy,
+            budget,
+            "lighting_quirks",
+            entropy_profile,
+        )
         lighting = chosen[0] if chosen else ""
 
     # --- Smell or air ---
     smell = ""
     if include_smell and pools.get("smells"):
         recent_smells = texture_memory.get_recent("smells", window) if texture_memory else []
-        chosen = _select(rng, pools["smells"], 1, recent_smells, policy, budget)
+        chosen = _select(
+            rng,
+            pools["smells"],
+            1,
+            recent_smells,
+            policy,
+            budget,
+            "smells",
+            entropy_profile,
+        )
         smell = chosen[0] if chosen else ""
 
     # --- Micro event ---
     micro = ""
     if include_micro and pools.get("micro_events"):
         recent_micro = texture_memory.get_recent("micro_events", window) if texture_memory else []
-        chosen = _select(rng, pools["micro_events"], 1, recent_micro, policy, budget)
+        chosen = _select(
+            rng,
+            pools["micro_events"],
+            1,
+            recent_micro,
+            policy,
+            budget,
+            "micro_events",
+            entropy_profile,
+        )
         micro = chosen[0] if chosen else ""
 
     # --- Irrelevant detail (required) ---
     recent_irr = texture_memory.get_recent("irrelevant_details", window) if texture_memory else []
     irr_chosen = _select(
-        rng, pools.get("irrelevant_details", []), policy.irrelevance_quota,
-        recent_irr, policy, budget,
+        rng,
+        pools.get("irrelevant_details", []),
+        policy.irrelevance_quota,
+        recent_irr,
+        policy,
+        budget,
+        "irrelevant_details",
+        entropy_profile,
     )
     irrelevant = irr_chosen[0] if irr_chosen else ""
 
@@ -637,6 +874,7 @@ def generate_scene_texture(
         "sources_used": "location_yaml" if location_yaml and location_yaml.get("texture_pools") else "generic_pool",
         "texture_strength": policy.texture_strength,
         "surprise_budget_used": policy.surprise_budget - budget[0],
+        "entropy_profile_active": bool(entropy_profile),
     }
 
     return SceneTexture(

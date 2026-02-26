@@ -7,6 +7,9 @@ next scene. They are what makes the engine actually change future behavior.
 from __future__ import annotations
 
 from .models import TrajectoryState, BehaviorConstraints
+from .tension_inject import inject_into_scene_contract
+from .counterfactual_activate import update_counterfactual_pressure, select_counterfactual_intrusions
+from .counterfactual_inject import compile_counterfactual_beats
 
 
 # ---------------------------------------------------------------------------
@@ -35,6 +38,7 @@ _HIM_CONTROL_LOW = 0.35
 
 def compile_behavior_constraints(
     trajectory_state: TrajectoryState,
+    scene_context: dict | None = None,
 ) -> BehaviorConstraints:
     """Derive required and forbidden behavioral beats from TrajectoryState.
 
@@ -52,6 +56,9 @@ def compile_behavior_constraints(
     forbidden: list[str] = []
     tone: list[str] = []
     rationale_parts: list[str] = []
+
+    # Counterfactual activation runs before deriving base constraints.
+    update_counterfactual_pressure(trajectory_state, scene_context or {})
 
     # ── Phoenix: defiance high ───────────────────────────────────────────
     if phx.defiance_vs_compliance > _PHX_DEFIANCE_HIGH:
@@ -243,6 +250,20 @@ def compile_behavior_constraints(
             "Behavioral, not verbal."
         )
 
+    # ── Required misread (from active perception bias) ───────────────────
+    if trajectory_state.required_misread_next_scene is not None:
+        rm = trajectory_state.required_misread_next_scene
+        required.append(
+            "Exactly one small, in-the-moment misread is mandatory in this scene: "
+            f"owner={rm.owner}, bias={rm.bias}, intensity={rm.intensity:.2f}. "
+            f"Constraint: {rm.constraint} "
+            f"Allowed cues: {', '.join(rm.allowed_cues)}. "
+            "Do not add plot-breaking events."
+        )
+        rationale_parts.append(
+            f"required_misread_next_scene={rm.owner}:{rm.bias}@{rm.intensity:.2f}"
+        )
+
     # ── Unresolved threads ───────────────────────────────────────────────
     if threads:
         thread_list = "; ".join(f'"{t}"' for t in threads[:3])
@@ -256,9 +277,27 @@ def compile_behavior_constraints(
         if rationale_parts else ""
     )
 
-    return BehaviorConstraints(
+    base = BehaviorConstraints(
         required_beats=required,
         forbidden_beats=forbidden,
         tone_modifiers=tone,
         raw_rationale=rationale,
+    )
+
+    # PTE-selected scenario is binding for the next scene when present.
+    return inject_into_scene_contract(base, trajectory_state.pte_pending)
+    selected = select_counterfactual_intrusions(
+        trajectory_state,
+        scene_context or {},
+        trajectory_state.cfe_policy,
+    )
+    if not selected:
+        return base
+
+    cf_constraints = compile_counterfactual_beats(trajectory_state, selected)
+    return BehaviorConstraints(
+        required_beats=base.required_beats + cf_constraints.required_beats,
+        forbidden_beats=base.forbidden_beats + cf_constraints.forbidden_beats,
+        tone_modifiers=base.tone_modifiers + cf_constraints.tone_modifiers,
+        raw_rationale="; ".join(part for part in [base.raw_rationale, cf_constraints.raw_rationale] if part),
     )
