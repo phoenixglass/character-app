@@ -46,6 +46,33 @@ banned_regex:
   - "\\bfor\\s+a\\s+long\\s+moment\\b"
   - "\\bsomething\\s+unreadable\\b"
   - "\\bthe\\s+way\\s+(?:he|she|they)\\b"
+  # Phoenix hard bans — vague emotional language
+  - "\\bheavy\\s+silence\\b"
+  - "\\bthe\\s+air\\s+between\\s+them\\b"
+  - "\\bfeelings?\\s+(?:he|she|they)\\s+couldn't\\s+name\\b"
+  - "\\bthe\\s+room\\s+seemed\\s+to\\b"
+  # Romance-novel body language
+  - "\\bheart\\s+(?:pounding|racing|hammering|thundering|stuttering)\\b"
+  - "\\bmolten\\s+(?:gaze|eyes|look|heat)\\b"
+  - "\\bheat\\s+pool(?:ing|ed)\\b"
+  - "\\bshiver\\s+(?:ran\\s+)?down\\s+(?:(?:her|his|their)\\s+)?spine\\b"
+  - "\\bpulse\\s+(?:racing|pounding|quickening|stuttering|jumped)\\b"
+  - "\\bskin\\s+(?:tingle[ds]?|prickle[ds]?|crawled)\\b"
+  - "\\bwarmth\\s+spread(?:ing)?\\b"
+  # Atmospheric filler
+  - "\\bthe\\s+air\\s+was\\s+thick\\b"
+  - "\\bthe\\s+world\\s+narrowed\\b"
+  - "\\bthe\\s+silence\\s+was\\s+heavy\\b"
+  # Banned poetic similes
+  - "\\blike\\s+a\\s+storm\\b"
+  - "\\blike\\s+a\\s+knife\\b"
+  - "\\blike\\s+gravity\\b"
+  - "\\blike\\s+a\\s+cloak\\b"
+  - "\\blike\\s+a\\s+dream\\b"
+  # Sentimental endings and literary padding
+  - "\\bnothing\\s+would\\s+ever\\s+be\\s+the\\s+same\\b"
+  - "\\bit\\s+felt\\s+as\\s+if\\b"
+  - "\\bthere\\s+was\\s+a\\s+sense\\s+of\\b"
 
 # Warn-level phrases — flagged but not blocking
 warn_regex:
@@ -63,3 +90,9 @@ warn_regex:
   - "\\b(?:she|he)\\s+couldn't\\s+(?:help|resist|stop)\\b"
   - "\\b(?:a|the)\\s+silence\\s+(?:fell|settled|descended)\\b"
   - "\\b(?:this|that|it)\\s+was\\s+insane\\b"
+  # Phoenix warn-level — atmospheric and sentimental constructions
+  - "\\bcharged\\s+(?:air|atmosphere|moment|silence)\\b"
+  - "\\belectric\\s+(?:air|atmosphere|moment|silence|touch)\\b"
+  - "\\bsomehow\\b"
+  - "\\bsettled\\s+around\\s+(?:them|him|her)\\b"
+  - "\\b(?:the\\s+)?(?:evening|night|darkness)\\s+settled\\b"

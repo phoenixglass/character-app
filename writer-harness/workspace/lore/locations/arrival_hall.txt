@@ -1,0 +1,3 @@
+﻿Arrival Hall
+
+controlled entry point for helicopter transfers.

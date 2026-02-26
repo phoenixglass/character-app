@@ -7,6 +7,14 @@ from harness.lint.rules import load_style_rules, load_banned_phrases, load_world
 from harness.lint.style import lint_style
 from harness.lint.continuity import lint_continuity
 from harness.pipelines.draft import load_continuity_ledger
+from harness.feedback import (
+    load_recent_corrections,
+    format_corrections_for_prompt,
+    load_recent_memory_notes,
+    format_memory_notes_for_prompt,
+    load_recent_scene_examples,
+    format_scene_examples_for_prompt,
+)
 
 
 def revise_draft(
@@ -31,9 +39,23 @@ def revise_draft(
     style_msgs = [v.message for v in style_violations]
     continuity_msgs = [v.message for v in continuity_violations]
 
+    corrections_text = format_corrections_for_prompt(
+        load_recent_corrections(workspace_root)
+    )
+    memory_notes_text = format_memory_notes_for_prompt(
+        load_recent_memory_notes(workspace_root)
+    )
+    scene_examples_text = format_scene_examples_for_prompt(
+        load_recent_scene_examples(workspace_root)
+    )
+    guidance_text = "\n\n".join(
+        part for part in (corrections_text, memory_notes_text, scene_examples_text) if part
+    )
+
     system_msg, user_msg = build_revise_prompt(
         draft_text, style_msgs, continuity_msgs, ledger, rules,
         world_bible=world_bible,
+        corrections=guidance_text,
     )
 
     _cfg.settings.validate_provider()

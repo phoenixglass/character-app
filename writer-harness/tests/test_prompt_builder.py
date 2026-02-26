@@ -164,6 +164,44 @@ class TestBuildDraftPrompt:
         system, user = build_draft_prompt(_ledger(), _rules(), "seed")
         assert "HARD RULES" in system
 
+    def test_texture_instructions_disallow_front_loaded_list_behavior(self):
+        from harness.models import SceneTexture, TexturePolicy
+
+        texture = SceneTexture(
+            ambient_sounds=["a door closing"],
+            minor_objects=["a pen on the table"],
+            irrelevant_detail="the clock was two minutes fast",
+        )
+        system, user = build_draft_prompt(
+            _ledger(),
+            _rules(),
+            "seed",
+            texture=texture,
+            texture_policy=TexturePolicy(texture_strength=2),
+        )
+        combined = f"{system}\n\n{user}"
+        assert "Do NOT cluster texture in the opening paragraph" in combined
+        assert "Distribute texture naturally across the scene" in combined
+
+    def test_texture_instructions_enforce_control_grade_details(self):
+        from harness.models import SceneTexture, TexturePolicy
+
+        texture = SceneTexture(
+            ambient_sounds=["a door closing"],
+            minor_objects=["a pen on the table"],
+            irrelevant_detail="the clock was two minutes fast",
+        )
+        combined = _combined(build_draft_prompt(
+            _ledger(),
+            _rules(),
+            "seed",
+            texture=texture,
+            texture_policy=TexturePolicy(texture_strength=2),
+        ))
+        assert "no civilian-wear cues" in combined
+        assert "no squeaky/broken/bent/dusty" in combined
+
+
 
 # ── build_summary_prompt ───────────────────────────────────────────
 class TestBuildSummaryPrompt:

@@ -16,7 +16,6 @@ location_previous: none (first scene)
 open_threads: []
 persistent_objects: []
 physical_constraints:
-  fatigue: []
   injuries: []
   restraints: []
 power_dynamics: principal controls environment
@@ -35,3 +34,11 @@ unresolved_objects: []
 who_present:
 - Putin
 - Patrushev
+  fatigue: []
+persistent_objects: []
+devices_and_objects_in_scene:
+- bed
+- bedside table
+- bedside lamp
+scene_goal: Dominate Phoenix through their first sexual encounter
+tone_profile: restrained, observational, unsentimental

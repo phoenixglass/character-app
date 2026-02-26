@@ -1,5 +1,62 @@
-from typing import Optional, List
-from harness.models import ContinuityLedger, StyleRules
+from typing import Optional, List, TYPE_CHECKING
+from harness.models import ContinuityLedger, StyleRules, TexturePolicy
+
+if TYPE_CHECKING:
+    from harness.models import SceneTexture
+
+if TYPE_CHECKING:
+    from harness.consequence.models import BehaviorConstraints
+
+
+def _format_regime_overrides(regime_overrides: dict) -> list[str]:
+    lines: list[str] = []
+    for key, values in regime_overrides.items():
+        if isinstance(values, list):
+            for value in values:
+                lines.append(f"- {key}: {value}")
+        else:
+            lines.append(f"- {key}: {values}")
+    return lines
+
+
+def _is_intimacy_scene(ledger: ContinuityLedger, seed_text: str) -> bool:
+    """Detect explicit user intent for a sex/intimacy scene."""
+    text = f"{ledger.scene_goal}\n{seed_text}".lower()
+    markers = (
+        "sex scene",
+        "sexual scene",
+        "have sex",
+        "fucking",
+        "fuck scene",
+        "they fuck",
+        "make love",
+        "hook up",
+        "sleep with",
+        "sleep together",
+        "intimate sex",
+        "intimacy scene",
+        "intimate scene",
+        "physical intimacy",
+        "erotic scene",
+        "explicit scene",
+        "explicit sex",
+        "on-page sex",
+        "graphic sex",
+        "sexual content",
+        "sexual encounter",
+        "oral sex",
+        "blowjob",
+        "cunnilingus",
+        "handjob",
+        "penetration",
+        "intercourse",
+        "climax together",
+        "orgasm",
+        "dominant",
+        "submissive",
+        "dom/sub",
+    )
+    return any(m in text for m in markers)
 
 
 class PromptBuilder:
@@ -72,6 +129,82 @@ class PromptBuilder:
             self.sections["CORRECTIONS"] = text
         return self
 
+    def add_behavior_constraints(
+        self,
+        behavior_constraints: "BehaviorConstraints",
+    ) -> "PromptBuilder":
+        """Add trajectory-derived behavioral constraints for the next scene."""
+        if not behavior_constraints or behavior_constraints.is_empty():
+            return self
+
+        lines = ["## TRAJECTORY CONSTRAINTS (MANDATORY):"]
+
+        if behavior_constraints.required_beats:
+            lines.append("\nRequired beats:")
+            for beat in behavior_constraints.required_beats:
+                lines.append(f"- {beat}")
+
+        if behavior_constraints.forbidden_beats:
+            lines.append("\nForbidden beats:")
+            for beat in behavior_constraints.forbidden_beats:
+                lines.append(f"- {beat}")
+
+        if behavior_constraints.tone_modifiers:
+            lines.append("\nTone modifiers:")
+            for modifier in behavior_constraints.tone_modifiers:
+                lines.append(f"- {modifier}")
+
+        if getattr(behavior_constraints, "manifestation_hints", None):
+            lines.append("\nManifestation hints (optional forms):")
+            for hint in behavior_constraints.manifestation_hints:
+                lines.append(f"- {hint}")
+
+        if behavior_constraints.raw_rationale:
+            lines.append(f"\nRationale:\n- {behavior_constraints.raw_rationale}")
+
+        self.sections["TRAJECTORY_CONSTRAINTS"] = "\n".join(lines)
+        return self
+
+    def add_regime_rules(self, regime: str, regime_overrides: dict) -> "PromptBuilder":
+        """Inject active global regime and override rules."""
+        if not regime:
+            return self
+        lines = [f"CURRENT REGIME: {regime}", "These rules override normal behavior:"]
+        lines.extend(_format_regime_overrides(regime_overrides or {}))
+        self.sections["REGIME_RULES"] = "\n".join(lines)
+        return self
+
+    def add_scene_texture(self, texture: "SceneTexture") -> "PromptBuilder":
+        """Add generated scene texture that MUST appear in the prose."""
+        if texture is None:
+            return self
+        lines = ["## SCENE TEXTURE (must appear in prose):\n"]
+        lines.append("These are physical facts of this room and moment.")
+        lines.append("Use them plainly. Do not turn them into mood or metaphor.\n")
+
+        if texture.ambient_sounds:
+            lines.append("**Ambient sounds** (mention at least one):")
+            for s in texture.ambient_sounds:
+                lines.append(f"- {s}")
+        if texture.lighting_quirk:
+            lines.append(f"\n**Lighting:** {texture.lighting_quirk}")
+        if texture.smell_or_air:
+            lines.append(f"**Smell/air:** {texture.smell_or_air}")
+        if texture.minor_objects:
+            lines.append("\n**Minor objects** (mention at least one):")
+            for o in texture.minor_objects:
+                lines.append(f"- {o}")
+        if texture.micro_event:
+            lines.append(f"\n**Micro-event** (include this):** {texture.micro_event}")
+        if texture.irrelevant_detail:
+            lines.append(
+                f"\n**Irrelevant detail** (include this — it does NOT advance plot; include it anyway):**\n"
+                f"- {texture.irrelevant_detail}"
+            )
+
+        self.sections["SCENE_TEXTURE"] = "\n".join(lines)
+        return self
+
     def add_lore_snippets(self, snippets: List[str]) -> "PromptBuilder":
         """Add retrieved lore context."""
         if not snippets:
@@ -101,6 +234,8 @@ class PromptBuilder:
             "CONTINUITY_LEDGER",
             "STYLE_RULES",
             "WORLD_BIBLE",
+            "TRAJECTORY_CONSTRAINTS",
+            "REGIME_RULES",
             "VIOLATIONS",
             "DRAFT_TEXT",
             "LORE",
@@ -132,12 +267,20 @@ class PromptBuilder:
         if "CORRECTIONS" in self.sections:
             system += f"\n\n{self.sections['CORRECTIONS']}"
 
+        # Trajectory constraints go in system message — binding behavioral constraints
+        if "TRAJECTORY_CONSTRAINTS" in self.sections:
+            system += f"\n\n{self.sections['TRAJECTORY_CONSTRAINTS']}"
+
+        if "REGIME_RULES" in self.sections:
+            system += f"\n\n{self.sections['REGIME_RULES']}"
+
         user = ""
         user_order = [
             "CONTINUITY_LEDGER",
             "VIOLATIONS",
             "DRAFT_TEXT",
             "LORE",
+            "SCENE_TEXTURE",
             "SEED",
             "TASK",
         ]
@@ -149,6 +292,28 @@ class PromptBuilder:
         return system.strip(), user.strip()
 
 
+def _build_texture_task_block(texture) -> str:
+    """Build the SCENE TEXTURE inclusion requirements for the task block."""
+    if texture is None:
+        return ""
+    lines = ["\nSCENE TEXTURE REQUIREMENTS (mandatory):"]
+    lines.append("- Include at least 1 ambient sound from the SCENE TEXTURE block.")
+    lines.append("- Include at least 1 minor object from the SCENE TEXTURE block.")
+    if texture.irrelevant_detail:
+        lines.append(
+            "- Include the irrelevant detail (it does NOT advance the plot — include it anyway):"
+            f" '{texture.irrelevant_detail}'"
+        )
+    if texture.micro_event:
+        lines.append(
+            f"- Include the micro-event: '{texture.micro_event}'"
+        )
+    lines.append("- Distribute texture naturally across the scene. Do not front-load it into the first paragraph.")
+    lines.append("- Keep texture control-grade and curated: no squeaky/broken/bent/dusty or neglected details.")
+    lines.append("- State texture plainly. Do not turn it into mood or symbolism.")
+    return "\n".join(lines) + "\n"
+
+
 def build_draft_prompt(
     ledger: ContinuityLedger,
     rules: StyleRules,
@@ -156,8 +321,27 @@ def build_draft_prompt(
     lore_snippets: Optional[List[str]] = None,
     world_bible: str = "",
     corrections: str = "",
+    behavior_constraints: Optional["BehaviorConstraints"] = None,
+    regime: str = "",
+    regime_overrides: Optional[dict] = None,
+    texture=None,
+    texture_policy: Optional[TexturePolicy] = None,
 ) -> str:
     """Build a prompt for the draft pass."""
+    # Build texture instructions block for system message
+    texture_system_block = ""
+    if texture is not None and texture_policy is not None and texture_policy.texture_strength > 0:
+        texture_system_block = """
+
+IMAGINATION LAYER — SCENE TEXTURE (BINDING):
+- Write as a precise reconstruction of events, not a romance or thriller.
+- Do not describe mood directly. No "tension hung", no "air heavy", no "weight of silence".
+- The SCENE TEXTURE block in the user message lists physical facts of the room. Mention them plainly. Do not turn them into metaphor or symbolism.
+- Maintain elite-control texture: no civilian-wear cues (nothing squeaky, broken, bent, dusty, shabby, or neglected).
+- At least one detail must be irrelevant to the plot. Include it anyway — it makes the world real.
+- Physical texture must be distributed naturally across the scene, mixed into action/dialogue beats. Do NOT cluster texture in the opening paragraph or present it like a list.
+"""
+
     builder = PromptBuilder()
     builder.add_system(
         """You are a writing assistant for controlled, high-tension prose.
@@ -294,6 +478,7 @@ Putin looks past him, already finished with the conversation.
 
 'She won't.'"
 RIGHT because: one-line paragraphs for rhythm; white space between every beat; clipped dialogue fragments not full sentences; psychology through physical behavior ("He doesn't wipe it", "He turns before the thought finishes", "Picks up the pen. Doesn't write."); no atmospheric filler; sentence fragments for interiority ("Connecticut. Suburbs. Strip malls."); character revealed through action ("He waits. That's why he's still alive."); attribution only when needed."""
+        + texture_system_block
     )
 
     builder.add_continuity_ledger(ledger)
@@ -302,8 +487,25 @@ RIGHT because: one-line paragraphs for rhythm; white space between every beat; c
         builder.add_world_bible(world_bible)
     if corrections:
         builder.add_corrections(corrections)
+    if behavior_constraints:
+        builder.add_behavior_constraints(behavior_constraints)
+    if regime:
+        builder.add_regime_rules(regime, regime_overrides or {})
     builder.add_lore_snippets(lore_snippets or [])
+    if texture is not None:
+        builder.add_scene_texture(texture)
     builder.add_user_seed(seed_text)
+
+    intimacy_block = ""
+    if _is_intimacy_scene(ledger, seed_text):
+        intimacy_block = """
+- INTIMACY MODE (MANDATORY):
+- The user explicitly requested a sex/intimacy scene. Include on-page sexual action in this draft.
+- Do not fade to black, skip away, or replace intimacy with only implication.
+- Keep consent and character dynamics consistent with the ledger and style rules.
+- Keep it explicit through concrete physical action and dialogue beats, not abstract summary.
+"""
+
     builder.add_task(
         f"""Generate the next 600–1200 words of this scene.
 
@@ -331,6 +533,7 @@ REQUIREMENTS:
 - Obey all Hard Rules strictly.
 - Respect Continuity Ledger absolutely.
 - Continue seamlessly from the seed.
+- Treat the seed text as fixed context. Do NOT rewrite, paraphrase, or revise the seed; continue AFTER it.
 - Physical action carries the scene. Chain actions with compound 'and' sentences for momentum.
 - Specific concrete details: name the object, the body part, the exact position.
 - Brief POV reactions in character voice are good. One sentence max. Vary the phrasing — never repeat the same reaction across scenes. Examples: "That was a problem." / "He hadn't expected that." / "Fuck." / "So she'd noticed."
@@ -340,6 +543,8 @@ REQUIREMENTS:
 - Do NOT pad with description. Jump to the next action.
 - Russian characters always use Да/Нет, never Yes/No. Occasional Russian phrases.
 
+{_build_texture_task_block(texture)}
+{intimacy_block}
 Output clean prose. Nothing else."""
     )
     return builder.build_split()
@@ -432,6 +637,7 @@ def build_revise_prompt(
     ledger: ContinuityLedger,
     rules: StyleRules,
     world_bible: str = "",
+    corrections: str = "",
 ) -> str:
     """Build a prompt for the revise pass."""
     builder = PromptBuilder()
@@ -453,6 +659,8 @@ CRITICAL:
     builder.add_style_rules(rules)
     if world_bible:
         builder.add_world_bible(world_bible)
+    if corrections:
+        builder.add_corrections(corrections)
 
     violations_text = "## VIOLATIONS TO FIX:\n\n"
 

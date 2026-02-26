@@ -1,6 +1,7 @@
 from typing import Optional, List, Dict, Any, Union
 from pydantic import BaseModel, Field
 from datetime import datetime
+from dataclasses import dataclass, field as dc_field
 
 
 class ContinuityLedger(BaseModel):
@@ -53,3 +54,59 @@ class LintViolation(BaseModel):
     message: str
     line_number: Optional[int] = None
     context: str = ""
+
+
+# ---------------------------------------------------------------------------
+# Imagination Layer — Scene Texture data structures
+# ---------------------------------------------------------------------------
+
+@dataclass
+class SceneTexture:
+    """Physical/sensory texture generated for a scene."""
+    ambient_sounds: List[str] = dc_field(default_factory=list)    # 1–3
+    minor_objects: List[str] = dc_field(default_factory=list)     # 2–5
+    lighting_quirk: str = ""                                       # 0–1
+    smell_or_air: str = ""                                         # 0–1
+    micro_event: str = ""                                          # 0–1
+    irrelevant_detail: str = ""                                    # exactly 1
+    forbidden_words_hits: List[str] = dc_field(default_factory=list)  # debug
+    provenance: Dict[str, Any] = dc_field(default_factory=dict)
+
+
+@dataclass
+class TexturePolicy:
+    """Controls how the Imagination Layer generates and enforces scene texture."""
+    texture_strength: int = 2        # 0=off, 1=low, 2=med, 3=high
+    surprise_budget: int = 2         # max non-obvious items per scene
+    irrelevance_quota: int = 1       # min irrelevant details required
+    repetition_window: int = 10      # scenes to look back for anti-repetition
+    banned_patterns: List[str] = dc_field(default_factory=lambda: [
+        r"air was heavy",
+        r"living thing",
+        r"weight of",
+        r"hung in the air",
+        r"silence fell",
+        r"tension",
+        r"ominous",
+        r"portentous",
+        r"foreboding",
+        r"pregnant pause",
+        r"electricity",
+        r"charged",
+        r"palpable",
+        r"\bsqueak\w*\b",
+        r"\bbroken\b",
+        r"\bbent\b",
+        r"\bdust\w*\b",
+    ])
+    banned_symbols: List[str] = dc_field(default_factory=lambda: [
+        r"axis shift",
+        r"fate",
+        r"inevitab",
+        r"destiny",
+        r"symbolic",
+        r"metaphor",
+        r"represent",
+        r"stood for",
+        r"as if the",
+    ])
