@@ -308,6 +308,8 @@ def _build_texture_task_block(texture) -> str:
         lines.append(
             f"- Include the micro-event: '{texture.micro_event}'"
         )
+    lines.append("- Distribute texture naturally across the scene. Do not front-load it into the first paragraph.")
+    lines.append("- Keep texture control-grade and curated: no squeaky/broken/bent/dusty or neglected details.")
     lines.append("- State texture plainly. Do not turn it into mood or symbolism.")
     return "\n".join(lines) + "\n"
 
@@ -335,8 +337,9 @@ IMAGINATION LAYER — SCENE TEXTURE (BINDING):
 - Write as a precise reconstruction of events, not a romance or thriller.
 - Do not describe mood directly. No "tension hung", no "air heavy", no "weight of silence".
 - The SCENE TEXTURE block in the user message lists physical facts of the room. Mention them plainly. Do not turn them into metaphor or symbolism.
+- Maintain elite-control texture: no civilian-wear cues (nothing squeaky, broken, bent, dusty, shabby, or neglected).
 - At least one detail must be irrelevant to the plot. Include it anyway — it makes the world real.
-- Physical texture goes in the opening paragraph or a natural pause. Not as a list; woven into action.
+- Physical texture must be distributed naturally across the scene, mixed into action/dialogue beats. Do NOT cluster texture in the opening paragraph or present it like a list.
 """
 
     builder = PromptBuilder()

@@ -219,6 +219,16 @@ class TestBannedPatterns:
         policy = TexturePolicy()
         assert _passes_banned("the air was heavy with meaning", policy) is False
 
+    @pytest.mark.parametrize("text", [
+        "the floor gave a squeaky chirp",
+        "a broken latch on the cabinet",
+        "one bent blind slat caught the light",
+        "a dusty shelf by the door",
+    ])
+    def test_passes_banned_catches_control_breaking_texture(self, text):
+        policy = TexturePolicy()
+        assert _passes_banned(text, policy) is False
+
     def test_no_banned_items_in_generated_texture(self):
         policy = TexturePolicy(texture_strength=2)
         for i in range(5):
