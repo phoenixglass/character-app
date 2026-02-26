@@ -344,7 +344,6 @@ def draft_scene(
         updated_world_state = apply_scene_delta(world_state, delta)
         save_world_state("default", updated_world_state)
 
-    return {
     # ------------------------------------------------------------------ #
     # Texture inclusion check + targeted repair loop                       #
     # ------------------------------------------------------------------ #
