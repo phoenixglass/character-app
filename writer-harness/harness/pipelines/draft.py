@@ -11,6 +11,13 @@ from harness.lore.retrieve import retrieve_lore, extract_keywords
 from harness.lint.rules import load_style_rules, load_banned_phrases, load_world_bible
 from harness.lint.style import lint_style
 from harness.lint.continuity import lint_continuity
+from harness.feedback import load_recent_corrections, format_corrections_for_prompt
+from harness.world_state import (
+    load_world_state,
+    save_world_state,
+    apply_scene_delta,
+    compute_scene_delta,
+)
 from harness.feedback import (
     load_recent_corrections,
     format_corrections_for_prompt,
@@ -328,6 +335,16 @@ def draft_scene(
         style_violations = lint_style(draft_text, banned, scene_location=ledger.location_current)
         continuity_violations = lint_continuity(draft_text, ledger)
 
+    # Persist world-state delta after scene generation
+    world_state = load_world_state("default")
+    next_world_state = dict(world_state)
+    next_world_state["current_scene_id"] = scene_path.stem
+    delta = compute_scene_delta(world_state, next_world_state)
+    if delta:
+        updated_world_state = apply_scene_delta(world_state, delta)
+        save_world_state("default", updated_world_state)
+
+    return {
     # ------------------------------------------------------------------ #
     # Texture inclusion check + targeted repair loop                       #
     # ------------------------------------------------------------------ #
@@ -569,6 +586,15 @@ def draft_summary(
             draft_text, banned, scene_location=ledger.location_current,
             skip_categories=["scene_containment"],
         )
+
+    # Persist world-state delta after summary generation
+    world_state = load_world_state("default")
+    next_world_state = dict(world_state)
+    next_world_state["current_scene_id"] = "summary"
+    delta = compute_scene_delta(world_state, next_world_state)
+    if delta:
+        updated_world_state = apply_scene_delta(world_state, delta)
+        save_world_state("default", updated_world_state)
 
     return {
         "draft_text": draft_text,
