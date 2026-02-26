@@ -151,11 +151,46 @@ class BehaviorConstraints(BaseModel):
         )
 
 
+class PhaseEvent(BaseModel):
+    """A transition between macro trajectory phases."""
+
+    scene_id: str
+    from_phase: str
+    to_phase: str
+    phase_shift_type: str
+    timestamp: str
+    notes: str = ""
+
+
+class PhaseState(BaseModel):
+    """Current high-level narrative phase."""
+
+    current_phase: str = "containment"
+
+
+class MilestoneRecord(BaseModel):
+    """Tracks if an irreversible first has already occurred."""
+
+    occurred: bool = False
+    scene_id: Optional[str] = None
+
+
+class MilestonesRegistry(BaseModel):
+    """Registry of first-time events used for phase-shift detection."""
+
+    first_intimacy: MilestoneRecord = Field(default_factory=MilestoneRecord)
+    first_betrayal: MilestoneRecord = Field(default_factory=MilestoneRecord)
+    first_protocol_breach: MilestoneRecord = Field(default_factory=MilestoneRecord)
+    first_truth_exchange: MilestoneRecord = Field(default_factory=MilestoneRecord)
+    first_overt_threat: MilestoneRecord = Field(default_factory=MilestoneRecord)
+    first_bargain: MilestoneRecord = Field(default_factory=MilestoneRecord)
+
+
 # ---------------------------------------------------------------------------
 # Root trajectory state
 # ---------------------------------------------------------------------------
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 
 
 class TrajectoryState(BaseModel):
@@ -171,6 +206,13 @@ class TrajectoryState(BaseModel):
     unresolved_threads: List[str] = Field(default_factory=list)
     debts: List[DebtRecord] = Field(default_factory=list)
     boundaries_crossed: List[str] = Field(default_factory=list)
+    phase: PhaseState = Field(default_factory=PhaseState)
+    phase_shift: bool = False
+    last_phase_shift_scene_id: Optional[str] = None
+    phase_shift_type: Optional[str] = None
+    phase_shift_details: Optional[Dict[str, Any]] = None
+    phase_history: List[PhaseEvent] = Field(default_factory=list)
+    milestones: MilestonesRegistry = Field(default_factory=MilestonesRegistry)
 
     # Rolling window size for last_scene_outcomes
     outcome_window: int = 10

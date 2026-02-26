@@ -17,7 +17,7 @@ from .models import TrajectoryState
 
 log = logging.getLogger(__name__)
 
-_CURRENT_SCHEMA_VERSION = 1
+_CURRENT_SCHEMA_VERSION = 2
 
 
 def _state_path(workspace_root: Path, storyline_id: str) -> Path:
@@ -118,4 +118,23 @@ def _migrate(raw: dict, from_version: int) -> dict:
         raw.setdefault("debts", [])
         raw.setdefault("boundaries_crossed", [])
         raw.setdefault("outcome_window", 10)
+    if from_version < 2:
+        raw.setdefault("schema_version", 2)
+        raw.setdefault("phase", {"current_phase": "containment"})
+        raw.setdefault("phase_shift", False)
+        raw.setdefault("last_phase_shift_scene_id", None)
+        raw.setdefault("phase_shift_type", None)
+        raw.setdefault("phase_shift_details", None)
+        raw.setdefault("phase_history", [])
+        raw.setdefault(
+            "milestones",
+            {
+                "first_intimacy": {"occurred": False, "scene_id": None},
+                "first_betrayal": {"occurred": False, "scene_id": None},
+                "first_protocol_breach": {"occurred": False, "scene_id": None},
+                "first_truth_exchange": {"occurred": False, "scene_id": None},
+                "first_overt_threat": {"occurred": False, "scene_id": None},
+                "first_bargain": {"occurred": False, "scene_id": None},
+            },
+        )
     return raw

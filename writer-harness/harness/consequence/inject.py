@@ -7,6 +7,7 @@ next scene. They are what makes the engine actually change future behavior.
 from __future__ import annotations
 
 from .models import TrajectoryState, BehaviorConstraints
+from .phase_rules import get_phase_rules
 
 
 # ---------------------------------------------------------------------------
@@ -52,6 +53,28 @@ def compile_behavior_constraints(
     forbidden: list[str] = []
     tone: list[str] = []
     rationale_parts: list[str] = []
+
+    # ── Phase rules (point-of-no-return constraints) ─────────────────────
+    phase_name = trajectory_state.phase.current_phase
+    phase_rules = get_phase_rules(phase_name)
+    if phase_rules.required_beats:
+        required.extend([f"[Phase:{phase_name}] {beat}" for beat in phase_rules.required_beats])
+    if phase_rules.prohibited_moves:
+        forbidden.extend([f"[Phase:{phase_name}] {move}" for move in phase_rules.prohibited_moves])
+    if phase_rules.tone_constraints:
+        tone.extend([f"[Phase:{phase_name}] {c}" for c in phase_rules.tone_constraints])
+    if phase_rules.environment_constraints:
+        required.extend([f"[Phase:{phase_name}] {c}" for c in phase_rules.environment_constraints])
+    if phase_rules.relationship_constraints:
+        required.extend([f"[Phase:{phase_name}] {c}" for c in phase_rules.relationship_constraints])
+    if any([
+        phase_rules.required_beats,
+        phase_rules.prohibited_moves,
+        phase_rules.tone_constraints,
+        phase_rules.environment_constraints,
+        phase_rules.relationship_constraints,
+    ]):
+        rationale_parts.append(f"current_phase={phase_name}")
 
     # ── Phoenix: defiance high ───────────────────────────────────────────
     if phx.defiance_vs_compliance > _PHX_DEFIANCE_HIGH:

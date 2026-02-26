@@ -19,6 +19,8 @@ from harness.consequence.models import (
     OutcomeSignals, ChangeLogEntry, BehaviorConstraints,
     DebtRecord, OutcomeSummary,
 )
+from harness.consequence.phase_shift_detect import detect_phase_shift
+from harness.consequence.update import apply_phase_shift
 from harness.consequence.extract import extract_outcomes
 from harness.consequence.update import apply_consequences
 from harness.consequence.inject import compile_behavior_constraints
@@ -336,6 +338,13 @@ class TestCompileBehaviorConstraints:
         bc.required_beats.append("do something")
         assert bc.is_empty() is False
 
+    def test_intimacy_phase_injects_phase_rules(self):
+        state = TrajectoryState()
+        state.phase.current_phase = "intimacy"
+        bc = compile_behavior_constraints(state)
+        assert any("altered proximity norms" in b for b in bc.required_beats)
+        assert any("purely formal tone" in b for b in bc.forbidden_beats)
+
 
 # ---------------------------------------------------------------------------
 # 4. Irreversibility gate — unit tests
@@ -399,6 +408,42 @@ class TestIrreversibilityGate:
         report = detect_irreversible_change("", before, after)
         assert report.accepted is True
         assert any("joke_shared" in t for t in report.triggered_by)
+
+
+class TestPhaseShiftDetection:
+
+    def test_first_protocol_breach_sets_crackdown(self):
+        before = TrajectoryState()
+        sig = OutcomeSignals(boundary_crossed=["protocol_bent"])
+        result = detect_phase_shift(before, sig, decisions=["protocol_bent"])
+        assert result is not None
+        assert result.phase_shift_type == "FIRST_PROTOCOL_BREACH"
+        assert result.to_phase == "crackdown"
+
+    def test_first_intimacy_updates_state_and_next_constraints(self):
+        before = TrajectoryState()
+        after = copy.deepcopy(before)
+        sig = OutcomeSignals(boundary_crossed=["intimacy_crossed"])
+
+        shift = apply_phase_shift(before, after, sig, scene_id="s10")
+        assert shift is not None
+        assert after.phase.current_phase == "intimacy"
+        assert after.milestones.first_intimacy.occurred is True
+
+        bc = compile_behavior_constraints(after)
+        assert any("altered proximity norms" in b for b in bc.required_beats)
+
+    def test_phase_shift_detection_is_deterministic(self):
+        before = TrajectoryState()
+        sig = OutcomeSignals(boundary_crossed=["protocol_bent"])
+        decisions = [{"decision_type": "protocol_bent", "actor": "him"}]
+        context = {"location": "security corridor"}
+
+        r1 = detect_phase_shift(before, sig, decisions=decisions, scene_context=context)
+        r2 = detect_phase_shift(before, sig, decisions=decisions, scene_context=context)
+
+        assert r1 is not None and r2 is not None
+        assert r1.model_dump() == r2.model_dump()
 
 
 # ---------------------------------------------------------------------------
