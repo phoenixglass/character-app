@@ -3,7 +3,7 @@
 import os
 import yaml
 import streamlit as st
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from copy import deepcopy
 
@@ -1193,6 +1193,153 @@ with tab_write:
 from harness.time_utils import TOD_OPTIONS as _TOD_OPTIONS, advance_tod as _advance_tod, increment_day as _increment_day
 
 
+_SCENE_MODE_OPTIONS = ["new_scene", "extend_scene", "same_time_new_location"]
+_POWER_DYNAMICS_OPTIONS = [
+    "principal controls environment",
+    "negotiated meeting",
+    "Phoenix under supervision",
+    "adversarial",
+    "ambiguous",
+]
+
+
+def _parse_elapsed_minutes(elapsed: str) -> int:
+    text = (elapsed or "").strip().lower()
+    if not text:
+        return 0
+    if "overnight" in text:
+        return 8 * 60
+    import re
+    m = re.search(r"(\d+)", text)
+    if not m:
+        return 0
+    value = int(m.group(1))
+    if "hour" in text:
+        return value * 60
+    return value
+
+
+def _compute_fatigue_strain(prev: int, elapsed: str, day_changed: bool = False) -> int:
+    minutes = _parse_elapsed_minutes(elapsed)
+    increment = 0
+    if minutes > 0:
+        increment = max(1, minutes // 120)
+    if day_changed:
+        increment += 1
+    return max(0, int(prev or 0) + increment)
+
+
+def _persist_world_state(*, state_path: Path, updates: dict) -> None:
+    with open(state_path, "r") as f:
+        existing = yaml.safe_load(f) or {}
+
+    merged = deepcopy(existing)
+    merged.update(updates)
+
+    with open(state_path, "w") as f:
+        yaml.dump(merged, f, default_flow_style=False)
+
+
+def _append_world_state_snapshot(scene_id: str, state_path: Path) -> None:
+    """Append immutable scene snapshot history for continuity auditability."""
+    with open(state_path, "r") as f:
+        current = yaml.safe_load(f) or {}
+
+    history_path = WORKSPACE_ROOT / "world_state_history.yaml"
+    history = []
+    if history_path.exists():
+        with open(history_path, "r") as f:
+            history = yaml.safe_load(f) or []
+
+    history.append({
+        "scene_id": scene_id,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "state": current,
+    })
+
+    with open(history_path, "w") as f:
+        yaml.dump(history, f, default_flow_style=False)
+
+
+def _apply_scene_mode_defaults(mode: str) -> None:
+    """Apply canonical defaults based on continuation mode."""
+    state_path = WORKSPACE_ROOT / "state.yaml"
+    ledger = load_continuity_ledger(state_path)
+
+    if mode == "extend_scene":
+        st.session_state["adv_location_prev"] = ledger.location_current
+        st.session_state["adv_location"] = ledger.location_current
+        st.session_state["adv_tod"] = ledger.time_of_day if ledger.time_of_day in _TOD_OPTIONS else _TOD_OPTIONS[0]
+        st.session_state["adv_day"] = ledger.date_or_day_count
+        st.session_state["adv_elapsed"] = "0 minutes"
+    elif mode == "same_time_new_location":
+        st.session_state["adv_location_prev"] = ledger.location_current
+        st.session_state["adv_tod"] = ledger.time_of_day if ledger.time_of_day in _TOD_OPTIONS else _TOD_OPTIONS[0]
+        st.session_state["adv_day"] = ledger.date_or_day_count
+        st.session_state["adv_elapsed"] = "0 minutes"
+    else:  # new_scene
+        next_tod = _advance_tod(ledger.time_of_day, steps=2)
+        wrapped = (
+            _TOD_OPTIONS.index(next_tod) < _TOD_OPTIONS.index(ledger.time_of_day)
+            if ledger.time_of_day in _TOD_OPTIONS and next_tod in _TOD_OPTIONS
+            else False
+        )
+        st.session_state["adv_location_prev"] = ledger.location_current
+        st.session_state["adv_location"] = ledger.location_current
+        st.session_state["adv_tod"] = next_tod
+        st.session_state["adv_day"] = _increment_day(ledger.date_or_day_count) if wrapped else ledger.date_or_day_count
+        st.session_state["adv_elapsed"] = "30 minutes"
+
+
+def _record_scene_completion(scene_id: str) -> None:
+    state_path = WORKSPACE_ROOT / "state.yaml"
+    ledger = load_continuity_ledger(state_path)
+    now = datetime.now(timezone.utc).isoformat()
+
+    updates = {
+        "last_scene_id": scene_id,
+        "last_scene_generated_at": now,
+        "last_known_locations": {
+            "current": ledger.location_current,
+            "previous": ledger.location_previous or ledger.location_current,
+        },
+        "location_previous": ledger.location_current,
+        "location_current": ledger.location_current,
+        "elapsed_time_since_last_scene": "0 minutes",
+        "who_present": ledger.who_present,
+        "devices_and_objects_in_scene": ledger.devices_and_objects_in_scene,
+        "relationship_elapsed_time": ledger.relationship_elapsed_time or "",
+        "relationship_last_contact": ledger.relationship_last_contact or "",
+        "relationship_status_note": ledger.relationship_status_note or "",
+        "physical_constraints": ledger.physical_constraints or {"injuries": [], "restraints": [], "fatigue": []},
+        "unresolved_objects": ledger.unresolved_objects or ledger.devices_and_objects_in_scene,
+        "open_threads": ledger.open_threads or ([ledger.scene_objective or ledger.scene_goal] if (ledger.scene_objective or ledger.scene_goal) else []),
+        "fatigue_strain": _compute_fatigue_strain(ledger.fatigue_strain, ledger.elapsed_time_since_last_scene),
+    }
+
+    _persist_world_state(state_path=state_path, updates=updates)
+    _append_world_state_snapshot(scene_id, state_path)
+
+
+def _canon_summary(ledger: ContinuityLedger) -> str:
+    present = ", ".join(ledger.who_present) if ledger.who_present else "No one recorded"
+    constraints = ledger.physical_constraints or {}
+    has_constraints = any(constraints.get(k) for k in ["injuries", "restraints", "fatigue"])
+    constraints_text = "Physical constraints recorded." if has_constraints else "No physical constraints recorded."
+    objective = ledger.scene_objective or ledger.scene_goal or "No objective recorded"
+    unresolved = ", ".join(ledger.unresolved_objects) if ledger.unresolved_objects else "none"
+    threads = ", ".join(ledger.open_threads) if ledger.open_threads else "none"
+    return (
+        f"Scene {ledger.last_scene_id or '(none)'}. {ledger.date_or_day_count}, {ledger.time_of_day}.\n"
+        f"Location: {ledger.location_current} (prev: {ledger.location_previous or ledger.location_current}).\n"
+        f"Present: {present}.\n"
+        f"Objective: {objective}.\n"
+        f"Unresolved objects: {unresolved}.\n"
+        f"Open threads: {threads}.\n"
+        f"{constraints_text}"
+    )
+
+
 def _load_adv_from_file():
     """Read state.yaml and push every value into session_state so widgets
     reflect the file contents (not stale user edits).
@@ -1227,7 +1374,34 @@ def _load_adv_from_file():
     st.session_state["adv_persistent_objects"] = "\n".join(ledger.persistent_objects)
     st.session_state["adv_objects"] = "\n".join(ledger.devices_and_objects_in_scene)
     st.session_state["adv_goal"] = ledger.scene_goal
+    st.session_state["adv_strategic_goal"] = ledger.strategic_goal or ledger.scene_goal
+    st.session_state["adv_scene_objective"] = ledger.scene_objective or ledger.scene_goal
     st.session_state["adv_tone"] = ledger.tone_profile
+    st.session_state["adv_scene_mode"] = ledger.scene_mode if ledger.scene_mode in _SCENE_MODE_OPTIONS else _SCENE_MODE_OPTIONS[0]
+    st.session_state["adv_power_dynamics"] = ledger.power_dynamics if ledger.power_dynamics in _POWER_DYNAMICS_OPTIONS else "ambiguous"
+    st.session_state["adv_proximity"] = int(ledger.proximity_level or 0)
+    st.session_state["adv_fatigue_strain"] = int(ledger.fatigue_strain or 0)
+    st.session_state["adv_last_scene_id"] = ledger.last_scene_id or "(none)"
+    st.session_state["adv_unresolved_objects"] = "\n".join(ledger.unresolved_objects)
+    st.session_state["adv_open_threads"] = "\n".join(ledger.open_threads)
+
+    # Auto-compute elapsed from timestamp when possible.
+    with open(state_path, "r") as f:
+        raw = yaml.safe_load(f) or {}
+
+    last_known = raw.get("last_known_locations") or {}
+    st.session_state["adv_last_known_current"] = last_known.get("current", ledger.location_current)
+    st.session_state["adv_last_known_previous"] = last_known.get("previous", ledger.location_previous or ledger.location_current)
+
+    last_generated_at = raw.get("last_scene_generated_at")
+    if last_generated_at:
+        try:
+            then = datetime.fromisoformat(last_generated_at.replace("Z", "+00:00"))
+            mins = max(0, int((datetime.now(timezone.utc) - then).total_seconds() // 60))
+            st.session_state["adv_elapsed"] = f"{mins} minutes"
+        except Exception:
+            pass
+
     st.session_state["_adv_loaded"] = True
 
 
@@ -1310,16 +1484,59 @@ with tab_advance:
     # == SCENE DIRECTION ==
     st.markdown("#### Scene direction")
     st.caption("What the next scene is driving toward.")
+
+    st.caption("Scene mode is set by action buttons and used as hidden generation context.")
+    mode_c1, mode_c2, mode_c3 = st.columns(3)
+    with mode_c1:
+        if st.button("New scene", key="mode_new_scene"):
+            st.session_state["adv_scene_mode"] = "new_scene"
+            _apply_scene_mode_defaults("new_scene")
+    with mode_c2:
+        if st.button("Extend scene", key="mode_extend_scene"):
+            st.session_state["adv_scene_mode"] = "extend_scene"
+            _apply_scene_mode_defaults("extend_scene")
+    with mode_c3:
+        if st.button("Same time, new location", key="mode_same_time_new_loc"):
+            st.session_state["adv_scene_mode"] = "same_time_new_location"
+            _apply_scene_mode_defaults("same_time_new_location")
+
     adv_goal = st.text_input(
         "Scene goal",
         key="adv_goal",
-        help="One-line intent, e.g. 'Establish first eye contact between Putin and Phoenix'",
+        help="Backwards-compatible field retained for older prompts and tools.",
+    )
+    adv_strategic_goal = st.text_input(
+        "Strategic goal (long arc)",
+        key="adv_strategic_goal",
+        help="Long-horizon objective across scenes.",
+    )
+    adv_scene_objective = st.text_input(
+        "Scene objective (immediate)",
+        key="adv_scene_objective",
+        help="Immediate action objective for this scene.",
     )
     adv_tone = st.text_input(
         "Tone profile",
         key="adv_tone",
         help="e.g. 'restrained, observational, unsentimental'",
     )
+
+    power_c1, power_c2 = st.columns([2, 1])
+    with power_c1:
+        adv_power_dynamics = st.selectbox(
+            "Power dynamics",
+            _POWER_DYNAMICS_OPTIONS,
+            key="adv_power_dynamics",
+        )
+    with power_c2:
+        adv_proximity = st.selectbox(
+            "Proximity level",
+            [0, 1, 2, 3],
+            key="adv_proximity",
+            help="0=formal distance, 3=physical contact permitted",
+        )
+
+    st.caption(f"Auto-calculated fatigue/strain: {st.session_state.get('adv_fatigue_strain', 0)}")
 
     # == LESS-FREQUENT FIELDS (collapsed by default) ==
     with st.expander("Transport — only if characters traveled between scenes"):
@@ -1384,6 +1601,20 @@ with tab_advance:
             key="adv_objects",
         )
 
+    st.markdown("#### Continuity lock")
+    st.caption("Read-only continuity preview from persisted canon.")
+    st.text_input("Last scene ID", key="adv_last_scene_id", disabled=True)
+    _lock_col1, _lock_col2 = st.columns(2)
+    with _lock_col1:
+        st.text_input("Last known current location", key="adv_last_known_current", disabled=True)
+    with _lock_col2:
+        st.text_input("Last known previous location", key="adv_last_known_previous", disabled=True)
+    st.text_area("Unresolved objects", key="adv_unresolved_objects", height=80, disabled=True)
+    st.text_area("Open threads", key="adv_open_threads", height=80, disabled=True)
+
+    if st.button("Show Canon Summary", key="show_canon_summary"):
+        st.info(_canon_summary(load_continuity_ledger(WORKSPACE_ROOT / "state.yaml")))
+
     # == SAVE ==
     st.divider()
     if st.button("Save state", key="adv_save", type="primary"):
@@ -1400,9 +1631,13 @@ with tab_advance:
             }
 
         state_path = WORKSPACE_ROOT / "state.yaml"
+        with open(state_path, "r") as f:
+            prior_state = yaml.safe_load(f) or {}
+        prior_day = prior_state.get("date_or_day_count", "")
+
         new_state = {
             "location_current": adv_location.strip(),
-            "location_previous": adv_location_prev.strip(),
+            "location_previous": adv_location_prev.strip() or adv_location.strip(),
             "time_of_day": adv_tod,
             "date_or_day_count": adv_day.strip(),
             "elapsed_time_since_last_scene": adv_elapsed.strip(),
@@ -1423,7 +1658,23 @@ with tab_advance:
                 line.strip() for line in adv_objects.split("\n") if line.strip()
             ],
             "scene_goal": adv_goal.strip(),
+            "strategic_goal": adv_strategic_goal.strip(),
+            "scene_objective": adv_scene_objective.strip(),
             "tone_profile": adv_tone.strip(),
+            "scene_mode": st.session_state.get("adv_scene_mode", "new_scene"),
+            "power_dynamics": adv_power_dynamics,
+            "proximity_level": int(adv_proximity),
+            "fatigue_strain": _compute_fatigue_strain(
+                int(prior_state.get("fatigue_strain", 0) or 0),
+                adv_elapsed.strip(),
+                day_changed=prior_day != adv_day.strip(),
+            ),
+            "unresolved_objects": [
+                line.strip() for line in st.session_state.get("adv_unresolved_objects", "").split("\n") if line.strip()
+            ],
+            "open_threads": [
+                line.strip() for line in st.session_state.get("adv_open_threads", "").split("\n") if line.strip()
+            ],
         }
 
         with open(state_path, "w", encoding="utf-8") as f:
@@ -1639,6 +1890,7 @@ with tab_draft:
 
                             draft_path = output_dir / f"{scene_stem}_draft.md"
                             draft_path.write_text(result["draft_text"], encoding="utf-8")
+                            _record_scene_completion(scene_stem)
 
                             st.success(f"Draft saved to `{draft_path.name}`")
 
@@ -2001,6 +2253,7 @@ with tab_draft:
                         next_num = len(existing) + 1
                         summary_path = output_dir / f"{next_num:04d}_summary.md"
                         summary_path.write_text(result["draft_text"], encoding="utf-8")
+                        _record_scene_completion(summary_path.stem)
 
                         st.success(f"Summary saved to `{summary_path.name}`")
 
