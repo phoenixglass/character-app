@@ -8,6 +8,17 @@ if TYPE_CHECKING:
     from harness.consequence.models import BehaviorConstraints
 
 
+def _format_regime_overrides(regime_overrides: dict) -> list[str]:
+    lines: list[str] = []
+    for key, values in regime_overrides.items():
+        if isinstance(values, list):
+            for value in values:
+                lines.append(f"- {key}: {value}")
+        else:
+            lines.append(f"- {key}: {values}")
+    return lines
+
+
 def _is_intimacy_scene(ledger: ContinuityLedger, seed_text: str) -> bool:
     """Detect explicit user intent for a sex/intimacy scene."""
     text = f"{ledger.scene_goal}\n{seed_text}".lower()
@@ -143,10 +154,24 @@ class PromptBuilder:
             for modifier in behavior_constraints.tone_modifiers:
                 lines.append(f"- {modifier}")
 
+        if getattr(behavior_constraints, "manifestation_hints", None):
+            lines.append("\nManifestation hints (optional forms):")
+            for hint in behavior_constraints.manifestation_hints:
+                lines.append(f"- {hint}")
+
         if behavior_constraints.raw_rationale:
             lines.append(f"\nRationale:\n- {behavior_constraints.raw_rationale}")
 
         self.sections["TRAJECTORY_CONSTRAINTS"] = "\n".join(lines)
+        return self
+
+    def add_regime_rules(self, regime: str, regime_overrides: dict) -> "PromptBuilder":
+        """Inject active global regime and override rules."""
+        if not regime:
+            return self
+        lines = [f"CURRENT REGIME: {regime}", "These rules override normal behavior:"]
+        lines.extend(_format_regime_overrides(regime_overrides or {}))
+        self.sections["REGIME_RULES"] = "\n".join(lines)
         return self
 
     def add_scene_texture(self, texture: "SceneTexture") -> "PromptBuilder":
@@ -210,6 +235,7 @@ class PromptBuilder:
             "STYLE_RULES",
             "WORLD_BIBLE",
             "TRAJECTORY_CONSTRAINTS",
+            "REGIME_RULES",
             "VIOLATIONS",
             "DRAFT_TEXT",
             "LORE",
@@ -244,6 +270,9 @@ class PromptBuilder:
         # Trajectory constraints go in system message — binding behavioral constraints
         if "TRAJECTORY_CONSTRAINTS" in self.sections:
             system += f"\n\n{self.sections['TRAJECTORY_CONSTRAINTS']}"
+
+        if "REGIME_RULES" in self.sections:
+            system += f"\n\n{self.sections['REGIME_RULES']}"
 
         user = ""
         user_order = [
@@ -291,6 +320,8 @@ def build_draft_prompt(
     world_bible: str = "",
     corrections: str = "",
     behavior_constraints: Optional["BehaviorConstraints"] = None,
+    regime: str = "",
+    regime_overrides: Optional[dict] = None,
     texture=None,
     texture_policy: Optional[TexturePolicy] = None,
 ) -> str:
@@ -455,6 +486,8 @@ RIGHT because: one-line paragraphs for rhythm; white space between every beat; c
         builder.add_corrections(corrections)
     if behavior_constraints:
         builder.add_behavior_constraints(behavior_constraints)
+    if regime:
+        builder.add_regime_rules(regime, regime_overrides or {})
     builder.add_lore_snippets(lore_snippets or [])
     if texture is not None:
         builder.add_scene_texture(texture)

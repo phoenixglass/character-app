@@ -28,6 +28,31 @@ from harness.scene_texture_validate import (
     validate_texture,
     check_texture_inclusion,
 )
+from harness.consequence import (
+    load_trajectory_state,
+    save_trajectory_state,
+    extract_outcomes,
+    apply_consequences,
+    compile_behavior_constraints,
+    detect_irreversible_change,
+    detect_phase_transition,
+    apply_phase_transition,
+    validate_scene_against_regime,
+    score_scenarios,
+    select_primary_scenario,
+    validate_scenario_manifested,
+    activate_counterfactual_intrusions,
+    detect_irreversible_change,
+)
+
+from harness.consequence import (
+    load_trajectory_state,
+    save_trajectory_state,
+    extract_outcomes,
+    apply_consequences,
+    compile_behavior_constraints,
+    detect_irreversible_change,
+)
 
 
 def _load_recent_scene_context(
@@ -124,7 +149,9 @@ def draft_scene(
     workspace_root: Path = _cfg.settings.workspace_root,
     lore_k: int = 8,
     use_lore: bool = True,
+    use_consequence_engine: bool = True,
     texture_policy: TexturePolicy | None = None,
+    use_consequence_engine: bool = True,
 ) -> dict:
     """Generate a draft of a scene.
 
@@ -141,6 +168,9 @@ def draft_scene(
     texture_policy:
         Controls the Imagination Layer.  Pass ``TexturePolicy(texture_strength=0)``
         to disable, or ``None`` to use default (strength 2).
+    use_consequence_engine:
+        If True, loads trajectory state, injects constraints pre-draft, and
+        applies post-draft updates (including counterfactual generation).
     """
     with open(scene_path, "r", encoding="utf-8", errors="replace") as f:
         scene_content = f.read()
@@ -184,6 +214,16 @@ def draft_scene(
         part for part in (corrections_text, memory_notes_text, scene_examples_text) if part
     )
 
+    trajectory_state = None
+    behavior_constraints = None
+    regime = ""
+    regime_overrides = {}
+    if use_consequence_engine:
+        trajectory_state = load_trajectory_state(workspace_root)
+        behavior_constraints = compile_behavior_constraints(trajectory_state)
+        regime = trajectory_state.meta_phase.regime
+        regime_overrides = trajectory_state.meta_phase.rule_overrides
+
     # ------------------------------------------------------------------ #
     # Imagination Layer — generate scene texture                           #
     # ------------------------------------------------------------------ #
@@ -216,12 +256,45 @@ def draft_scene(
             texture = None
 
     # ------------------------------------------------------------------ #
+    # Consequence Engine: load state + compile behavior constraints        #
+    # ------------------------------------------------------------------ #
+    behavior_constraints = None
+    traj_state = None
+    if use_consequence_engine:
+        traj_state = load_trajectory_state(workspace_root)
+        traj_state, _ = activate_counterfactual_intrusions(traj_state)
+        behavior_constraints = compile_behavior_constraints(traj_state)
+    # Consequence engine (pre-draft constraint injection)                   #
+    # ------------------------------------------------------------------ #
+    behavior_constraints = None
+    trajectory_state = None
+    if use_consequence_engine:
+        trajectory_state = load_trajectory_state(workspace_root)
+        behavior_constraints = compile_behavior_constraints(
+            trajectory_state,
+            scene_context={
+                "scene_id": scene_path.stem,
+                "location_current": ledger.location_current,
+                "seed_text": seed_text,
+                "room_id": ledger.location_current,
+            },
+        )
+
+    # ------------------------------------------------------------------ #
     # Prompt assembly (texture injected here)                              #
     # ------------------------------------------------------------------ #
+    behavior_constraints = None
+    if use_consequence_engine:
+        _trajectory = load_trajectory_state(workspace_root)
+        behavior_constraints = compile_behavior_constraints(_trajectory)
+
     system_msg, user_msg = build_draft_prompt(
         ledger, rules, seed_text, lore_snippets,
         world_bible=world_bible,
         corrections=guidance_text,
+        behavior_constraints=behavior_constraints,
+        regime=regime,
+        regime_overrides=regime_overrides,
         texture=texture,
         texture_policy=texture_policy,
     )
@@ -240,10 +313,15 @@ def draft_scene(
     style_violations = lint_style(draft_text, banned, scene_location=ledger.location_current)
     continuity_violations = lint_continuity(draft_text, ledger)
 
+    regime_violations = []
+    if use_consequence_engine and regime:
+        regime_violations = validate_scene_against_regime(draft_text, regime)
+
     # Auto-revise: if violations found, run one revision pass automatically
     errors = [v for v in style_violations if v.severity == "error"]
-    if errors:
+    if errors or regime_violations:
         style_msgs = [v.message for v in style_violations]
+        style_msgs.extend(regime_violations)
         cont_msgs = [v.message for v in continuity_violations]
         rev_system, rev_user = build_revise_prompt(
             draft_text, style_msgs, cont_msgs, ledger, rules,
@@ -267,6 +345,7 @@ def draft_scene(
             repair_system, repair_user = _build_texture_repair_prompt(
                 draft_text, texture, inclusion.missing_texture_items, ledger, rules,
                 world_bible=world_bible,
+                behavior_constraints=behavior_constraints,
             )
             draft_text = provider.generate(
                 repair_user, max_tokens=_cfg.settings.max_tokens,
@@ -281,16 +360,175 @@ def draft_scene(
         mem.record_texture(texture, scene_path.stem)
         mem.save()
 
-    return {
+    consequence_result = None
+    if use_consequence_engine:
+        if trajectory_state is None:
+            trajectory_state = load_trajectory_state(workspace_root)
+        state_before = trajectory_state.model_copy(deep=True)
+        outcome_signals = extract_outcomes(draft_text)
+        updated_state, changelog = apply_consequences(
+            trajectory_state,
+            outcome_signals,
+            scene_label=scene_path.stem,
+        )
+        save_trajectory_state(updated_state, workspace_root)
+        gate_report = detect_irreversible_change(
+            draft_text,
+            state_before,
+            updated_state,
+            outcome_signals,
+        )
+        consequence_result = {
+            "trajectory_state": updated_state,
+            "outcome_signals": outcome_signals,
+            "changelog": changelog,
+            "gate_report": gate_report,
+        }
+
+    result = {
         "draft_text": draft_text,
         "style_violations": style_violations,
         "continuity_violations": continuity_violations,
         "texture": texture,
     }
-    if consequence_result:
-        result["consequence"] = consequence_result
+
+    if use_consequence_engine and trajectory_state is not None:
+        import copy
+
+        state_before = copy.deepcopy(trajectory_state)
+        outcome_signals = extract_outcomes(draft_text, scene_label=scene_path.stem)
+        updated_state, changelog = apply_consequences(
+            trajectory_state,
+            outcome_signals,
+            scene_label=scene_path.stem,
+        )
+
+        transition = detect_phase_transition(state_before, updated_state, updated_state)
+        if transition:
+            apply_phase_transition(updated_state, transition)
+        elif not updated_state.meta_phase.rule_overrides:
+            updated_state.meta_phase.rule_overrides = regime_overrides
+
+        gate_report = detect_irreversible_change(
+            draft_text,
+            state_before,
+    if use_consequence_engine:
+        import copy
+        state_before = load_trajectory_state(workspace_root)
+        state_snapshot = copy.deepcopy(state_before)
+        outcome_signals = extract_outcomes(draft_text, scene_label=scene_path.stem)
+        updated_state, changelog = apply_consequences(
+            state_before,
+            outcome_signals,
+            scene_label=scene_path.stem,
+        )
+        gate_report = detect_irreversible_change(
+            draft_text,
+            state_snapshot,
+            updated_state,
+            outcome_signals,
+        )
+
+        save_trajectory_state(updated_state, workspace_root)
+        scored = score_scenarios(updated_state)
+        chosen = select_primary_scenario(scored)
+        updated_state.pte_pending = chosen
+        if chosen and not validate_scenario_manifested(draft_text, chosen):
+            repair_system, repair_user = _build_tension_repair_prompt(
+                draft_text,
+                chosen,
+                ledger,
+                rules,
+                world_bible=world_bible,
+            )
+            draft_text = provider.generate(
+                repair_user,
+                max_tokens=_cfg.settings.max_tokens,
+                system=repair_system,
+                temperature=0.5,
+            )
+            result["draft_text"] = draft_text
+
+        save_trajectory_state(updated_state, workspace_root)
+
+        result["consequence"] = {
+            "trajectory_state": updated_state,
+            "outcome_signals": outcome_signals,
+            "changelog": changelog,
+            "gate_report": gate_report,
+            "transition": transition,
+            "pte_scored": scored,
+            "pte_chosen": chosen,
+        if traj_state is None:
+            traj_state = load_trajectory_state(workspace_root)
+        state_before = traj_state.model_copy(deep=True)
+        signals = extract_outcomes(draft_text)
+        updated_state, changelog = apply_consequences(
+            traj_state,
+            signals,
+            scene_label=scene_path.stem,
+        )
+        updated_state, scene_contract = activate_counterfactual_intrusions(updated_state)
+        save_trajectory_state(updated_state, workspace_root)
+
+        gate_report = detect_irreversible_change(
+            draft_text,
+            state_before=state_before,
+            state_after=updated_state,
+            outcome_signals=signals,
+        )
+
+        result["consequence"] = {
+            "trajectory_state": updated_state,
+            "state_before": state_before,
+            "outcome_signals": signals,
+            "changelog": changelog,
+            "scene_contract": scene_contract,
+            "gate_report": gate_report,
+        }
 
     return result
+
+
+def _build_tension_repair_prompt(
+    draft_text: str,
+    scenario,
+    ledger,
+    rules,
+    world_bible: str = "",
+) -> tuple[str, str]:
+    """Build targeted repair prompt for missing required tension beat manifestation."""
+    from harness.prompt_builder import PromptBuilder
+
+    builder = PromptBuilder()
+    builder.add_system(
+        """You are a prose repair assistant.
+Your ONLY job: revise the opening paragraph and one mid-scene paragraph so the required predictive tension appears.
+
+CRITICAL:
+- Keep plot, POV, and dialogue intent intact.
+- Do not add tidy closure.
+- Output full revised prose only."""
+    )
+    builder.add_continuity_ledger(ledger)
+    builder.add_style_rules(rules)
+    if world_bible:
+        builder.add_world_bible(world_bible)
+
+    req_block = "## REQUIRED TENSION BEATS (must appear):\n\n"
+    for beat in scenario.required_beats[:2]:
+        req_block += f"- {beat}\n"
+    if scenario.prohibited_moves:
+        req_block += "\n## PROHIBITED MOVES:\n\n"
+        for move in scenario.prohibited_moves:
+            req_block += f"- {move}\n"
+
+    builder.sections["VIOLATIONS"] = req_block
+    builder.sections["DRAFT_TEXT"] = f"```\n{draft_text}\n```"
+    builder.add_task(
+        "Revise only the opening and one mid-scene paragraph to manifest at least one required beat. Return full revised prose."
+    )
+    return builder.build_split()
 
 
 def _build_texture_repair_prompt(
@@ -300,6 +538,7 @@ def _build_texture_repair_prompt(
     ledger,
     rules,
     world_bible: str = "",
+    behavior_constraints=None,
 ) -> tuple[str, str]:
     """Build a targeted repair prompt to insert missing texture items."""
     from harness.prompt_builder import PromptBuilder
@@ -321,6 +560,9 @@ CRITICAL:
     builder.add_style_rules(rules)
     if world_bible:
         builder.add_world_bible(world_bible)
+    if behavior_constraints is not None:
+    if behavior_constraints:
+        builder.add_behavior_constraints(behavior_constraints)
 
     missing_block = "## MISSING TEXTURE ITEMS (insert into prose):\n\n"
     for item in missing_items:

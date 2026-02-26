@@ -50,6 +50,11 @@ from harness.consequence import (
     extract_outcomes,
     apply_consequences,
     compile_behavior_constraints,
+    detect_phase_transition,
+    apply_phase_transition,
+    score_scenarios,
+    select_primary_scenario,
+    activate_counterfactual_intrusions,
 )
 from harness.consequence.storage import reset_trajectory_state
 
@@ -1409,6 +1414,7 @@ with tab_draft:
                                 lore_k=lore_k,
                                 use_lore=not no_lore,
                                 texture_policy=_tp,
+                                use_consequence_engine=st.session_state.get("consequence_engine_enabled", True),
                             )
 
                             # Save outputs — derive name from scene filename.
@@ -1428,6 +1434,8 @@ with tab_draft:
                                 "continuity_violations": result["continuity_violations"],
                                 "texture": result.get("texture"),
                             }
+                            if result.get("consequence"):
+                                _post["consequence"] = result["consequence"]
                             st.session_state["_post_draft"] = _post
                             st.session_state["draft_edit_area"] = result["draft_text"]
                             st.session_state["draft_memory_note"] = ""
@@ -2476,6 +2484,32 @@ with tab_trajectory:
         for _evt in reversed(_traj.phase_history[-10:]):
             st.markdown(
                 f"- `{_evt.scene_id}` — {_evt.phase_shift_type}: {_evt.from_phase} → {_evt.to_phase}"
+    _recent_transition = (
+        st.session_state.get("_post_draft", {}).get("consequence", {}) or {}
+    ).get("transition")
+    if _recent_transition:
+        st.warning(
+            f"Phase transition: {_recent_transition.from_regime} → {_recent_transition.to_regime} "
+            f"({_recent_transition.transition_type})."
+        )
+
+    st.markdown("#### Current Regime")
+    st.markdown(f"**{_traj.meta_phase.regime}** (stability: {_traj.meta_phase.regime_stability:.2f})")
+    if _traj.meta_phase.rule_overrides:
+        st.caption("Active rule overrides:")
+        for _k, _vals in _traj.meta_phase.rule_overrides.items():
+            if isinstance(_vals, list):
+                for _v in _vals:
+                    st.markdown(f"- {_k}: {_v}")
+            else:
+                st.markdown(f"- {_k}: {_vals}")
+
+    if _traj.meta_phase.regime_history:
+        st.markdown("#### Regime Transition History")
+        for _event in reversed(_traj.meta_phase.regime_history[-10:]):
+            st.markdown(
+                f"- `{_event.scene_id}`: **{_event.from_regime} → {_event.to_regime}** "
+                f"({_event.transition_type}) — {_event.trigger_summary}"
             )
 
     st.divider()
@@ -2532,6 +2566,74 @@ with tab_trajectory:
         _signed_bar(him.curiosity_vs_suspicion, "curiosity ↔ suspicion",
                     "−1 = suspicious, +1 = curious")
         _unit_bar(him.willingness_break_protocol, "willingness break protocol")
+
+    st.divider()
+
+    # ── Predicted Tension (PTE) ───────────────────────────────────────────
+    st.markdown("#### Predicted Tension (next scene)")
+    _pte_min = st.slider("min_urgency_to_enforce", 0.0, 1.0, 0.55, 0.01, key="pte_min_urgency")
+    _pte_repeat = st.slider("repetition_window", 1, 12, 5, 1, key="pte_repetition_window")
+    _pte_max_beats = st.slider("max_required_beats", 1, 4, 2, 1, key="pte_max_required_beats")
+    _pte_third_party = st.checkbox("allow_third_party_intrusion", value=True, key="pte_allow_third_party")
+
+    from harness.consequence.models import PTEPolicy
+    _policy = PTEPolicy(
+        min_urgency_to_enforce=_pte_min,
+        repetition_window=_pte_repeat,
+        max_required_beats=_pte_max_beats,
+        allow_third_party_intrusion=_pte_third_party,
+    )
+    _scored_live = score_scenarios(_traj, policy=_policy)
+    _chosen_live = select_primary_scenario(_scored_live, policy=_policy)
+
+    if _scored_live:
+        for _idx, _sc in enumerate(_scored_live[:5], start=1):
+            _badge = " **← chosen**" if _chosen_live and _chosen_live.type == _sc.type else ""
+            st.markdown(f"{_idx}. **{_sc.type}** — urgency `{_sc.urgency:.2f}` / confidence `{_sc.confidence:.2f}`{_badge}")
+            if _sc.trigger_conditions:
+                st.caption("Triggers: " + "; ".join(_sc.trigger_conditions))
+
+    _choices = [s.type for s in _scored_live]
+    if _choices:
+        _default_idx = _choices.index(_chosen_live.type) if _chosen_live else 0
+        _override = st.selectbox("Manual override scenario", options=_choices, index=_default_idx, key="pte_override")
+        _manual = next((x for x in _scored_live if x.type == _override), None)
+        if st.button("Apply PTE override", key="pte_apply_override"):
+            _traj.pte_pending = _manual
+            save_trajectory_state(_traj, WORKSPACE_ROOT)
+            st.success(f"Pending scenario set to {_override}.")
+            st.rerun()
+    # ── Active perception bias + required misread ───────────────────────
+    st.markdown("#### Active Perception Bias")
+    _bias_phx = _traj.perception_bias_active.phoenix
+    _bias_him = _traj.perception_bias_active.him
+    _bp_col1, _bp_col2 = st.columns(2)
+    with _bp_col1:
+        st.markdown("**Phoenix**")
+        st.caption(
+            f"bias: `{_bias_phx.bias or 'none'}` · intensity: `{_bias_phx.intensity:.2f}` "
+            f"· source: `{_bias_phx.source_cf_id or 'n/a'}`"
+        )
+    with _bp_col2:
+        st.markdown("**Him**")
+        st.caption(
+            f"bias: `{_bias_him.bias or 'none'}` · intensity: `{_bias_him.intensity:.2f}` "
+            f"· source: `{_bias_him.source_cf_id or 'n/a'}`"
+        )
+
+    st.markdown("#### Required Misread for next scene")
+    _rm = _traj.required_misread_next_scene
+    if _rm is None:
+        st.caption("None currently required.")
+    else:
+        st.markdown(
+            f"- owner: `{_rm.owner}`\n"
+            f"- bias: `{_rm.bias}`\n"
+            f"- intensity: `{_rm.intensity:.2f}`\n"
+            f"- constraint: {_rm.constraint}\n"
+            f"- allowed cues: {', '.join(_rm.allowed_cues)}\n"
+            f"- forbid plot breaking: `{_rm.forbid_plot_breaking}`"
+        )
 
     st.divider()
 
@@ -2658,6 +2760,13 @@ with tab_trajectory:
             _updated_rc, _changelog_rc = apply_consequences(
                 _fresh_state, _signals_rc, scene_label=_recompute_label
             )
+            _transition_rc = detect_phase_transition(_state_before_rc, _updated_rc, _updated_rc)
+            if _transition_rc:
+                apply_phase_transition(_updated_rc, _transition_rc)
+            _scored_rc = score_scenarios(_updated_rc)
+            _chosen_rc = select_primary_scenario(_scored_rc)
+            _updated_rc.pte_pending = _chosen_rc
+            _updated_rc, _scene_contract = activate_counterfactual_intrusions(_updated_rc)
             save_trajectory_state(_updated_rc, WORKSPACE_ROOT)
 
             # Update session state so changelog panel refreshes
@@ -2667,6 +2776,9 @@ with tab_trajectory:
                 "trajectory_state": _updated_rc,
                 "outcome_signals": _signals_rc,
                 "changelog": _changelog_rc,
+                "transition": _transition_rc,
+                "pte_scored": _scored_rc,
+                "pte_chosen": _chosen_rc,
             }
 
             st.success(

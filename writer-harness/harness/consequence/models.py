@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
+from typing import List, Optional, Literal
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -141,6 +142,7 @@ class BehaviorConstraints(BaseModel):
     required_beats: List[str] = Field(default_factory=list)
     forbidden_beats: List[str] = Field(default_factory=list)
     tone_modifiers: List[str] = Field(default_factory=list)
+    manifestation_hints: List[str] = Field(default_factory=list)
     raw_rationale: str = ""
 
     def is_empty(self) -> bool:
@@ -148,6 +150,7 @@ class BehaviorConstraints(BaseModel):
             not self.required_beats
             and not self.forbidden_beats
             and not self.tone_modifiers
+            and not self.manifestation_hints
         )
 
 
@@ -184,6 +187,137 @@ class MilestonesRegistry(BaseModel):
     first_truth_exchange: MilestoneRecord = Field(default_factory=MilestoneRecord)
     first_overt_threat: MilestoneRecord = Field(default_factory=MilestoneRecord)
     first_bargain: MilestoneRecord = Field(default_factory=MilestoneRecord)
+class CostBalances(BaseModel):
+    security_posture: float = 0.5
+    protocol_strictness: float = 0.5
+    intimacy_risk: float = 0.0
+    leverage_balance: float = 0.0
+    political_capital_spent: float = 0.0
+
+
+class UnsaidItem(BaseModel):
+    item: str
+    pressure: float = 0.0
+    triggers: List[str] = Field(default_factory=list)
+
+
+class MetaPhase(BaseModel):
+    regime: str = "baseline"
+    overrides: List[str] = Field(default_factory=list)
+
+
+class DecisionRecord(BaseModel):
+    decision: str
+    delayed_cost: Optional[str] = None
+    scene_label: str = "unknown"
+
+
+class FrictionScenario(BaseModel):
+    scenario_id: str
+    type: str
+    actors: List[str] = Field(default_factory=list)
+    tension_pair: List[str] = Field(default_factory=list)
+    predicted_manifestations: List[str] = Field(default_factory=list)
+    trigger_conditions: List[str] = Field(default_factory=list)
+    urgency: float = 0.0
+    risk: float = 0.0
+    confidence: float = 0.0
+    expires_in_scenes: int = 2
+    required_beats: List[str] = Field(default_factory=list)
+    prohibited_moves: List[str] = Field(default_factory=list)
+    notes: str = ""
+
+
+class PTEPolicy(BaseModel):
+    max_required_beats: int = 2
+    scenario_pick_count: int = 1
+    repetition_window: int = 5
+    allow_third_party_intrusion: bool = True
+    min_urgency_to_enforce: float = 0.55
+    randomness: float = 0.15
+
+
+class PTEHistoryEntry(BaseModel):
+    scene_id: str
+    scenario_type: str
+    chosen_manifestation: Optional[str] = None
+    timestamp: Optional[str] = None
+
+
+# ---------------------------------------------------------------------------
+# Counterfactual intrusion + perception bias
+# ---------------------------------------------------------------------------
+
+PerceptionBias = Literal[
+    "threat_overread",
+    "threat_underread",
+    "attachment_minimize",
+    "control_overcompensate",
+]
+
+
+class CounterfactualRecord(BaseModel):
+    """A latent alternative-path memory that can intrude on current scenes."""
+
+    cf_id: str
+    owner: Literal["phoenix", "him"]
+    residue_type: Optional[str] = None
+    decision_type: Optional[str] = None
+    residue_intensity: float = 0.0
+    perception_bias: Optional[PerceptionBias] = None
+    misread_templates: List[str] = Field(default_factory=list)
+
+    @field_validator("residue_intensity", mode="before")
+    @classmethod
+    def clamp_residue_intensity(cls, v: float) -> float:
+        return max(0.0, min(1.0, float(v)))
+
+    @field_validator("misread_templates")
+    @classmethod
+    def limit_misread_templates(cls, v: List[str]) -> List[str]:
+        return list(v or [])[:3]
+
+
+class ActivePerceptionBias(BaseModel):
+    """Currently active bias for a character, sourced from one intrusion."""
+
+    bias: Optional[PerceptionBias] = None
+    intensity: float = 0.0
+    source_cf_id: Optional[str] = None
+
+    @field_validator("intensity", mode="before")
+    @classmethod
+    def clamp_intensity(cls, v: float) -> float:
+        return max(0.0, min(1.0, float(v)))
+
+
+class PerceptionBiasActiveState(BaseModel):
+    """Active perception-bias slots for both main characters."""
+
+    phoenix: ActivePerceptionBias = Field(default_factory=ActivePerceptionBias)
+    him: ActivePerceptionBias = Field(default_factory=ActivePerceptionBias)
+
+
+class RequiredMisread(BaseModel):
+    """One required small misread for the next scene when bias is strong enough."""
+
+    owner: Literal["phoenix", "him"]
+    bias: PerceptionBias
+    intensity: float
+    constraint: str
+    allowed_cues: List[str] = Field(default_factory=list)
+    forbid_plot_breaking: bool = True
+
+    @field_validator("intensity", mode="before")
+    @classmethod
+    def clamp_required_intensity(cls, v: float) -> float:
+        return max(0.0, min(1.0, float(v)))
+
+
+class SceneContract(BaseModel):
+    """Scene-level mandatory behavioral contract for generation/validation."""
+
+    required_misread: Optional[RequiredMisread] = None
 
 
 # ---------------------------------------------------------------------------
@@ -191,6 +325,86 @@ class MilestonesRegistry(BaseModel):
 # ---------------------------------------------------------------------------
 
 _SCHEMA_VERSION = 2
+
+
+class RegimeEvent(BaseModel):
+    """Audit record for a global story regime transition."""
+
+    scene_id: str
+    from_regime: str
+    to_regime: str
+    transition_type: str
+    trigger_summary: str
+    timestamp: str
+
+
+class MetaPhase(BaseModel):
+    """Story-wide governing logic for generation constraints."""
+
+    regime: str = "containment"
+    regime_stability: float = 1.0
+    last_transition_scene_id: Optional[str] = None
+    transition_type: Optional[str] = None
+    rule_overrides: Dict[str, Any] = Field(default_factory=dict)
+    regime_history: List[RegimeEvent] = Field(default_factory=list)
+
+    @field_validator("regime_stability", mode="before")
+    @classmethod
+    def clamp_unit(cls, v: float) -> float:
+        return max(0.0, min(1.0, float(v)))
+class DecisionRecord(BaseModel):
+    """Compact fork candidate from a completed scene."""
+
+    decision_id: str
+    scene_id: str
+    owner: Literal["phoenix", "him"]
+    decision_summary: str
+    cost_item_magnitude: float = 0.0
+    delayed_cost: bool = False
+    crossed_boundary: bool = False
+    leverage_balance_swing: float = 0.0
+    debt_created: bool = False
+
+
+class AlternativePath(BaseModel):
+    alt_id: str
+    alt_action: str
+    predicted_immediate_outcome: str
+    predicted_long_term_outcome: str
+    risk_delta: float = 0.0
+    leverage_delta: float = 0.0
+    plausibility: float = 0.75
+    why_not_chosen: str
+
+
+class CounterfactualRecord(BaseModel):
+    cf_id: str
+    created_scene_id: str
+    owner: Literal["phoenix", "him"]
+    decision_id: str
+    decision_summary: str
+    alternatives: List[AlternativePath] = Field(default_factory=list)
+    imagined_best_case: str
+    imagined_worst_case: str
+    residue_type: Literal["regret", "paranoia", "relief", "longing", "shame", "anger"]
+    residue_intensity: float = 0.5
+    trigger_cues: List[str] = Field(default_factory=list)
+    status: Literal["dormant", "active", "resolved"] = "dormant"
+    decay_or_growth: Literal["decay", "grow"] = "grow"
+    last_activated_scene_id: Optional[str] = None
+
+    @field_validator("residue_intensity", mode="before")
+    @classmethod
+    def clamp_residue(cls, v: float) -> float:
+        return max(0.0, min(1.0, float(v)))
+
+
+class CFEPolicy(BaseModel):
+    max_active_intrusions_per_scene: int = 1
+    repetition_window: int = 5
+    min_intensity_to_intrude: float = 0.65
+    allow_only_if_scene_has_irreversible_change: bool = False
+    resolve_on_surface_probability: float = 0.5
 
 
 class TrajectoryState(BaseModel):
@@ -213,9 +427,31 @@ class TrajectoryState(BaseModel):
     phase_shift_details: Optional[Dict[str, Any]] = None
     phase_history: List[PhaseEvent] = Field(default_factory=list)
     milestones: MilestonesRegistry = Field(default_factory=MilestonesRegistry)
+    meta_phase: MetaPhase = Field(default_factory=MetaPhase)
+    cost_balances: CostBalances = Field(default_factory=CostBalances)
+    unsaid_track: List[UnsaidItem] = Field(default_factory=list)
+    boundary_history: List[str] = Field(default_factory=list)
+    meta_phase: MetaPhase = Field(default_factory=MetaPhase)
+    decision_ledger: List[DecisionRecord] = Field(default_factory=list)
+    location_context: Dict[str, Any] = Field(default_factory=dict)
+    pte_history: List[PTEHistoryEntry] = Field(default_factory=list)
+    pte_pending: Optional[FrictionScenario] = None
+    counterfactuals: List[CounterfactualRecord] = Field(default_factory=list)
+    perception_bias_active: PerceptionBiasActiveState = Field(
+        default_factory=PerceptionBiasActiveState
+    )
+    required_misread_next_scene: Optional[RequiredMisread] = None
+    decision_ledger_recent: List[DecisionRecord] = Field(default_factory=list)
+    counterfactuals: List[CounterfactualRecord] = Field(default_factory=list)
+    paranoia_index_phoenix: float = 0.0
+    paranoia_index_him: float = 0.0
+    regret_index_phoenix: float = 0.0
+    regret_index_him: float = 0.0
+    cfe_policy: CFEPolicy = Field(default_factory=CFEPolicy)
 
     # Rolling window size for last_scene_outcomes
     outcome_window: int = 10
+    decision_window: int = 30
 
     def add_outcome(self, outcome: OutcomeSummary) -> None:
         """Append outcome and trim to rolling window."""
@@ -233,3 +469,10 @@ class TrajectoryState(BaseModel):
     def add_thread(self, thread: str) -> None:
         if thread not in self.unresolved_threads:
             self.unresolved_threads.append(thread)
+
+    def add_regime_event(self, event: RegimeEvent) -> None:
+        self.meta_phase.regime_history.append(event)
+    def add_decision(self, decision: DecisionRecord) -> None:
+        self.decision_ledger_recent.append(decision)
+        if len(self.decision_ledger_recent) > self.decision_window:
+            self.decision_ledger_recent = self.decision_ledger_recent[-self.decision_window:]

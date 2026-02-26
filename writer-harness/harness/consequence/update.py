@@ -19,6 +19,10 @@ from .models import (
     PhaseEvent,
 )
 from .phase_shift_detect import PhaseShiftResult, detect_phase_shift
+    DecisionRecord,
+)
+from .counterfactual_select import select_fork_decisions
+from .counterfactual_generate import generate_counterfactuals
 
 
 # ---------------------------------------------------------------------------
@@ -253,6 +257,33 @@ def apply_consequences(
         debt_created=debt_desc,
     )
     state.add_outcome(outcome)
+
+    # ── Decision ledger + counterfactual creation ───────────────────────
+    owner = "phoenix" if (sig.refusal_or_defiance or sig.secrecy_event in ("withheld_info", "lied", "truth_shared")) else "him"
+    decision = DecisionRecord(
+        decision_id=f"{scene_label}_decision",
+        scene_id=scene_label,
+        owner=owner,
+        decision_summary=(
+            f"Scene decision in {scene_label}: defiance={sig.refusal_or_defiance}, "
+            f"compliance={sig.compliance_event}, secrecy={sig.secrecy_event or 'none'}"
+        ),
+        cost_item_magnitude=min(1.0, abs(sig.power_shift) + (0.12 if sig.humiliation_event else 0.0)),
+        delayed_cost=bool(sig.unresolved_thread or sig.risk_event == "increased"),
+        crossed_boundary=bool(sig.boundary_crossed),
+        leverage_balance_swing=abs(sig.power_shift),
+        debt_created=bool(debt_desc),
+    )
+    state.add_decision(decision)
+
+    for fork in select_fork_decisions([decision]):
+        state.counterfactuals.append(
+            generate_counterfactuals(
+                fork,
+                state,
+                scene_context={"scene_id": scene_label, "location_current": "unknown"},
+            )
+        )
 
     return state, log
 
