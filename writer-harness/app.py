@@ -23,6 +23,8 @@ from harness.pipelines.draft import (
     load_continuity_ledger,
     extract_seed_text,
 )
+from harness.pipelines.simulate import simulate_scene
+from harness.critic.models import SimulatorConfig
 from harness.scene_texture import (
     generate_scene_texture,
     load_location_yaml,
@@ -827,6 +829,164 @@ def _render_texture_panel(texture: "SceneTexture"):
         )
 
 
+def _score_badge(label: str, value: float, invert: bool = False) -> str:
+    """Return an HTML badge coloured by score quality."""
+    display = value if not invert else (1.0 - value)
+    if display >= 0.75:
+        bg, fg = "#e8f5e9", "#2e7d32"
+    elif display >= 0.50:
+        bg, fg = "#fff8e1", "#f57f17"
+    else:
+        bg, fg = "#ffebee", "#c62828"
+    return (
+        f'<span style="background:{bg};color:{fg};padding:2px 8px;'
+        f'border-radius:3px;font-size:0.75rem;font-family:Inter,sans-serif;'
+        f'font-weight:500;">{label}: {value:.2f}</span>'
+    )
+
+
+def _render_critic_report(simulator_result) -> None:
+    """Render a Critic Report panel for the Writing Simulator output."""
+    if simulator_result is None:
+        return
+
+    from harness.critic.models import SimulatorResult
+
+    result: SimulatorResult = simulator_result
+
+    verdict_color = "#2e7d32" if result.passed_on_iteration >= 0 else "#b71c1c"
+    verdict_text = (
+        f"PASSED on iteration {result.passed_on_iteration}"
+        if result.passed_on_iteration >= 0
+        else f"DID NOT PASS — used best of {result.total_iterations} iterations"
+    )
+
+    with st.expander("Critic Report (Writing Simulator)", expanded=True):
+        st.markdown(
+            f'<div style="font-family:Inter,sans-serif;font-size:0.72rem;'
+            f'text-transform:uppercase;letter-spacing:0.1em;color:#888;'
+            f'margin-bottom:0.5rem;">Editorial loop result</div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f'<div style="font-weight:600;color:{verdict_color};'
+            f'font-family:Inter,sans-serif;font-size:0.9rem;'
+            f'margin-bottom:1rem;">{verdict_text}</div>',
+            unsafe_allow_html=True,
+        )
+
+        # Show scores for each iteration
+        for record in result.versions:
+            cr = record.critic_report
+            iter_label = f"v{record.version}" + (" ✓" if cr.passed else " ✗")
+            with st.expander(iter_label, expanded=(record == result.versions[-1])):
+                # Score badges
+                badges_html = " &ensp; ".join([
+                    _score_badge("voice", cr.voice_score),
+                    _score_badge("anti-cheese", cr.anti_cheese_score),
+                    _score_badge("char. plausibility", cr.character_plausibility),
+                    _score_badge("env. plausibility", cr.environmental_plausibility),
+                    _score_badge("subtext", cr.subtext_density),
+                    _score_badge("exposition leak", cr.exposition_leak, invert=True),
+                    _score_badge("constraint", cr.constraint_compliance),
+                ])
+                st.markdown(badges_html, unsafe_allow_html=True)
+                st.markdown("")
+
+                # Genre leakage
+                gl = cr.genre_leakage
+                gl_html = " &ensp; ".join([
+                    _score_badge("romance leak", gl.romance, invert=True),
+                    _score_badge("thriller leak", gl.thriller, invert=True),
+                    _score_badge("MFA leak", gl.mfa_workshop, invert=True),
+                ])
+                st.markdown(gl_html, unsafe_allow_html=True)
+                st.markdown("")
+
+                # Hard gates
+                gate_col1, gate_col2 = st.columns(2)
+                with gate_col1:
+                    irrev_icon = "✓" if cr.irreversibility == "pass" else "✗"
+                    st.caption(f"Irreversibility: {irrev_icon} {cr.irreversibility}")
+                    if cr.missing_required_beats:
+                        st.caption(f"Missing beats: {len(cr.missing_required_beats)}")
+                        for b in cr.missing_required_beats[:3]:
+                            st.caption(f"  • {b[:80]}")
+                with gate_col2:
+                    if cr.prohibited_moves_found:
+                        st.caption(
+                            f"Prohibited moves found: {len(cr.prohibited_moves_found)}"
+                        )
+                        for m in cr.prohibited_moves_found[:3]:
+                            st.caption(f"  • {m[:80]}")
+                    if cr.required_beats_found:
+                        st.caption(f"Required beats present: {len(cr.required_beats_found)}")
+
+                # Fail reasons
+                if cr.fail_reasons:
+                    st.markdown(
+                        '<span style="color:#b71c1c;font-family:Inter,sans-serif;'
+                        'font-size:0.78rem;font-weight:600;">FAIL REASONS</span>',
+                        unsafe_allow_html=True,
+                    )
+                    for reason in cr.fail_reasons:
+                        st.caption(f"  • {reason}")
+
+                # Flagged sentences
+                block_flags = [s for s in cr.sentences_to_fix if s.severity == "block"]
+                tighten_flags = [s for s in cr.sentences_to_fix if s.severity == "tighten"]
+
+                if block_flags:
+                    st.markdown(
+                        '<span style="color:#c62828;font-family:Inter,sans-serif;'
+                        'font-size:0.78rem;font-weight:600;">FLAGGED (BLOCK)</span>',
+                        unsafe_allow_html=True,
+                    )
+                    for sf in block_flags[:10]:
+                        st.markdown(
+                            f'<div style="background:#fff3f3;border-left:3px solid #ef5350;'
+                            f'padding:4px 8px;margin:2px 0;font-family:Inter,sans-serif;'
+                            f'font-size:0.75rem;">'
+                            f'<b>[{sf.suggestion_type}]</b> {sf.reason}<br>'
+                            f'<span style="color:#555;font-style:italic;">'
+                            f'&ldquo;{sf.span[:120]}&rdquo;</span></div>',
+                            unsafe_allow_html=True,
+                        )
+
+                if tighten_flags:
+                    st.markdown(
+                        '<span style="color:#e65100;font-family:Inter,sans-serif;'
+                        'font-size:0.78rem;font-weight:600;">FLAGGED (TIGHTEN)</span>',
+                        unsafe_allow_html=True,
+                    )
+                    for sf in tighten_flags[:5]:
+                        st.caption(f"  [{sf.suggestion_type}] {sf.reason}")
+
+                # Rewrite plan (if any)
+                if record.rewrite_plan and record.rewrite_plan.operations:
+                    st.markdown(
+                        '<span style="color:#1565c0;font-family:Inter,sans-serif;'
+                        'font-size:0.78rem;font-weight:600;">REWRITE PLAN APPLIED</span>',
+                        unsafe_allow_html=True,
+                    )
+                    st.caption(
+                        f"  {len(record.rewrite_plan.operations)} operations · "
+                        f"stability target {record.rewrite_plan.stability_target:.0%}"
+                    )
+                    for op in record.rewrite_plan.operations[:5]:
+                        st.caption(f"  [{op.type}] {op.instruction[:100]}")
+
+
+def _get_simulator_config() -> SimulatorConfig:
+    """Build a SimulatorConfig from current session state."""
+    return SimulatorConfig(
+        enabled=st.session_state.get("simulator_enabled", False),
+        max_iterations=st.session_state.get("simulator_iterations", 3),
+        stability=st.session_state.get("simulator_stability", 0.85),
+        show_critic_report=True,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Sidebar: provider settings (persistent)
 # ---------------------------------------------------------------------------
@@ -1401,16 +1561,71 @@ with tab_draft:
                         _render_texture_panel(st.session_state["_preview_texture"])
             # ------------------------------------------------------------------
 
+            # ---- Writing Simulator Mode controls ------------------------------
+            with st.expander("Writing Simulator Mode", expanded=False):
+                st.caption(
+                    "Adds an internal editorial loop: draft → critic → rewrite → repeat. "
+                    "The critic scores voice, anti-cheese, genre leakage, beat compliance "
+                    "and runs the blacklist filter. Targeted rewrites fix only flagged spans."
+                )
+                _sim_col1, _sim_col2, _sim_col3 = st.columns(3)
+                with _sim_col1:
+                    st.checkbox(
+                        "Enable",
+                        value=st.session_state.get("simulator_enabled", False),
+                        key="simulator_enabled",
+                        help="Off = single-pass generation (current behaviour). On = editor loop.",
+                    )
+                with _sim_col2:
+                    st.slider(
+                        "Max iterations",
+                        min_value=1,
+                        max_value=5,
+                        value=st.session_state.get("simulator_iterations", 3),
+                        key="simulator_iterations",
+                        help="Number of draft-critique-rewrite cycles (default 3).",
+                    )
+                with _sim_col3:
+                    st.slider(
+                        "Stability",
+                        min_value=0.50,
+                        max_value=0.95,
+                        step=0.05,
+                        value=st.session_state.get("simulator_stability", 0.85),
+                        key="simulator_stability",
+                        help=(
+                            "Fraction of text to keep unchanged per iteration. "
+                            "0.85 = conservative (rewrite worst 10–20%). "
+                            "0.50 = aggressive (rewrite up to half)."
+                        ),
+                        format="%.2f",
+                    )
+                if st.session_state.get("simulator_enabled", False):
+                    _iters = st.session_state.get("simulator_iterations", 3)
+                    _stab = st.session_state.get("simulator_stability", 0.85)
+                    st.info(
+                        f"Simulator ON — up to {_iters} iteration{'s' if _iters != 1 else ''} · "
+                        f"stability {_stab:.0%} · critic report will appear after generation."
+                    )
+            # ------------------------------------------------------------------
+
             if st.button("Draft scene", type="primary"):
                 if not st.session_state.get("api_key"):
                     st.error("Enter your API key in the sidebar first.")
                 else:
-                    with st.spinner("Drafting..."):
+                    _sim_cfg = _get_simulator_config()
+                    _spinner_msg = (
+                        f"Writing Simulator — up to {_sim_cfg.max_iterations} iterations…"
+                        if _sim_cfg.enabled
+                        else "Drafting..."
+                    )
+                    with st.spinner(_spinner_msg):
                         try:
                             _tp = _get_texture_policy()
-                            result = draft_scene(
+                            result = simulate_scene(
                                 scene_choice,
                                 WORKSPACE_ROOT,
+                                simulator_config=_sim_cfg,
                                 lore_k=lore_k,
                                 use_lore=not no_lore,
                                 texture_policy=_tp,
@@ -1433,6 +1648,7 @@ with tab_draft:
                                 "style_violations": result["style_violations"],
                                 "continuity_violations": result["continuity_violations"],
                                 "texture": result.get("texture"),
+                                "simulator": result.get("simulator"),
                             }
                             if result.get("consequence"):
                                 _post["consequence"] = result["consequence"]
@@ -1452,6 +1668,10 @@ with tab_draft:
                 # Texture panel (shown above the draft editor)
                 if pd.get("texture") is not None:
                     _render_texture_panel(pd["texture"])
+
+                # Critic Report panel (shown when Writing Simulator Mode was used)
+                if pd.get("simulator") is not None:
+                    _render_critic_report(pd["simulator"])
 
                 # Correction count badge
                 _n_corrections = correction_count(WORKSPACE_ROOT)
