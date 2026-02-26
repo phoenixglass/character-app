@@ -50,6 +50,8 @@ from harness.consequence import (
     extract_outcomes,
     apply_consequences,
     compile_behavior_constraints,
+    detect_phase_transition,
+    apply_phase_transition,
     score_scenarios,
     select_primary_scenario,
     activate_counterfactual_intrusions,
@@ -2454,6 +2456,36 @@ with tab_trajectory:
     # ── Load current state ────────────────────────────────────────────────
     _traj = load_trajectory_state(WORKSPACE_ROOT)
 
+    _recent_transition = (
+        st.session_state.get("_post_draft", {}).get("consequence", {}) or {}
+    ).get("transition")
+    if _recent_transition:
+        st.warning(
+            f"Phase transition: {_recent_transition.from_regime} → {_recent_transition.to_regime} "
+            f"({_recent_transition.transition_type})."
+        )
+
+    st.markdown("#### Current Regime")
+    st.markdown(f"**{_traj.meta_phase.regime}** (stability: {_traj.meta_phase.regime_stability:.2f})")
+    if _traj.meta_phase.rule_overrides:
+        st.caption("Active rule overrides:")
+        for _k, _vals in _traj.meta_phase.rule_overrides.items():
+            if isinstance(_vals, list):
+                for _v in _vals:
+                    st.markdown(f"- {_k}: {_v}")
+            else:
+                st.markdown(f"- {_k}: {_vals}")
+
+    if _traj.meta_phase.regime_history:
+        st.markdown("#### Regime Transition History")
+        for _event in reversed(_traj.meta_phase.regime_history[-10:]):
+            st.markdown(
+                f"- `{_event.scene_id}`: **{_event.from_regime} → {_event.to_regime}** "
+                f"({_event.transition_type}) — {_event.trigger_summary}"
+            )
+
+    st.divider()
+
     def _pct(v: float, lo: float = 0.0, hi: float = 1.0) -> int:
         """Convert float to 0–100 for display."""
         return int(round((v - lo) / (hi - lo) * 100))
@@ -2700,6 +2732,9 @@ with tab_trajectory:
             _updated_rc, _changelog_rc = apply_consequences(
                 _fresh_state, _signals_rc, scene_label=_recompute_label
             )
+            _transition_rc = detect_phase_transition(_state_before_rc, _updated_rc, _updated_rc)
+            if _transition_rc:
+                apply_phase_transition(_updated_rc, _transition_rc)
             _scored_rc = score_scenarios(_updated_rc)
             _chosen_rc = select_primary_scenario(_scored_rc)
             _updated_rc.pte_pending = _chosen_rc
@@ -2713,6 +2748,7 @@ with tab_trajectory:
                 "trajectory_state": _updated_rc,
                 "outcome_signals": _signals_rc,
                 "changelog": _changelog_rc,
+                "transition": _transition_rc,
                 "pte_scored": _scored_rc,
                 "pte_chosen": _chosen_rc,
             }

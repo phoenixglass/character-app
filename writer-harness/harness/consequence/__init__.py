@@ -13,6 +13,8 @@ from .models import (
     OutcomeSignals,
     ChangeLogEntry,
     BehaviorConstraints,
+    MetaPhase,
+    RegimeEvent,
     CounterfactualRecord,
     ActivePerceptionBias,
     PerceptionBiasActiveState,
@@ -38,6 +40,8 @@ from .gate import detect_irreversible_change
 from .counterfactual_activate import CFEPolicy, activate_counterfactual_intrusions
 from .misread_validate import validate_misread, MisreadValidationResult
 from .storage import load_trajectory_state, save_trajectory_state
+from .phase_transition_detect import detect_phase_transition, apply_phase_transition
+from .regime_rules import compile_regime_overrides, validate_scene_against_regime
 
 __all__ = [
     "TrajectoryState",
@@ -48,6 +52,8 @@ __all__ = [
     "OutcomeSignals",
     "ChangeLogEntry",
     "BehaviorConstraints",
+    "MetaPhase",
+    "RegimeEvent",
     "CounterfactualRecord",
     "ActivePerceptionBias",
     "PerceptionBiasActiveState",
@@ -76,4 +82,8 @@ __all__ = [
     "MisreadValidationResult",
     "load_trajectory_state",
     "save_trajectory_state",
+    "detect_phase_transition",
+    "apply_phase_transition",
+    "compile_regime_overrides",
+    "validate_scene_against_regime",
 ]
