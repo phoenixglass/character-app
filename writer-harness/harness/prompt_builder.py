@@ -510,6 +510,15 @@ RIGHT because: one-line paragraphs for rhythm; white space between every beat; c
         f"""Generate the next 600–1200 words of this scene.
 
 SCENE LOCATION (MUST NOT CHANGE): {ledger.location_current}
+SCENE MODE: {ledger.scene_mode}
+POWER DYNAMICS: {ledger.power_dynamics}
+PROXIMITY LEVEL: {ledger.proximity_level}
+FATIGUE/STRAIN: {ledger.fatigue_strain}
+
+MODE ENFORCEMENT:
+- If SCENE MODE is `extend_scene`: continue the same moment; no location change; elapsed time remains effectively immediate.
+- If SCENE MODE is `same_time_new_location`: keep same day/time while honoring a single explicit location transition.
+- If SCENE MODE is `new_scene`: treat this as the next beat in canon and honor elapsed-time/day progression.
 
 CRITICAL RULES:
 - No "the reader", "the story", "tension escalates", "the mood", "this reveals", etc.

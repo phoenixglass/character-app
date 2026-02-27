@@ -455,6 +455,10 @@ class TestInferSiteType:
     def test_luxury_containment(self):
         assert infer_site_type("Hotel Suite 12") == "luxury_containment"
 
+    def test_high_authority_profiles(self):
+        assert infer_site_type("State Private Office") == "putin_controlled_space"
+        assert infer_site_type("Assigned Suite 7") == "controlled_captivity"
+
     def test_unknown_fallback(self):
         assert infer_site_type("Some Random Place") == "unknown"
 
@@ -771,6 +775,37 @@ class TestEntropyGovernor:
         )
 
         assert all("car alarm" not in s.lower() for s in t.ambient_sounds)
+        assert "flicker" not in t.lighting_quirk.lower()
+
+
+    def test_low_unpredictability_rejects_high_entropy_even_without_full_low_entropy_profile(self):
+        location_yaml = {
+            "environment_control": {
+                "cleanliness": 0.45,
+                "maintenance_level": 0.40,
+                "unpredictability": 0.10,
+                "access_control": 0.40,
+                "personalization": 0.60,
+            },
+            "owner_tolerance": {
+                "imperfection_tolerance": 0.80,
+                "noise_tolerance": 0.80,
+                "intrusion_tolerance": 0.80,
+            },
+            "texture_pools": {
+                "lighting_quirks": ["one ceiling fixture flickering every few minutes"],
+            },
+        }
+
+        t = generate_scene_texture(
+            scene_id="entropy_suite_4",
+            room_id="Holding Room",
+            time_of_day="morning",
+            site_type="security_institution",
+            location_yaml=location_yaml,
+            policy=TexturePolicy(texture_strength=2),
+        )
+
         assert "flicker" not in t.lighting_quirk.lower()
 
     def test_high_entropy_profile_does_not_apply_filter(self):

@@ -20,7 +20,18 @@ class ContinuityLedger(BaseModel):
     persistent_objects: List[str] = Field(default_factory=list)
     devices_and_objects_in_scene: List[str] = Field(default_factory=list)
     scene_goal: str = ""
+    strategic_goal: str = ""
+    scene_objective: str = ""
     tone_profile: str = ""
+    scene_mode: str = "new_scene"
+    power_dynamics: str = "ambiguous"
+    proximity_level: int = 0
+    fatigue_strain: int = 0
+    last_scene_id: str = ""
+    last_scene_generated_at: str = ""
+    last_known_locations: Optional[Dict[str, str]] = None
+    unresolved_objects: List[str] = Field(default_factory=list)
+    open_threads: List[str] = Field(default_factory=list)
 
 
 class StyleRules(BaseModel):

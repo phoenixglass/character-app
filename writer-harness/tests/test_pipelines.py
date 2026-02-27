@@ -38,6 +38,50 @@ class TestLoadContinuityLedger:
         assert ledger.location_current == "Unknown"
         assert ledger.who_present == []
 
+    def test_malformed_yaml_returns_defaults(self, tmp_path):
+        state_path = tmp_path / "state.yaml"
+        state_path.write_text("""who_present:
+  - Alice
+  bad: value""")
+        ledger = load_continuity_ledger(state_path)
+        assert ledger.location_current == "Unknown"
+        assert ledger.who_present == []
+
+    def test_legacy_scalar_fields_are_coerced(self, tmp_path):
+        data = {
+            "location_current": "Salon",
+            "time_of_day": "evening",
+            "date_or_day_count": "Day 3",
+            "elapsed_time_since_last_scene": "20 minutes",
+            "who_present": "Phoenix",
+            "persistent_objects": "ring",
+            "devices_and_objects_in_scene": None,
+            "open_threads": "Find the letter",
+            "proximity_level": "2",
+            "fatigue_strain": "bad-int",
+        }
+        state_path = tmp_path / "state.yaml"
+        with open(state_path, "w") as f:
+            yaml.dump(data, f)
+
+        ledger = load_continuity_ledger(state_path)
+
+        assert ledger.who_present == ["Phoenix"]
+        assert ledger.persistent_objects == ["ring"]
+        assert ledger.devices_and_objects_in_scene == []
+        assert ledger.open_threads == ["Find the letter"]
+        assert ledger.proximity_level == 2
+        assert ledger.fatigue_strain == 0
+
+    def test_non_mapping_yaml_returns_defaults(self, tmp_path):
+        state_path = tmp_path / "state.yaml"
+        state_path.write_text("- just\n- a\n- list\n")
+
+        ledger = load_continuity_ledger(state_path)
+
+        assert ledger.location_current == "Unknown"
+        assert ledger.who_present == []
+
 
 # ── extract_seed_text ───────────────────────────────────────────────
 class TestExtractSeedText:

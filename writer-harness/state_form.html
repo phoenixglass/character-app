@@ -3,607 +3,408 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Scene State Form</title>
+<title>Story State Dashboard</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500&display=swap');
+  :root {
+    --bg: #0a0d12;
+    --panel: #11161d;
+    --panel-border: #1c2430;
+    --text: #d8dde6;
+    --muted: #8e98a8;
+    --ok: #3ea175;
+    --warn: #d2a443;
+    --critical: #d85e66;
+    --accent: #6f8fb8;
+  }
 
-  * { margin: 0; padding: 0; box-sizing: border-box; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
 
   body {
-    font-family: 'Source Serif 4', Georgia, serif;
-    color: #2a2a2a;
-    background: #ffffff;
-    max-width: none;
-    margin: 0 auto;
-    padding: 2rem 2.5rem 4rem;
+    font-family: "Inter", "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 20px;
+    min-height: 100vh;
   }
 
-  /* ── Header ──────────────────────────────────── */
-  .masthead {
-    text-align: center;
-    padding: 1rem 0 0.75rem;
-    border-bottom: 2px solid #1a1a1a;
-    margin-bottom: 1.5rem;
-  }
-  .masthead .title {
-    font-family: 'Playfair Display', Georgia, serif;
-    font-size: 1.8rem;
-    font-weight: 700;
-    color: #1a1a1a;
-    letter-spacing: 0.04em;
-  }
-  .masthead .subtitle {
-    font-family: 'Inter', sans-serif;
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    color: #999;
-    margin-top: 0.25rem;
-  }
-
-  /* ── Section headers ─────────────────────────── */
-  .section-label {
-    font-family: 'Inter', sans-serif;
-    font-size: 0.65rem;
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: #999;
-    border-bottom: 1px solid #e0e0e0;
-    padding-bottom: 0.3rem;
-    margin-top: 1.75rem;
-    margin-bottom: 0.75rem;
-  }
-
-  /* ── Form rows ───────────────────────────────── */
-  .row {
+  .topbar {
     display: flex;
-    gap: 1rem;
-    margin-bottom: 0.6rem;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid var(--panel-border);
+    background: #0d1219;
+    padding: 12px 14px;
+    margin-bottom: 14px;
   }
 
-  .field {
-    flex: 1;
+  .title {
+    font-size: 15px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+
+  .meta {
+    color: var(--muted);
+    font-size: 12px;
+    display: flex;
+    gap: 14px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 10px;
+  }
+
+  .panel {
+    border: 1px solid var(--panel-border);
+    background: var(--panel);
+    min-height: 140px;
+    padding: 10px;
     display: flex;
     flex-direction: column;
+    gap: 8px;
   }
 
-  .field.wide { flex: 2; }
-  .field.narrow { flex: 0.7; }
-
-  label {
-    font-family: 'Inter', sans-serif;
-    font-size: 0.68rem;
-    font-weight: 400;
+  .panel h2 {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
     text-transform: uppercase;
+    font-weight: 600;
+  }
+
+  .span-6 { grid-column: span 6; }
+  .span-4 { grid-column: span 4; }
+  .span-8 { grid-column: span 8; }
+  .span-12 { grid-column: span 12; }
+
+  .status-line {
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid #1a212c;
+    padding-bottom: 4px;
+  }
+
+  .pill {
+    font-size: 10px;
+    padding: 2px 6px;
+    border: 1px solid;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .ok { color: var(--ok); border-color: var(--ok); }
+  .warn { color: var(--warn); border-color: var(--warn); }
+  .critical { color: var(--critical); border-color: var(--critical); }
+
+  .timeline {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+  }
+
+  .timeline-item {
+    min-width: 160px;
+    border: 1px solid #273141;
+    background: #0f141c;
+    padding: 7px;
+    font-size: 12px;
+  }
+
+  .timeline-item .scene {
+    color: var(--accent);
+    font-size: 10px;
     letter-spacing: 0.06em;
-    color: #888;
-    margin-bottom: 0.2rem;
+    text-transform: uppercase;
+    margin-bottom: 4px;
   }
 
-  input[type="text"],
-  select {
-    font-family: 'Source Serif 4', Georgia, serif;
-    font-size: 0.92rem;
-    color: #2a2a2a;
-    background: #ffffff;
-    border: none;
-    border-bottom: 1px solid #c0c0c0;
-    padding: 0.35rem 0.1rem;
-    outline: none;
-    transition: border-color 0.15s;
+  table {
     width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
   }
 
-  input[type="text"]:focus,
-  select:focus {
-    border-bottom-color: #1a1a1a;
+  th, td {
+    border-bottom: 1px solid #1a212c;
+    text-align: left;
+    padding: 5px 4px;
   }
 
-  input[type="text"]::placeholder {
-    color: #ccc;
-    font-style: italic;
+  th { color: var(--muted); font-weight: 500; font-size: 11px; }
+
+  .meter {
+    height: 12px;
+    border: 1px solid #2b3748;
+    background: #0b1017;
+    position: relative;
   }
 
-  select {
-    -webkit-appearance: none;
-    appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23999'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 4px center;
-    padding-right: 18px;
-    cursor: pointer;
+  .meter-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #496f9c, #87a7cb);
+    width: 50%;
+  }
+
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .list-item {
+    border: 1px solid #263142;
+    background: #0f141c;
+    padding: 6px;
   }
 
   textarea {
-    font-family: 'Source Serif 4', Georgia, serif;
-    font-size: 0.88rem;
-    color: #2a2a2a;
-    background: #fafafa;
-    border: 1px solid #d0d0d0;
-    border-radius: 2px;
-    padding: 0.4rem 0.5rem;
-    outline: none;
-    resize: vertical;
     width: 100%;
-    min-height: 60px;
-    transition: border-color 0.15s;
+    min-height: 90px;
+    background: #0b1017;
+    color: var(--text);
+    border: 1px solid #263142;
+    padding: 8px;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 11px;
   }
 
-  textarea:focus {
-    border-color: #1a1a1a;
-    background: #ffffff;
-  }
-
-  textarea::placeholder {
-    color: #ccc;
-    font-style: italic;
-  }
-
-  /* ── Inline list fields ──────────────────────── */
-  .list-field textarea {
-    min-height: 48px;
-    font-size: 0.85rem;
-  }
-
-  /* ── Buttons ─────────────────────────────────── */
-  .actions {
+  .controls {
     display: flex;
-    gap: 0.75rem;
-    margin-top: 2rem;
-    padding-top: 1rem;
-    border-top: 2px solid #1a1a1a;
+    gap: 8px;
+    margin-top: 6px;
   }
 
   button {
-    font-family: 'Inter', sans-serif;
-    font-size: 0.72rem;
-    font-weight: 500;
+    background: #111a24;
+    color: var(--text);
+    border: 1px solid #2a384a;
+    padding: 7px 10px;
+    font-size: 11px;
     text-transform: uppercase;
-    letter-spacing: 0.1em;
-    padding: 0.55rem 1.5rem;
-    border-radius: 2px;
+    letter-spacing: 0.08em;
     cursor: pointer;
-    transition: all 0.15s;
   }
 
-  button.primary {
-    background: #1a1a1a;
-    color: #ffffff;
-    border: 1px solid #1a1a1a;
-  }
-  button.primary:hover { background: #333; }
+  button:hover { border-color: var(--accent); }
 
-  button.secondary {
-    background: #fff;
-    color: #1a1a1a;
-    border: 1px solid #1a1a1a;
-  }
-  button.secondary:hover {
-    background: #1a1a1a;
-    color: #fff;
-  }
-
-  /* ── YAML output ─────────────────────────────── */
-  .yaml-output {
-    display: none;
-    margin-top: 1.5rem;
-  }
-  .yaml-output.visible { display: block; }
-
-  .yaml-output pre {
-    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
-    font-size: 0.8rem;
-    background: #f7f7f5;
-    border: 1px solid #e0e0e0;
-    border-radius: 2px;
-    padding: 1rem;
-    overflow-x: auto;
-    white-space: pre-wrap;
-    color: #2a2a2a;
-    line-height: 1.5;
-  }
-
-  /* ── Toast notification ──────────────────────── */
-  .toast {
-    position: fixed;
-    bottom: 1.5rem;
-    right: 1.5rem;
-    background: #1a1a1a;
-    color: #fff;
-    font-family: 'Inter', sans-serif;
-    font-size: 0.78rem;
-    padding: 0.6rem 1.2rem;
-    border-radius: 2px;
-    opacity: 0;
-    transition: opacity 0.3s;
-    pointer-events: none;
-  }
-  .toast.show { opacity: 1; }
-
-  /* ── Print ───────────────────────────────────── */
-  @media print {
-    body { padding: 1rem; }
-    .actions { display: none; }
-    .yaml-output { display: none; }
-    input, select, textarea { border-color: #aaa !important; }
+  @media (max-width: 980px) {
+    .span-6, .span-8, .span-4 { grid-column: span 12; }
   }
 </style>
 </head>
 <body>
-
-<div class="masthead">
-  <div class="title">Scene State</div>
-  <div class="subtitle">Continuity Ledger Form</div>
-</div>
-
-<!-- ── WHERE ──────────────────────────────────── -->
-<div class="section-label">Where</div>
-
-<div class="row">
-  <div class="field wide">
-    <label for="location_current">Current Location</label>
-    <input type="text" id="location_current" value="Valdai Residence — Continuity Office">
-  </div>
-  <div class="field wide">
-    <label for="location_previous">Previous Location</label>
-    <input type="text" id="location_previous" value="none (first scene)">
+<div class="topbar">
+  <div class="title">Story State Dashboard</div>
+  <div class="meta">
+    <span id="sceneCounter">Scene 0</span>
+    <span id="updatedAt">Not updated</span>
   </div>
 </div>
 
-<!-- ── WHEN ───────────────────────────────────── -->
-<div class="section-label">When</div>
+<div class="grid">
+  <section class="panel span-8">
+    <h2>Trajectory Map · Irreversible Events Timeline</h2>
+    <div id="trajectoryTimeline" class="timeline"></div>
+  </section>
 
-<div class="row">
-  <div class="field">
-    <label for="time_of_day">Time of Day</label>
-    <select id="time_of_day">
-      <option value="early morning">early morning</option>
-      <option value="morning">morning</option>
-      <option value="late morning">late morning</option>
-      <option value="midday">midday</option>
-      <option value="early afternoon" selected>early afternoon</option>
-      <option value="afternoon">afternoon</option>
-      <option value="late afternoon">late afternoon</option>
-      <option value="evening">evening</option>
-      <option value="late evening">late evening</option>
-      <option value="night">night</option>
-      <option value="late night">late night</option>
-      <option value="pre-dawn">pre-dawn</option>
-    </select>
-  </div>
-  <div class="field narrow">
-    <label for="date_or_day_count">Day Count</label>
-    <input type="text" id="date_or_day_count" value="Day 0">
-  </div>
-  <div class="field">
-    <label for="elapsed_time_since_last_scene">Elapsed Since Last Scene</label>
-    <input type="text" id="elapsed_time_since_last_scene" value="0 minutes">
-  </div>
+  <section class="panel span-4">
+    <h2>Power Balance Meter</h2>
+    <div class="status-line">
+      <span>Dominance Index</span>
+      <span id="powerLabel">Balanced</span>
+    </div>
+    <div class="meter"><div id="powerFill" class="meter-fill"></div></div>
+    <div class="status-line"><span>Primary</span><span id="powerPrimary">n/a</span></div>
+    <div class="status-line"><span>Secondary</span><span id="powerSecondary">n/a</span></div>
+  </section>
+
+  <section class="panel span-6">
+    <h2>Psychological State Matrix</h2>
+    <table>
+      <thead><tr><th>Character</th><th>Stress</th><th>Resolve</th><th>Volatility</th><th>Status</th></tr></thead>
+      <tbody id="psychRows"></tbody>
+    </table>
+  </section>
+
+  <section class="panel span-6">
+    <h2>Tension Forecast · Predicted Collisions</h2>
+    <div id="tensionList" class="list"></div>
+  </section>
+
+  <section class="panel span-4">
+    <h2>Constraint System Status</h2>
+    <div id="constraintList" class="list"></div>
+  </section>
+
+  <section class="panel span-4">
+    <h2>Event Queue · Future Obligations</h2>
+    <div id="queueList" class="list"></div>
+  </section>
+
+  <section class="panel span-4">
+    <h2>Unsaid Track (Optional)</h2>
+    <div id="unsaidList" class="list"></div>
+  </section>
+
+  <section class="panel span-12">
+    <h2>Engine Inputs · Updates run after every scene</h2>
+    <div class="status-line"><span>Trajectory Engine (JSON)</span></div>
+    <textarea id="trajectoryInput"></textarea>
+    <div class="status-line"><span>Consequence Engine (JSON)</span></div>
+    <textarea id="consequenceInput"></textarea>
+    <div class="status-line"><span>Decision Cost Model (JSON)</span></div>
+    <textarea id="decisionInput"></textarea>
+    <div class="controls">
+      <button id="updateBtn">Apply Scene Update</button>
+      <button id="sampleBtn">Load Sample Feed</button>
+    </div>
+  </section>
 </div>
-
-<!-- ── WHO ────────────────────────────────────── -->
-<div class="section-label">Who</div>
-
-<div class="row">
-  <div class="field">
-    <label for="who_present">Who Is Present <span style="color:#bbb; text-transform:none; letter-spacing:normal;">(comma-separated)</span></label>
-    <input type="text" id="who_present" value="Putin, Patrushev">
-  </div>
-</div>
-
-<!-- ── SCENE DIRECTION ────────────────────────── -->
-<div class="section-label">Scene Direction</div>
-
-<div class="row">
-  <div class="field wide">
-    <label for="scene_goal">Scene Goal</label>
-    <input type="text" id="scene_goal" value="Get the American (Phoenix) to Russia securely">
-  </div>
-</div>
-<div class="row">
-  <div class="field wide">
-    <label for="tone_profile">Tone Profile</label>
-    <input type="text" id="tone_profile" value="restrained, observational, unsentimental">
-  </div>
-</div>
-
-<!-- ── RELATIONSHIP ───────────────────────────── -->
-<div class="section-label">Relationship Tracker</div>
-
-<div class="row">
-  <div class="field">
-    <label for="relationship_elapsed_time">Time Since First Contact</label>
-    <input type="text" id="relationship_elapsed_time" value="no contact yet">
-  </div>
-  <div class="field">
-    <label for="relationship_last_contact">Last Contact</label>
-    <input type="text" id="relationship_last_contact" value="Phoenix is still in Norwalk, CT">
-  </div>
-</div>
-<div class="row">
-  <div class="field wide">
-    <label for="relationship_status_note">Status Note</label>
-    <input type="text" id="relationship_status_note" value="no contact; Phoenix is unaware she is being observed">
-  </div>
-</div>
-
-<!-- ── PHYSICAL CONSTRAINTS ───────────────────── -->
-<div class="section-label">Physical Constraints</div>
-
-<div class="row">
-  <div class="field">
-    <label for="injuries">Injuries <span style="color:#bbb; text-transform:none; letter-spacing:normal;">(comma-separated)</span></label>
-    <input type="text" id="injuries" placeholder="blank if none">
-  </div>
-  <div class="field">
-    <label for="restraints">Restraints</label>
-    <input type="text" id="restraints" placeholder="blank if none">
-  </div>
-  <div class="field">
-    <label for="fatigue">Fatigue</label>
-    <input type="text" id="fatigue" placeholder="blank if none">
-  </div>
-</div>
-
-<!-- ── OBJECTS ─────────────────────────────────── -->
-<div class="section-label">Objects</div>
-
-<div class="row">
-  <div class="field list-field">
-    <label for="persistent_objects">Persistent Objects <span style="color:#bbb; text-transform:none; letter-spacing:normal;">(one per line — follow characters between scenes)</span></label>
-    <textarea id="persistent_objects" rows="3" placeholder="one per line"></textarea>
-  </div>
-</div>
-<div class="row">
-  <div class="field list-field">
-    <label for="devices_and_objects_in_scene">Scene Objects <span style="color:#bbb; text-transform:none; letter-spacing:normal;">(one per line — reset per location)</span></label>
-    <textarea id="devices_and_objects_in_scene" rows="4">FSB dossier on Phoenix Glass
-Desk phone
-Samovar and mug
-Pen (uncapped, ink won't dry mid-signature)</textarea>
-  </div>
-</div>
-
-<!-- ── TRANSPORT ───────────────────────────────── -->
-<div class="section-label">Transport <span style="color:#ccc; text-transform:none; letter-spacing:normal;">— only if characters traveled</span></div>
-
-<div class="row">
-  <div class="field">
-    <label for="transport_vehicle">Vehicle</label>
-    <input type="text" id="transport_vehicle" placeholder="e.g. Mi-8 helicopter">
-  </div>
-  <div class="field">
-    <label for="transport_from">From</label>
-    <input type="text" id="transport_from" placeholder="">
-  </div>
-  <div class="field">
-    <label for="transport_to">To</label>
-    <input type="text" id="transport_to" placeholder="">
-  </div>
-  <div class="field narrow">
-    <label for="transport_duration">Duration</label>
-    <input type="text" id="transport_duration" placeholder="e.g. 2 hours">
-  </div>
-</div>
-
-<!-- ── Actions ─────────────────────────────────── -->
-<div class="actions">
-  <button class="primary" onclick="generateYAML()">Generate YAML</button>
-  <button class="secondary" onclick="copyYAML()">Copy to Clipboard</button>
-  <button class="secondary" onclick="loadFromYAML()">Load from state.yaml</button>
-  <button class="secondary" onclick="clearForm()">Clear</button>
-</div>
-
-<div class="yaml-output" id="yamlOutput">
-  <div class="section-label">Generated state.yaml</div>
-  <pre id="yamlContent"></pre>
-</div>
-
-<div class="toast" id="toast"></div>
 
 <script>
-function splitCSV(s) {
-  return s.split(',').map(x => x.trim()).filter(Boolean);
-}
+  const state = { scene: 0 };
 
-function splitLines(s) {
-  return s.split('\n').map(x => x.trim()).filter(Boolean);
-}
-
-function yamlList(items, indent) {
-  if (!items.length) return ' []';
-  return '\n' + items.map(i => indent + '- ' + i).join('\n');
-}
-
-function val(id) {
-  const el = document.getElementById(id);
-  if (el.tagName === 'SELECT') return el.value;
-  return el.value.trim();
-}
-
-function generateYAML() {
-  const who = splitCSV(val('who_present'));
-  const persistent = splitLines(val('persistent_objects'));
-  const sceneObj = splitLines(val('devices_and_objects_in_scene'));
-  const injuries = splitCSV(val('injuries'));
-  const restraints = splitCSV(val('restraints'));
-  const fatigue = splitCSV(val('fatigue'));
-
-  const tv = val('transport_vehicle');
-  let transportBlock = 'transport_last_leg: {}';
-  if (tv) {
-    transportBlock = `transport_last_leg:\n  vehicle: "${tv}"\n  from: "${val('transport_from')}"\n  to: "${val('transport_to')}"\n  duration: "${val('transport_duration')}"`;
-  }
-
-  // Quote values that contain special YAML characters
-  function q(s) {
-    if (!s) return '""';
-    if (s.includes(':') || s.includes('#') || s.includes('"') || s.includes("'") || s.includes('{') || s.includes('}') || s.includes('[') || s.includes(']') || s.includes('\u2014')) {
-      return '"' + s.replace(/"/g, '\\"') + '"';
-    }
-    return s;
-  }
-
-  const yaml = `date_or_day_count: ${q(val('date_or_day_count'))}
-devices_and_objects_in_scene:${yamlList(sceneObj, '')}
-elapsed_time_since_last_scene: ${q(val('elapsed_time_since_last_scene'))}
-location_current: ${q(val('location_current'))}
-location_previous: ${q(val('location_previous'))}
-persistent_objects:${yamlList(persistent, '')}
-physical_constraints:
-  fatigue:${yamlList(fatigue, '  ')}
-  injuries:${yamlList(injuries, '  ')}
-  restraints:${yamlList(restraints, '  ')}
-relationship_elapsed_time: ${q(val('relationship_elapsed_time'))}
-relationship_last_contact: ${q(val('relationship_last_contact'))}
-relationship_status_note: ${q(val('relationship_status_note'))}
-scene_goal: ${q(val('scene_goal'))}
-time_of_day: ${val('time_of_day')}
-tone_profile: ${q(val('tone_profile'))}
-${transportBlock}
-who_present:${yamlList(who, '')}
-`;
-
-  document.getElementById('yamlContent').textContent = yaml;
-  document.getElementById('yamlOutput').classList.add('visible');
-  return yaml;
-}
-
-function copyYAML() {
-  const yaml = generateYAML();
-  navigator.clipboard.writeText(yaml).then(() => {
-    showToast('Copied to clipboard');
-  }).catch(() => {
-    showToast('Copy failed — select and copy manually');
-  });
-}
-
-function clearForm() {
-  document.querySelectorAll('input[type="text"], textarea').forEach(el => el.value = '');
-  document.getElementById('time_of_day').selectedIndex = 4; // early afternoon
-  document.getElementById('yamlOutput').classList.remove('visible');
-  showToast('Form cleared');
-}
-
-function loadFromYAML() {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = '.yaml,.yml';
-  input.onchange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      try {
-        parseAndFill(evt.target.result);
-        showToast('Loaded from ' + file.name);
-      } catch (err) {
-        showToast('Parse error: ' + err.message);
+  const sample = {
+    trajectory: {
+      events: [
+        { scene: 1, event: "Phoenix extracted from Norwalk", irreversible: true },
+        { scene: 2, event: "Patrushev signs custody directive", irreversible: true },
+        { scene: 3, event: "Communications blackout initiated", irreversible: true }
+      ]
+    },
+    consequence: {
+      psychological: [
+        { character: "Putin", stress: 42, resolve: 88, volatility: 31 },
+        { character: "Phoenix", stress: 83, resolve: 54, volatility: 76 },
+        { character: "Patrushev", stress: 58, resolve: 79, volatility: 47 }
+      ],
+      tensions: [
+        { collision: "Phoenix vs Protocol Chamber staff", eta_scenes: 1, score: 84 },
+        { collision: "Putin vs Patrushev over timing", eta_scenes: 2, score: 66 }
+      ],
+      constraints: [
+        { system: "Mobility Protocol", stability: 39 },
+        { system: "Information Control", stability: 71 },
+        { system: "Access Control", stability: 48 }
+      ],
+      queue: [
+        { obligation: "Stage first controlled meeting", due_in_scenes: 1 },
+        { obligation: "Deliver cover story to external handlers", due_in_scenes: 2 }
+      ],
+      unsaid: [
+        "Phoenix suspects surveillance but withholds direct accusation.",
+        "Patrushev avoids naming extraction casualties."
+      ],
+      phase_transition: { flagged: true, trigger: "Containment → Contact Regime" }
+    },
+    decision: {
+      power_balance: {
+        primary: "Putin",
+        secondary: "Phoenix",
+        dominance_index: 67
       }
-    };
-    reader.readAsText(file);
+    }
   };
-  input.click();
-}
 
-function parseAndFill(yamlText) {
-  // Simple YAML parser for flat state.yaml structure
-  function get(key) {
-    const re = new RegExp('^' + key + ':\\s*(.*)$', 'm');
-    const m = yamlText.match(re);
-    if (!m) return '';
-    let v = m[1].trim();
-    if (v.startsWith('"') && v.endsWith('"')) v = v.slice(1, -1);
-    if (v.startsWith("'") && v.endsWith("'")) v = v.slice(1, -1);
-    if (v === '{}' || v === '[]') return '';
-    return v;
-  }
-
-  function getList(key) {
-    const lines = yamlText.split('\n');
-    const items = [];
-    let capturing = false;
-    for (const line of lines) {
-      if (line.match(new RegExp('^' + key + ':'))) {
-        capturing = true;
-        continue;
-      }
-      if (capturing) {
-        const m = line.match(/^- (.+)/);
-        if (m) {
-          items.push(m[1].trim());
-        } else if (!line.match(/^\s*$/)) {
-          break;
-        }
-      }
+  function safeParse(text, fallback) {
+    try {
+      return JSON.parse(text || "{}");
+    } catch {
+      return fallback;
     }
-    return items;
   }
 
-  function getNestedList(parent, child) {
-    const lines = yamlText.split('\n');
-    const items = [];
-    let inParent = false;
-    let inChild = false;
-    for (const line of lines) {
-      if (line.match(new RegExp('^' + parent + ':'))) { inParent = true; continue; }
-      if (inParent && !line.startsWith(' ')) { inParent = false; }
-      if (inParent && line.match(new RegExp('^\\s+' + child + ':'))) {
-        inChild = true;
-        if (line.includes('[]')) { inChild = false; }
-        continue;
-      }
-      if (inChild) {
-        const m = line.match(/^\s+- (.+)/);
-        if (m) { items.push(m[1].trim()); }
-        else { inChild = false; }
-      }
+  function badgeClass(level) {
+    if (level >= 75) return "critical";
+    if (level >= 50) return "warn";
+    return "ok";
+  }
+
+  function render(data) {
+    state.scene += 1;
+    document.getElementById("sceneCounter").textContent = `Scene ${state.scene}`;
+    document.getElementById("updatedAt").textContent = `Updated ${new Date().toLocaleTimeString()}`;
+
+    const trajectoryEvents = data.trajectory.events || [];
+    const timeline = document.getElementById("trajectoryTimeline");
+    timeline.innerHTML = trajectoryEvents.map(evt => `
+      <article class="timeline-item">
+        <div class="scene">Scene ${evt.scene}</div>
+        <div>${evt.event}</div>
+      </article>
+    `).join("");
+
+    const psych = document.getElementById("psychRows");
+    psych.innerHTML = (data.consequence.psychological || []).map(p => {
+      const instability = Math.max(p.stress, p.volatility);
+      const klass = badgeClass(instability);
+      const label = instability >= 75 ? "unstable" : instability >= 50 ? "watch" : "stable";
+      return `<tr>
+        <td>${p.character}</td><td>${p.stress}</td><td>${p.resolve}</td><td>${p.volatility}</td>
+        <td><span class="pill ${klass}">${label}</span></td>
+      </tr>`;
+    }).join("");
+
+    const tension = document.getElementById("tensionList");
+    tension.innerHTML = (data.consequence.tensions || []).map(t => {
+      const klass = badgeClass(t.score);
+      const transition = t.eta_scenes <= 1 ? " · impending" : "";
+      return `<div class="list-item"><span class="pill ${klass}">score ${t.score}</span> ${t.collision} · ETA ${t.eta_scenes} scene(s)${transition}</div>`;
+    }).join("");
+
+    const constraints = document.getElementById("constraintList");
+    constraints.innerHTML = (data.consequence.constraints || []).map(c => {
+      const risk = 100 - c.stability;
+      const klass = badgeClass(risk);
+      const status = risk >= 75 ? "unstable" : risk >= 50 ? "degrading" : "nominal";
+      return `<div class="list-item"><span class="pill ${klass}">${status}</span> ${c.system} · stability ${c.stability}</div>`;
+    }).join("");
+
+    const queue = document.getElementById("queueList");
+    queue.innerHTML = (data.consequence.queue || []).map(q => {
+      const klass = q.due_in_scenes <= 1 ? "critical" : q.due_in_scenes <= 2 ? "warn" : "ok";
+      return `<div class="list-item"><span class="pill ${klass}">due ${q.due_in_scenes}</span> ${q.obligation}</div>`;
+    }).join("");
+
+    const unsaid = document.getElementById("unsaidList");
+    unsaid.innerHTML = (data.consequence.unsaid || []).map(u => `<div class="list-item">${u}</div>`).join("") || "<div class='list-item'>No active unsaid pressure.</div>";
+
+    const power = data.decision.power_balance || {};
+    document.getElementById("powerPrimary").textContent = power.primary || "n/a";
+    document.getElementById("powerSecondary").textContent = power.secondary || "n/a";
+    document.getElementById("powerFill").style.width = `${power.dominance_index || 50}%`;
+    document.getElementById("powerLabel").textContent = `${power.dominance_index || 50}%`;
+
+    const phase = data.consequence.phase_transition;
+    if (phase && phase.flagged) {
+      tension.innerHTML = `<div class="list-item"><span class="pill critical">phase transition</span> ${phase.trigger}</div>` + tension.innerHTML;
     }
-    return items;
   }
 
-  document.getElementById('location_current').value = get('location_current');
-  document.getElementById('location_previous').value = get('location_previous');
-  document.getElementById('date_or_day_count').value = get('date_or_day_count');
-  document.getElementById('elapsed_time_since_last_scene').value = get('elapsed_time_since_last_scene');
-  document.getElementById('scene_goal').value = get('scene_goal');
-  document.getElementById('tone_profile').value = get('tone_profile');
-  document.getElementById('relationship_elapsed_time').value = get('relationship_elapsed_time');
-  document.getElementById('relationship_last_contact').value = get('relationship_last_contact');
-  document.getElementById('relationship_status_note').value = get('relationship_status_note');
-
-  const tod = get('time_of_day');
-  const sel = document.getElementById('time_of_day');
-  for (let i = 0; i < sel.options.length; i++) {
-    if (sel.options[i].value === tod) { sel.selectedIndex = i; break; }
+  function gatherAndRender() {
+    const data = {
+      trajectory: safeParse(document.getElementById("trajectoryInput").value, sample.trajectory),
+      consequence: safeParse(document.getElementById("consequenceInput").value, sample.consequence),
+      decision: safeParse(document.getElementById("decisionInput").value, sample.decision)
+    };
+    render(data);
   }
 
-  document.getElementById('who_present').value = getList('who_present').join(', ');
-  document.getElementById('persistent_objects').value = getList('persistent_objects').join('\n');
-  document.getElementById('devices_and_objects_in_scene').value = getList('devices_and_objects_in_scene').join('\n');
+  document.getElementById("sampleBtn").addEventListener("click", () => {
+    document.getElementById("trajectoryInput").value = JSON.stringify(sample.trajectory, null, 2);
+    document.getElementById("consequenceInput").value = JSON.stringify(sample.consequence, null, 2);
+    document.getElementById("decisionInput").value = JSON.stringify(sample.decision, null, 2);
+    render(sample);
+  });
 
-  document.getElementById('injuries').value = getNestedList('physical_constraints', 'injuries').join(', ');
-  document.getElementById('restraints').value = getNestedList('physical_constraints', 'restraints').join(', ');
-  document.getElementById('fatigue').value = getNestedList('physical_constraints', 'fatigue').join(', ');
-
-  // Transport
-  const vehicle = get('vehicle');
-  if (vehicle) {
-    document.getElementById('transport_vehicle').value = vehicle;
-    document.getElementById('transport_from').value = get('from');
-    document.getElementById('transport_to').value = get('to');
-    document.getElementById('transport_duration').value = get('duration');
-  }
-}
-
-function showToast(msg) {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 2000);
-}
+  document.getElementById("updateBtn").addEventListener("click", gatherAndRender);
+  document.getElementById("sampleBtn").click();
 </script>
-
 </body>
 </html>

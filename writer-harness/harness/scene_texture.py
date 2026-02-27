@@ -315,6 +315,113 @@ _POOLS: Dict[str, Dict[str, List[str]]] = {
             "the welcome card on the desk was addressed to the wrong name",
         ],
     },
+    # -----------------------------------------------------------------------
+    # Texture profile: PUTIN_CONTROLLED_SPACE
+    # High authority, near-zero entropy. Control expressed through absence of
+    # randomness. Details are deliberate, surveillance-ambient, impersonal.
+    # -----------------------------------------------------------------------
+    "putin_controlled_space": {
+        "ambient_sounds": [
+            "HVAC airflow held at a continuous near-inaudible level",
+            "a door sealed in the corridor — soft, pressurized, definitive",
+            "distant mechanical hum from building systems, steady and impersonal",
+            "engineered silence: no ambient noise filled the space",
+            "a security lock disengaging in another room, audible only as a faint mechanism",
+            "no incidental sound from staff — the building operated without audible personnel",
+            "the ventilation adjusted a fraction, perceptible only in complete stillness",
+        ],
+        "minor_objects": [
+            "a secure telephone on the desk, handset precisely seated in its cradle",
+            "a sealed folder placed at the center of the table, unmarked",
+            "a single pen aligned with the desk edge, parallel to the surface",
+            "a crystal water glass set at an exact distance from the chair",
+            "a thin leather portfolio, closed, on the credenza",
+            "a document tray containing a single folded page, centered",
+            "surfaces cleared of anything not placed there by design",
+            "two chairs positioned at a calculated angle to the desk — not casual",
+        ],
+        "lighting_quirks": [
+            "indirect lighting layered from concealed sources, no visible fixtures",
+            "light levels even across all surfaces — no shadow gradient from a single source",
+            "consistent warm-neutral color temperature that did not shift with the hour",
+            "illumination suggesting permanent afternoon — no cue to time of day",
+            "light that came from everywhere and cast no strong shadow",
+        ],
+        "smells": [
+            "filtered air carrying no detectable scent",
+            "a trace of polished wood — faint, unspecific",
+            "neutral temperature-controlled air: nothing biological, nothing chemical",
+            "the faint suggestion of leather from the chair, nothing more",
+        ],
+        "micro_events": [
+            "a status light on a concealed panel shifted once and returned to steady",
+            "lighting adjusted by a fraction — imperceptible unless watching closely",
+            "a door in the corridor sealed with a soft, pressurized sound",
+            "a screen on the credenza activated for a moment and went dark",
+            "silence deepened after a distant mechanism finished its cycle",
+        ],
+        "irrelevant_details": [
+            "the room's stillness felt maintained rather than incidental",
+            "the spacing between objects suggested routine inspection and exact reset",
+            "nothing appeared displaced or improvised — the room had no texture of use",
+            "the chair's weight and position implied it had not been moved in some time",
+            "every surface was clear except for objects placed with evident intention",
+        ],
+    },
+    # -----------------------------------------------------------------------
+    # Texture profile: CONTROLLED_CAPTIVITY
+    # Comfort-forward, low-entropy. Freedom implied but structurally absent.
+    # Details reinforce containment without overt restriction signals.
+    # -----------------------------------------------------------------------
+    "controlled_captivity": {
+        "ambient_sounds": [
+            "soft HVAC airflow — consistent, unobtrusive, the room's only sound",
+            "footsteps in the hallway that paused briefly outside and moved on without entry",
+            "a door closing somewhere in the building — soft, but with a definitive seal",
+            "distant building activity from a floor above, unidentifiable, not urgent",
+            "the faint electrical hum of the room's systems — refrigerator, recessed lighting",
+            "no traffic noise, no street cues — the outside world was absent from the acoustics",
+            "an elevator operating several floors away, audible only as mechanical movement",
+        ],
+        "minor_objects": [
+            "a selection of books on the shelf — unremarkable titles, nothing unexpected",
+            "personal care items on the bathroom shelf, arranged without improvisation",
+            "a folded bath sheet on the chair by the door, placed there before arrival",
+            "a tray on the side table with a glass and a carafe, nothing else",
+            "bedding turned down at a precise angle, unhurried and deliberate",
+            "a tablet propped on the desk, screen dark, no notification pending",
+            "a bowl of fruit on the kitchen counter, untouched from when it was placed",
+        ],
+        "lighting_quirks": [
+            "warm indirect lighting from concealed sources — clinical in coverage, soft in tone",
+            "no overhead light; lamps and recessed strips provided even, shadowless illumination",
+            "lighting had shifted to a warmer tone at a fixed hour, without being asked",
+            "natural-light simulation from diffused panels — present, neutral, not time-specific",
+            "brightness comfortable but never energizing — designed to calm, not to engage",
+        ],
+        "smells": [
+            "clean air with a faint domestic neutrality — laundry, perhaps, or nothing",
+            "filtered air without the sterility of a clinical environment",
+            "a mild scent of clean linens from the bed, unremarkable and reassuring",
+            "no cooking smells, no chemical odors — the air carried only its own temperature",
+        ],
+        "micro_events": [
+            "footsteps passed outside the door without pausing long enough to knock",
+            "the lock engaged softly after the door closed — not audible unless expected",
+            "lighting shifted slightly warmer without visible adjustment or stated reason",
+            "a tray appeared on the low table with no sound of arrival preceding it",
+            "the elevator operated somewhere below; its arrival chime was absent",
+            "a notification light on the desk phone blinked once and did not repeat",
+        ],
+        "irrelevant_details": [
+            "the window offered light; the mechanism for opening it was not visible",
+            "no clock was present in the main room",
+            "the door handle operated from the outside without a visible key on the inside",
+            "the furniture was well-chosen and heavy — nothing shifted or scraped",
+            "the bathroom mirror was angled to reflect the door, not the vanity",
+            "the exit felt available without feeling inviting",
+        ],
+    },
 }
 _POOLS["unknown"] = _POOLS["security_institution"]
 
@@ -422,6 +529,35 @@ _CONTROLLED_REPLACEMENTS: Dict[str, List[str]] = {
         "the room's stillness felt maintained rather than incidental",
         "the spacing of objects suggested routine inspection and exact reset",
         "nothing appeared out of place long enough to become noticeable",
+    ],
+}
+
+
+_ENTROPY_LEVEL_PATTERNS: Dict[str, List[re.Pattern[str]]] = {
+    "high": [
+        # maintenance / failure / randomness
+        re.compile(r"\bflicker\w*\b", re.IGNORECASE),
+        re.compile(r"\bbuzz\w*\b", re.IGNORECASE),
+        re.compile(r"\bbroken\b", re.IGNORECASE),
+        re.compile(r"\bwobbl\w*\b", re.IGNORECASE),
+        re.compile(r"\bwater stain\b", re.IGNORECASE),
+        re.compile(r"\bhandwritten label\b", re.IGNORECASE),
+        re.compile(r"\bclutter\b", re.IGNORECASE),
+        re.compile(r"\bcoffee\b", re.IGNORECASE),
+        re.compile(r"\bcart\b", re.IGNORECASE),
+        re.compile(r"\bhousekeep\w*\b", re.IGNORECASE),
+        re.compile(r"\bstaff\b", re.IGNORECASE),
+        re.compile(r"\bmakeshift\b", re.IGNORECASE),
+        re.compile(r"\bunsecured cable\w*\b", re.IGNORECASE),
+        re.compile(r"\bmoth\b", re.IGNORECASE),
+        re.compile(r"\bfly\b", re.IGNORECASE),
+    ],
+    "medium": [
+        re.compile(r"\bring\-stain\b", re.IGNORECASE),
+        re.compile(r"\bcurling back\b", re.IGNORECASE),
+        re.compile(r"\bpainted over\b", re.IGNORECASE),
+        re.compile(r"\boff\-center\b", re.IGNORECASE),
+        re.compile(r"\bworn\b", re.IGNORECASE),
     ],
 }
 
@@ -627,18 +763,56 @@ def _clamp01(value: Any, default: float) -> float:
     return max(0.0, min(1.0, numeric))
 
 
-def _extract_entropy_profile(location_yaml: Optional[Dict[str, Any]]) -> Optional[Dict[str, float]]:
-    if not isinstance(location_yaml, dict):
+_HIGH_CONTROL_REGIMES: set = {
+    "containment", "interrogation", "lockdown", "secure", "restricted", "protocol"
+}
+
+
+def _extract_entropy_profile(
+    location_yaml: Optional[Dict[str, Any]],
+    regime: Optional[str] = None,
+    security_posture: Optional[float] = None,
+    protocol_strictness: Optional[float] = None,
+) -> Optional[Dict[str, float]]:
+    """Build an entropy profile from location YAML and optional trajectory inputs.
+
+    Inputs
+    ------
+    location_yaml:
+        Dict with optional ``environment_control`` and ``owner_tolerance`` sub-dicts
+        (from location_yaml.environment_control / location_yaml.owner_tolerance).
+    regime:
+        trajectory_state.meta_phase.regime — high-control regime names tighten
+        entropy constraints even when location YAML is absent or permissive.
+    security_posture:
+        trajectory_state.cost_balances.security_posture [0..1] — high values
+        raise access_control and lower intrusion_tolerance.
+    protocol_strictness:
+        trajectory_state.cost_balances.protocol_strictness [0..1] — high values
+        reduce noise_tolerance and imperfection_tolerance.
+
+    Returns None only when no data at all is available (no yaml, no trajectory).
+    """
+    env: Dict[str, Any] = {}
+    tol: Dict[str, Any] = {}
+    has_yaml = False
+
+    if isinstance(location_yaml, dict):
+        raw_env = location_yaml.get("environment_control")
+        raw_tol = location_yaml.get("owner_tolerance")
+        if isinstance(raw_env, dict):
+            env = raw_env
+            has_yaml = True
+        if isinstance(raw_tol, dict):
+            tol = raw_tol
+            has_yaml = True
+
+    has_trajectory = any(v is not None for v in (regime, security_posture, protocol_strictness))
+
+    if not has_yaml and not has_trajectory:
         return None
 
-    env = location_yaml.get("environment_control")
-    tol = location_yaml.get("owner_tolerance")
-    if not isinstance(env, dict) and not isinstance(tol, dict):
-        return None
-
-    env = env or {}
-    tol = tol or {}
-    return {
+    profile: Dict[str, float] = {
         "cleanliness": _clamp01(env.get("cleanliness"), 0.5),
         "maintenance_level": _clamp01(env.get("maintenance_level"), 0.5),
         "unpredictability": _clamp01(env.get("unpredictability"), 0.5),
@@ -648,6 +822,28 @@ def _extract_entropy_profile(location_yaml: Optional[Dict[str, Any]]) -> Optiona
         "noise_tolerance": _clamp01(tol.get("noise_tolerance"), 0.5),
         "intrusion_tolerance": _clamp01(tol.get("intrusion_tolerance"), 0.5),
     }
+
+    # --- regime: high-control regimes enforce near-zero entropy regardless of yaml ---
+    if regime and regime.lower() in _HIGH_CONTROL_REGIMES:
+        profile["unpredictability"] = min(profile["unpredictability"], 0.15)
+        profile["imperfection_tolerance"] = min(profile["imperfection_tolerance"], 0.15)
+        profile["noise_tolerance"] = min(profile["noise_tolerance"], 0.2)
+
+    # --- security_posture: raises access_control ceiling, lowers intrusion tolerance ---
+    if security_posture is not None:
+        sp = _clamp01(security_posture, 0.5)
+        if sp > 0.7:
+            profile["access_control"] = max(profile["access_control"], sp)
+            profile["intrusion_tolerance"] = min(profile["intrusion_tolerance"], 1.0 - sp)
+
+    # --- protocol_strictness: tightens noise and imperfection tolerance ---
+    if protocol_strictness is not None:
+        ps = _clamp01(protocol_strictness, 0.5)
+        if ps > 0.7:
+            profile["noise_tolerance"] = min(profile["noise_tolerance"], 1.0 - ps)
+            profile["imperfection_tolerance"] = min(profile["imperfection_tolerance"], 1.0 - ps)
+
+    return profile
 
 
 def _profile_is_low_entropy(profile: Dict[str, float]) -> bool:
@@ -659,7 +855,22 @@ def _profile_is_low_entropy(profile: Dict[str, float]) -> bool:
     )
 
 
+def _classify_detail_entropy(text: str) -> str:
+    """Classify a generated detail as low / medium / high entropy."""
+    if any(p.search(text) for p in _ENTROPY_LEVEL_PATTERNS["high"]):
+        return "high"
+    if any(p.search(text) for p in _ENTROPY_LEVEL_PATTERNS["medium"]):
+        return "medium"
+    return "low"
+
+
 def _violates_entropy_constraints(text: str, category: str, profile: Dict[str, float]) -> bool:
+    detail_entropy = _classify_detail_entropy(text)
+
+    # Design rule: if unpredictability is low, reject high-entropy details.
+    if profile["unpredictability"] < 0.2 and detail_entropy == "high":
+        return True
+
     if not _profile_is_low_entropy(profile):
         return False
 
@@ -681,7 +892,7 @@ def _violates_entropy_constraints(text: str, category: str, profile: Dict[str, f
         "ambient_sounds": {"uncontrolled_noise", "random_staff_movement"},
         "minor_objects": {"stray_objects", "maintenance_failures"},
         "lighting_quirks": {"mismatched_lighting", "broken_fixtures"},
-        "smells": {"maintenance_failures"},
+        "smells": {"maintenance_failures", "uncontrolled_noise"},
         "micro_events": {"random_staff_movement", "uncontrolled_noise", "broken_fixtures"},
         "irrelevant_details": {"broken_fixtures", "stray_objects", "maintenance_failures", "mismatched_lighting"},
     }
@@ -718,6 +929,9 @@ def generate_scene_texture(
     location_yaml: Optional[Dict[str, Any]] = None,
     policy: Optional[TexturePolicy] = None,
     texture_memory: Optional[TextureMemory] = None,
+    regime: Optional[str] = None,
+    security_posture: Optional[float] = None,
+    protocol_strictness: Optional[float] = None,
 ) -> SceneTexture:
     """Generate scene texture for one scene.
 
@@ -733,11 +947,23 @@ def generate_scene_texture(
         One of the pool keys; falls back to "unknown".
     location_yaml:
         Optional dict loaded from a per-location YAML with a ``texture_pools``
-        key to inject location-specific candidates.
+        key to inject location-specific candidates.  Also carries
+        ``environment_control`` and ``owner_tolerance`` sub-dicts for entropy
+        filtering.
     policy:
         TexturePolicy controlling strength, budgets, and bans.
     texture_memory:
         TextureMemory instance for anti-repetition lookups.
+    regime:
+        trajectory_state.meta_phase.regime — high-control values ("containment",
+        "interrogation", "lockdown", etc.) suppress high-entropy details.
+    security_posture:
+        trajectory_state.cost_balances.security_posture [0..1].  Values above
+        0.7 raise access_control and tighten intrusion_tolerance in the entropy
+        profile.
+    protocol_strictness:
+        trajectory_state.cost_balances.protocol_strictness [0..1].  Values
+        above 0.7 reduce noise_tolerance and imperfection_tolerance.
 
     Returns
     -------
@@ -752,7 +978,12 @@ def generate_scene_texture(
     rng = random.Random(seed)
 
     pools = _resolve_pools(site_type, location_yaml)
-    entropy_profile = _extract_entropy_profile(location_yaml)
+    entropy_profile = _extract_entropy_profile(
+        location_yaml,
+        regime=regime,
+        security_posture=security_posture,
+        protocol_strictness=protocol_strictness,
+    )
 
     # Determine scale from texture_strength.
     # strength 1: minimal, 2: moderate, 3: rich
@@ -875,6 +1106,9 @@ def generate_scene_texture(
         "texture_strength": policy.texture_strength,
         "surprise_budget_used": policy.surprise_budget - budget[0],
         "entropy_profile_active": bool(entropy_profile),
+        "regime": regime,
+        "security_posture": security_posture,
+        "protocol_strictness": protocol_strictness,
     }
 
     return SceneTexture(
@@ -912,6 +1146,21 @@ def load_location_yaml(room_id: str, workspace_root: Path) -> Optional[Dict[str,
 def infer_site_type(room_id: str) -> str:
     """Infer a site_type from the room_id string via keyword matching."""
     lower = room_id.lower()
+    # High-authority, near-zero entropy spaces under direct personal control.
+    if any(k in lower for k in (
+        "inner_office", "inner office", "private_study", "private study",
+        "private_office", "private office", "protocol_room", "protocol room",
+        "sealed_conference", "sealed conference", "state_office", "state office",
+        "senate_palace", "senate palace",
+    )):
+        return "putin_controlled_space"
+    # Comfortable spaces where autonomy is structurally limited.
+    if any(k in lower for k in (
+        "guest_suite_monitored", "guest suite monitored", "assigned_suite", "assigned suite",
+        "holding_suite", "holding suite", "monitored_suite", "monitored suite",
+        "comfort_suite", "comfort suite", "protocol_suite", "protocol suite",
+    )):
+        return "controlled_captivity"
     if any(k in lower for k in ("beach", "coast", "dacha", "sochi", "bocharo", "sea", "resort")):
         return "coastal_residence"
     if any(k in lower for k in ("compound", "valdai", "retreat", "bunker", "forest")):

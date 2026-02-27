@@ -1,6 +1,8 @@
 from pathlib import Path
+from typing import Optional, Any
 import re
 import yaml
+from pydantic import ValidationError
 
 import harness.config as _cfg
 from harness.models import ContinuityLedger, TexturePolicy
@@ -10,6 +12,13 @@ from harness.lore.retrieve import retrieve_lore, extract_keywords
 from harness.lint.rules import load_style_rules, load_banned_phrases, load_world_bible
 from harness.lint.style import lint_style
 from harness.lint.continuity import lint_continuity
+from harness.feedback import load_recent_corrections, format_corrections_for_prompt
+from harness.world_state import (
+    load_world_state,
+    save_world_state,
+    apply_scene_delta,
+    compute_scene_delta,
+)
 from harness.feedback import (
     load_recent_corrections,
     format_corrections_for_prompt,
@@ -77,28 +86,80 @@ def _load_recent_scene_context(
 
 def load_continuity_ledger(state_path: Path) -> ContinuityLedger:
     """Load ledger from YAML."""
+    default_ledger = ContinuityLedger(
+        location_current="Unknown",
+        time_of_day="unknown",
+        date_or_day_count="unknown",
+        elapsed_time_since_last_scene="unknown",
+        who_present=[],
+    )
+
     if not state_path.exists():
-        return ContinuityLedger(
-            location_current="Unknown",
-            time_of_day="unknown",
-            date_or_day_count="unknown",
-            elapsed_time_since_last_scene="unknown",
-            who_present=[],
-        )
+        return default_ledger
 
-    with open(state_path, "r", encoding="utf-8", errors="replace") as f:
-        data = yaml.safe_load(f) or {}
+    try:
+        with open(state_path, "r", encoding="utf-8", errors="replace") as f:
+            data = yaml.safe_load(f) or {}
+    except yaml.YAMLError:
+        return default_ledger
 
-    if not data:
-        return ContinuityLedger(
-            location_current="Unknown",
-            time_of_day="unknown",
-            date_or_day_count="unknown",
-            elapsed_time_since_last_scene="unknown",
-            who_present=[],
-        )
+    if not data or not isinstance(data, dict):
+        return default_ledger
 
-    return ContinuityLedger(**data)
+    def _coerce_list(value: Any) -> list[str]:
+        if value is None:
+            return []
+        if isinstance(value, list):
+            return [str(item) for item in value if item is not None]
+        if isinstance(value, str):
+            return [value]
+        return []
+
+    def _coerce_optional_dict(value: Any) -> dict[str, Any] | None:
+        return value if isinstance(value, dict) else None
+
+    def _coerce_int(value: Any, default: int = 0) -> int:
+        if isinstance(value, bool):
+            return default
+        if isinstance(value, int):
+            return value
+        if isinstance(value, str):
+            try:
+                return int(value.strip())
+            except ValueError:
+                return default
+        return default
+
+    normalized_data = dict(data)
+    normalized_data["who_present"] = _coerce_list(data.get("who_present"))
+    normalized_data["persistent_objects"] = _coerce_list(data.get("persistent_objects"))
+    normalized_data["devices_and_objects_in_scene"] = _coerce_list(data.get("devices_and_objects_in_scene"))
+    normalized_data["unresolved_objects"] = _coerce_list(data.get("unresolved_objects"))
+    normalized_data["open_threads"] = _coerce_list(data.get("open_threads"))
+
+    normalized_data["transport_last_leg"] = _coerce_optional_dict(data.get("transport_last_leg"))
+    normalized_data["physical_constraints"] = _coerce_optional_dict(data.get("physical_constraints"))
+    normalized_data["last_known_locations"] = _coerce_optional_dict(data.get("last_known_locations"))
+
+    normalized_data["proximity_level"] = _coerce_int(data.get("proximity_level"), default=0)
+    normalized_data["fatigue_strain"] = _coerce_int(data.get("fatigue_strain"), default=0)
+
+    for field in (
+        "location_current",
+        "time_of_day",
+        "date_or_day_count",
+        "elapsed_time_since_last_scene",
+    ):
+        value = data.get(field)
+        if value in (None, ""):
+            normalized_data[field] = getattr(default_ledger, field)
+        else:
+            normalized_data[field] = str(value)
+
+    try:
+        return ContinuityLedger(**normalized_data)
+    except ValidationError:
+        return default_ledger
 
 
 def extract_seed_text(scene_content: str) -> str:
@@ -224,6 +285,12 @@ def draft_scene(
         location_yaml = load_location_yaml(room_id, workspace_root)
 
         mem = TextureMemory(workspace_root)
+        _tex_regime: Optional[str] = regime if regime else None
+        _tex_security_posture: Optional[float] = None
+        _tex_protocol_strictness: Optional[float] = None
+        if trajectory_state is not None:
+            _tex_security_posture = trajectory_state.cost_balances.security_posture
+            _tex_protocol_strictness = trajectory_state.cost_balances.protocol_strictness
         texture = generate_scene_texture(
             scene_id=scene_id,
             room_id=room_id,
@@ -232,6 +299,9 @@ def draft_scene(
             location_yaml=location_yaml,
             policy=texture_policy,
             texture_memory=mem,
+            regime=_tex_regime,
+            security_posture=_tex_security_posture,
+            protocol_strictness=_tex_protocol_strictness,
         )
         texture_report = validate_texture(texture, texture_policy)
         # If structural validation fails, downgrade to no texture rather than
@@ -317,6 +387,15 @@ def draft_scene(
         )
         style_violations = lint_style(draft_text, banned, scene_location=ledger.location_current)
         continuity_violations = lint_continuity(draft_text, ledger)
+
+    # Persist world-state delta after scene generation
+    world_state = load_world_state("default")
+    next_world_state = dict(world_state)
+    next_world_state["current_scene_id"] = scene_path.stem
+    delta = compute_scene_delta(world_state, next_world_state)
+    if delta:
+        updated_world_state = apply_scene_delta(world_state, delta)
+        save_world_state("default", updated_world_state)
 
     # ------------------------------------------------------------------ #
     # Texture inclusion check + targeted repair loop                       #
@@ -559,6 +638,15 @@ def draft_summary(
             draft_text, banned, scene_location=ledger.location_current,
             skip_categories=["scene_containment"],
         )
+
+    # Persist world-state delta after summary generation
+    world_state = load_world_state("default")
+    next_world_state = dict(world_state)
+    next_world_state["current_scene_id"] = "summary"
+    delta = compute_scene_delta(world_state, next_world_state)
+    if delta:
+        updated_world_state = apply_scene_delta(world_state, delta)
+        save_world_state("default", updated_world_state)
 
     return {
         "draft_text": draft_text,
