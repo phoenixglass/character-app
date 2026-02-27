@@ -39,7 +39,19 @@ def _result_text(result: dict | None) -> str:
     return str(result.get("text") or result.get("draft_text") or result.get("revised_text") or "")
 
 
+def _apply_pending_draft_text_update() -> None:
+    pending = st.session_state.pop("pending_draft_text", None)
+    if pending is not None:
+        st.session_state["draft_text"] = pending
+
+
+def _queue_draft_text_update(text: str) -> None:
+    st.session_state["pending_draft_text"] = text
+    st.rerun()
+
+
 def render() -> None:
+    _apply_pending_draft_text_update()
     scenes = list_scenes()
     if scenes and not st.session_state.get("selected_scene"):
         st.session_state["selected_scene"] = scenes[0].name
@@ -154,20 +166,20 @@ def render() -> None:
             )
             drafted_text = _result_text(result)
             if drafted_text:
-                st.session_state["draft_text"] = drafted_text
                 save_scene_text(scene_path, drafted_text)
                 add_version("Generated Draft", drafted_text)
+                _queue_draft_text_update(drafted_text)
 
     if a2.button("Apply Consequences", use_container_width=True):
         text = st.session_state.get("draft_text", "")
         result = run_action("Apply consequences", lambda: revise_draft(text, workspace_root()), persist_result="revise")
         revised_text = _result_text(result)
         if revised_text:
-            st.session_state["draft_text"] = revised_text
             scene_path = current_scene_path()
             if scene_path:
                 save_scene_text(scene_path, revised_text)
             add_version("Revision", revised_text)
+            _queue_draft_text_update(revised_text)
 
     if a3.button("Commit to Ledger", use_container_width=True):
         add_version("Manual Snapshot", st.session_state.get("draft_text", ""))
@@ -203,7 +215,7 @@ def render() -> None:
         summary_text = _result_text(result)
         if summary_text:
             add_version("Summary/Montage", summary_text)
-            st.session_state["draft_text"] = f"{st.session_state['draft_text']}\n\n---\n{summary_text}"
+            _queue_draft_text_update(f"{st.session_state['draft_text']}\n\n---\n{summary_text}")
     if q2.button("Commit Draft to Scene", use_container_width=True):
         scene_path = current_scene_path()
         if scene_path:
