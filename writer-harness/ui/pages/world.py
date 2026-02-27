@@ -41,12 +41,24 @@ def render() -> None:
         names = [p.name for p in filtered]
         selected = st.selectbox("Entries", names, key="world_selected") if names else ""
 
-        uploader = st.file_uploader("Import entry", type=["yaml", "yml", "md", "txt"], key="world_import_uploader")
+        uploader = st.file_uploader(
+            "Import entry",
+            type=["yaml", "yml", "md", "txt"],
+            key="world_import_uploader",
+        )
         if uploader is not None:
-            target = _library_root(section) / uploader.name
-            target.write_bytes(uploader.getvalue())
-            st.toast("Entry imported", icon="✅")
-            st.rerun()
+            st.caption(f"Selected: {uploader.name}")
+            if st.button("Apply Import", use_container_width=True, key="world_apply_import"):
+                target = _library_root(section) / uploader.name
+                try:
+                    target.write_bytes(uploader.getvalue())
+                    st.toast(f"Imported {uploader.name}", icon="✅")
+                    st.success(f"Import succeeded: {uploader.name}")
+                    st.session_state["world_selected"] = uploader.name
+                    st.rerun()
+                except Exception as exc:  # noqa: BLE001
+                    st.toast(f"Import failed: {uploader.name}", icon="❌")
+                    st.error(f"Import failed for {uploader.name}: {exc}")
 
         if selected:
             selected_path = _library_root(section) / selected
