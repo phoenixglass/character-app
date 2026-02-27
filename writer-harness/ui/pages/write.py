@@ -28,6 +28,17 @@ from ui.layout import (
 from ui.session_state import narrative_value, set_narrative_value, ui_value
 
 
+def _sync_editor_to_narrative() -> None:
+    """on_change callback: mirror the editor widget value into narrative_state.
+
+    Streamlit fires on_change callbacks before the script body re-runs, so by
+    the time any action button handler calls narrative_value("draft_text") it
+    sees the text the user actually typed — not a stale snapshot from the
+    previous render cycle.
+    """
+    set_narrative_value("draft_text", st.session_state.get("draft_text", ""))
+
+
 def _load_selected_scene() -> None:
     path = current_scene_path()
     if path:
@@ -133,7 +144,13 @@ def render() -> None:
             _save_scene_context(location_input, time_input, present_input, goal_input)
             st.toast("Scene context saved to state.yaml", icon="✅")
 
-        st.text_area("Scene draft", key="draft_text", height=520, help="Write or edit your scene here. AI-generated drafts appear here automatically. You can edit freely before saving.")
+        st.text_area(
+            "Scene draft",
+            key="draft_text",
+            height=520,
+            on_change=_sync_editor_to_narrative,
+            help="Write or edit your scene here. AI-generated drafts appear here automatically. You can edit freely before saving.",
+        )
 
         with st.expander("Version snapshots", expanded=True):
             for idx, version in enumerate(reversed(narrative_value("versions", [])[-12:]), 1):
@@ -194,10 +211,10 @@ def render() -> None:
         add_version("Manual Snapshot", narrative_value("draft_text", ""))
         st.toast("Snapshot saved", icon="✅")
 
-    if a4.button("Forecast Tension", use_container_width=True, key="write_action_forecast", help="Scan the current draft for style violations and banned phrases. Results show exactly which lines break your rules."):
+    if a4.button("Lint Draft", use_container_width=True, key="write_action_lint", help="Scan the current draft for style violations and banned phrases. Results show exactly which lines break your rules."):
         text = narrative_value("draft_text", "")
         banned = load_banned_phrases(workspace_root() / "banned_phrases.yaml")
-        violations = run_action("Forecast tension", lambda: lint_style(text, banned), persist_result="lint")
+        violations = run_action("Lint draft", lambda: lint_style(text, banned), persist_result="lint")
         if violations is not None:
             st.session_state["last_result"]["lint"] = [v.model_dump() for v in violations]
             st.info(f"Lint found {len(violations)} issue(s)")
