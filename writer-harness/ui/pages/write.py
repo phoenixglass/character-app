@@ -1,0 +1,190 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import streamlit as st
+
+from harness.critic.models import SimulatorConfig
+from harness.pipelines.draft import draft_scene, draft_summary, load_continuity_ledger
+from harness.pipelines.revise import revise_draft
+from harness.pipelines.simulate import simulate_scene
+from harness.lint.rules import load_banned_phrases
+from harness.lint.style import lint_style
+from harness.scene_texture import generate_scene_texture, infer_site_type, load_location_yaml
+
+from ui.layout import (
+    add_version,
+    build_texture_policy,
+    create_scene,
+    current_scene_path,
+    list_scenes,
+    load_scene_text,
+    run_action,
+    save_scene_text,
+    scene_dir,
+    scene_title,
+    workspace_root,
+)
+
+
+def _load_selected_scene() -> None:
+    path = current_scene_path()
+    if path:
+        st.session_state["draft_text"] = load_scene_text(path)
+
+
+def render() -> None:
+    scenes = list_scenes()
+    if scenes and not st.session_state.get("selected_scene"):
+        st.session_state["selected_scene"] = scenes[0].name
+        _load_selected_scene()
+
+    col_left, col_main, col_right = st.columns([1.2, 2.6, 1.5], gap="medium")
+
+    with col_left:
+        st.subheader("Scene Library")
+        query = st.text_input("Search", key="scene_search")
+        scene_names = [p.name for p in scenes if query.lower() in p.name.lower()]
+        selected = st.selectbox("Scenes", options=scene_names, key="selected_scene") if scene_names else ""
+        if selected and st.button("Load scene", use_container_width=True):
+            _load_selected_scene()
+
+        new_name = st.text_input("New scene name", key="new_scene_name")
+        c1, c2 = st.columns(2)
+        if c1.button("Create", use_container_width=True) and new_name.strip():
+            path = create_scene(new_name)
+            st.session_state["selected_scene"] = path.name
+            st.session_state["draft_text"] = ""
+            st.toast("Scene created", icon="✅")
+            st.rerun()
+        if c2.button("Duplicate", use_container_width=True) and selected:
+            source = scene_dir() / selected
+            dupe = create_scene(f"{Path(selected).stem}_copy")
+            dupe.write_text(source.read_text(encoding="utf-8", errors="replace"), encoding="utf-8")
+            st.toast("Scene duplicated", icon="✅")
+            st.rerun()
+
+        rename = st.text_input("Rename selected", key="rename_scene")
+        if st.button("Rename", use_container_width=True) and selected and rename.strip():
+            target = scene_dir() / selected
+            renamed = scene_dir() / f"{rename.strip().replace(' ', '_')}{target.suffix}"
+            target.rename(renamed)
+            st.session_state["selected_scene"] = renamed.name
+            st.toast("Scene renamed", icon="✅")
+            st.rerun()
+
+        confirm_delete = st.checkbox("Confirm delete", key="confirm_delete")
+        if st.button("Delete", use_container_width=True, type="secondary") and selected and confirm_delete:
+            (scene_dir() / selected).unlink(missing_ok=True)
+            st.session_state["selected_scene"] = ""
+            st.session_state["draft_text"] = ""
+            st.toast("Scene deleted", icon="✅")
+            st.rerun()
+
+    with col_main:
+        st.subheader("Editor")
+        ledger = load_continuity_ledger(workspace_root() / "state.yaml")
+        m1, m2, m3, m4 = st.columns(4)
+        m1.text_input("Location", value=ledger.location_current, disabled=True)
+        m2.text_input("Time", value=ledger.time_of_day, disabled=True)
+        m3.text_input("Present", value=", ".join(ledger.who_present), disabled=True)
+        m4.text_input("Goal", value=ledger.scene_goal, disabled=True)
+        st.text_area("Scene draft", key="draft_text", height=520)
+
+        with st.expander("Version snapshots", expanded=True):
+            for idx, version in enumerate(reversed(st.session_state["versions"][-12:]), 1):
+                st.caption(f"{idx}. {version['timestamp']} — {version['label']}")
+                st.code(version["text"][:800])
+
+    with col_right:
+        st.subheader("Controls + Context")
+        st.checkbox("Enable simulator", key="simulator_enabled")
+        st.checkbox("Enable texture", key="texture_enabled")
+        st.slider("Texture strength", 0, 3, key="texture_strength")
+        st.slider("Texture surprise", 0, 5, key="texture_surprise")
+
+        if st.button("Preview texture", use_container_width=True):
+            location = ledger.location_current
+            site_type = infer_site_type(location)
+            location_yaml = load_location_yaml(workspace_root())
+            texture = generate_scene_texture(
+                scene_id=st.session_state.get("selected_scene", "preview"),
+                room_id=location,
+                time_of_day=ledger.time_of_day,
+                site_type=site_type,
+                location_yaml=location_yaml,
+                policy=build_texture_policy(),
+            )
+            st.write(texture)
+
+        st.markdown("**Constraints in force**")
+        st.markdown(
+            f"<div class='pill-note'>Blacklist active: ✅<br/>Texture profile active: {'✅' if st.session_state.get('texture_enabled') else '❌'}<br/>Phase shift flags: from trajectory state</div>",
+            unsafe_allow_html=True,
+        )
+
+    st.markdown("<div class='sticky-actions'>", unsafe_allow_html=True)
+    a1, a2, a3, a4, a5 = st.columns(5)
+
+    if a1.button("Generate Draft", use_container_width=True, type="primary"):
+        scene_path = current_scene_path()
+        if scene_path:
+            result = run_action(
+                "Generate draft",
+                lambda: draft_scene(scene_path, workspace_root(), texture_policy=build_texture_policy()),
+                persist_result="draft_scene",
+            )
+            if result and result.get("text"):
+                st.session_state["draft_text"] = result["text"]
+                save_scene_text(scene_path, result["text"])
+                add_version("Generated Draft", result["text"])
+
+    if a2.button("Revise", use_container_width=True):
+        text = st.session_state.get("draft_text", "")
+        result = run_action("Revise draft", lambda: revise_draft(text, workspace_root()), persist_result="revise")
+        if result and result.get("text"):
+            st.session_state["draft_text"] = result["text"]
+            scene_path = current_scene_path()
+            if scene_path:
+                save_scene_text(scene_path, result["text"])
+            add_version("Revision", result["text"])
+
+    if a3.button("Save Snapshot", use_container_width=True):
+        add_version("Manual Snapshot", st.session_state.get("draft_text", ""))
+        st.toast("Snapshot saved", icon="✅")
+
+    if a4.button("Lint", use_container_width=True):
+        text = st.session_state.get("draft_text", "")
+        banned = load_banned_phrases(workspace_root() / "banned_phrases.yaml")
+        violations = run_action("Run lint", lambda: lint_style(text, banned), persist_result="lint")
+        if violations is not None:
+            st.session_state["last_result"]["lint"] = [v.model_dump() for v in violations]
+            st.info(f"Lint found {len(violations)} issue(s)")
+
+    if a5.button("Simulate", use_container_width=True):
+        scene_path = current_scene_path()
+        if scene_path:
+            cfg = SimulatorConfig()
+            result = run_action(
+                "Simulate scene",
+                lambda: simulate_scene(scene_path, workspace_root(), simulator_config=cfg, texture_policy=build_texture_policy()),
+                persist_result="simulate",
+            )
+            if result:
+                st.success("Simulation completed")
+
+    st.markdown("</div>", unsafe_allow_html=True)
+
+    st.markdown("#### Quick actions")
+    q1, q2 = st.columns(2)
+    if q1.button("Draft Summary/Montage", use_container_width=True):
+        beats = st.session_state.get("draft_text", "")
+        result = run_action("Generate summary", lambda: draft_summary(beats, workspace_root()), persist_result="summary")
+        if result and result.get("text"):
+            add_version("Summary/Montage", result["text"])
+            st.session_state["draft_text"] = f"{st.session_state['draft_text']}\n\n---\n{result['text']}"
+    if q2.button("Save editor to scene", use_container_width=True):
+        scene_path = current_scene_path()
+        if scene_path:
+            save_scene_text(scene_path, st.session_state.get("draft_text", ""))
+            st.toast("Scene saved", icon="✅")
