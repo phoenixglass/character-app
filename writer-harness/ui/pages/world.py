@@ -50,19 +50,20 @@ def render(default_section: str = "Lore") -> None:
     left, right = st.columns([1.2, 2.2])
 
     with left:
-        search = st.text_input("Search entries", key="world_search")
+        search = st.text_input("Search entries", key="world_search", help="Type part of a filename to filter the entry list below")
         filtered = [p for p in entries if search.lower() in p.name.lower()]
         names = [p.name for p in filtered]
-        selected = st.selectbox("Entries", names, key="world_selected") if names else ""
+        selected = st.selectbox("Entries", names, key="world_selected", help="Choose a lore file to open in the editor on the right") if names else ""
 
         uploader = st.file_uploader(
             "Import entry",
             type=["yaml", "yml", "md", "txt"],
             key="world_import_uploader",
+            help="Upload a YAML, Markdown, or text file to add it to this library section",
         )
         if uploader is not None:
             st.caption(f"Selected: {uploader.name}")
-            if st.button("Apply Import", use_container_width=True, key="world_apply_import"):
+            if st.button("Apply Import", use_container_width=True, key="world_apply_import", help="Save the uploaded file into this library section so it appears in the entry list"):
                 target = _library_root(section) / uploader.name
                 try:
                     updated = _write_if_changed(target, uploader.getvalue())
@@ -77,21 +78,21 @@ def render(default_section: str = "Lore") -> None:
         if selected:
             selected_path = _library_root(section) / selected
             content = selected_path.read_text(encoding="utf-8", errors="replace")
-            st.download_button("Export YAML", content, file_name=f"{selected_path.stem}.yaml", use_container_width=True, key="world_export_yaml")
-            st.download_button("Export MD", content, file_name=f"{selected_path.stem}.md", use_container_width=True, key="world_export_md")
+            st.download_button("Export YAML", content, file_name=f"{selected_path.stem}.yaml", use_container_width=True, key="world_export_yaml", help="Download the selected entry as a .yaml file to your computer")
+            st.download_button("Export MD", content, file_name=f"{selected_path.stem}.md", use_container_width=True, key="world_export_md", help="Download the selected entry as a .md Markdown file to your computer")
 
     with right:
         st.subheader(f"{section} Editor")
         if selected:
             selected_path = _library_root(section) / selected
-            body = st.text_area("Entry content", value=selected_path.read_text(encoding="utf-8", errors="replace"), height=520)
+            body = st.text_area("Entry content", value=selected_path.read_text(encoding="utf-8", errors="replace"), height=520, help="Edit the content of the selected entry here. Click Save when you're done to write changes to disk.")
             c1, c2, c3 = st.columns(3)
-            if c1.button("Save", use_container_width=True, type="primary", key="world_save"):
+            if c1.button("Save", use_container_width=True, type="primary", key="world_save", help="Write your edits to the entry file on disk"):
                 _write_if_changed(selected_path, body)
                 st.toast("Entry saved", icon="✅")
-            if c2.button("Cancel", use_container_width=True, key="world_cancel"):
+            if c2.button("Cancel", use_container_width=True, key="world_cancel", help="Discard any unsaved edits and reload the entry from disk"):
                 st.rerun()
-            if section == "Locations" and c3.button("Apply Controlled Captivity profile", use_container_width=True, key="world_apply_profile"):
+            if section == "Locations" and c3.button("Apply Controlled Captivity profile", use_container_width=True, key="world_apply_profile", help="Append the Controlled Captivity texture profile block to this location entry. Sets security posture and protocol strictness for AI generation."):
                 _write_if_changed(selected_path, f"{body}\n\n{CONTROLLED_CAPTIVITY_PROFILE}\n")
                 st.toast("Controlled Captivity profile appended", icon="✅")
         else:
