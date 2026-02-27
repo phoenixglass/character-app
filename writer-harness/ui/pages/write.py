@@ -40,6 +40,21 @@ SCENE_SETUP_HINT_KEYS = {
     "constraints",
 }
 
+DEFAULT_LOCATION_OPTIONS = ["Valdai Residence", "Kremlin", "Moscow Apartment", "Unknown"]
+TIME_OF_DAY_OPTIONS = [
+    "Early morning",
+    "Morning",
+    "Late morning",
+    "Early afternoon",
+    "Afternoon",
+    "Late afternoon",
+    "Evening",
+    "Late evening",
+    "Night",
+    "Late night",
+    "Dawn",
+]
+
 
 def _sync_editor_to_narrative() -> None:
     set_narrative_value("draft_text", st.session_state.get("draft_text", ""))
@@ -122,6 +137,59 @@ def _ingest_non_prose(payload: str, kind: str) -> None:
         set_narrative_value("context_cards", {"Current Context": note[:1200]})
 
 
+def _load_locations_from_world() -> list[str]:
+    locations_path = workspace_root() / "world" / "locations.yaml"
+    if not locations_path.exists():
+        return []
+    try:
+        parsed = yaml.safe_load(locations_path.read_text(encoding="utf-8", errors="replace"))
+    except yaml.YAMLError:
+        return []
+
+    def _extract(payload) -> list[str]:
+        values: list[str] = []
+        if isinstance(payload, str):
+            cleaned = payload.strip()
+            if cleaned:
+                values.append(cleaned)
+        elif isinstance(payload, list):
+            for item in payload:
+                values.extend(_extract(item))
+        elif isinstance(payload, dict):
+            for key in ("name", "location", "title"):
+                value = payload.get(key)
+                if isinstance(value, str) and value.strip():
+                    values.append(value.strip())
+            for value in payload.values():
+                values.extend(_extract(value))
+        return values
+
+    deduped: list[str] = []
+    for location in _extract(parsed):
+        if location not in deduped:
+            deduped.append(location)
+    return deduped
+
+
+def _locations_from_existing_scenes() -> list[str]:
+    locations: list[str] = []
+    for path in list_scenes():
+        setup = load_scene_setup(path)
+        if not setup:
+            setup = _as_setup_dict(load_scene_text(path)) or {}
+        location = str(setup.get("location_current", "")).strip() if isinstance(setup, dict) else ""
+        if location and location not in locations:
+            locations.append(location)
+    return locations
+
+
+def _location_options() -> list[str]:
+    options = _load_locations_from_world() or _locations_from_existing_scenes() or DEFAULT_LOCATION_OPTIONS
+    if "Custom" not in options:
+        options = [*options, "Custom"]
+    return options
+
+
 def _load_selected_scene() -> None:
     path = current_scene_path()
     if not path:
@@ -140,10 +208,11 @@ def _load_selected_scene() -> None:
     if kind == "prose":
         set_narrative_value("draft_text", loaded_text)
         set_narrative_value("context_cards", _normalize_setup(narrative_value("scene_setup", {})))
+        set_narrative_value("load_scene_feedback", {"setup": True, "context": True, "prose": True})
         return
 
     _ingest_non_prose(loaded_text, kind)
-    st.info("No prose draft yet. Setup/context was loaded without changing your draft.")
+    set_narrative_value("load_scene_feedback", {"setup": True, "context": True, "prose": False})
 
 
 def _result_text(result: dict | None) -> str:
@@ -189,6 +258,17 @@ def _render_context_card(label: str, value: str) -> None:
 
 def render() -> None:
     _apply_pending_draft_text_update()
+    with st.expander("How to use the Writing Surface"):
+        st.markdown(
+            """
+1. Select a scene on the left.
+2. Click Load Scene.
+3. Edit or write prose in the center.
+4. Adjust controls on the right.
+5. Use Draft Scene to generate.
+"""
+        )
+
     scenes = list_scenes()
     if scenes and not narrative_value("selected_scene"):
         set_narrative_value("selected_scene", scenes[0].name)
@@ -208,12 +288,35 @@ def render() -> None:
             selected = st.selectbox("Scenes", options=scene_names, index=scene_names.index(current_selection), key="write_scene_selector")
             set_narrative_value("selected_scene", selected)
 
-        if selected and st.button("Load scene", use_container_width=True, key="write_load_scene"):
+        if selected and st.button(
+            "Load scene",
+            use_container_width=True,
+            key="write_load_scene",
+            help="Load this scene's setup and prose into the editor.",
+        ):
             _load_selected_scene()
+
+        load_feedback = narrative_value("load_scene_feedback", {})
+        if isinstance(load_feedback, dict) and load_feedback:
+            st.success("Scene loaded")
+            st.caption("Loaded components:")
+            st.caption(f"- Setup {'✓' if load_feedback.get('setup') else '✗'}")
+            st.caption(f"- Context {'✓' if load_feedback.get('context') else '✗'}")
+            prose_status = "✓ (inserted into Draft editor)" if load_feedback.get("prose") else "✗ (none found)"
+            st.caption(f"- Prose {prose_status}")
+            if not load_feedback.get("prose"):
+                st.info(
+                    "This scene doesn’t have prose yet. You can start writing here or click Draft Scene to generate one."
+                )
 
         new_name = st.text_input("New scene name", key="write_new_scene_name")
         c1, c2 = st.columns(2)
-        if c1.button("Create", use_container_width=True, key="write_create_scene") and new_name.strip():
+        if c1.button(
+            "Create",
+            use_container_width=True,
+            key="write_create_scene",
+            help="Create a new empty scene using the provided name.",
+        ) and new_name.strip():
             path = create_scene(new_name)
             set_narrative_value("selected_scene", path.name)
             set_narrative_value("draft_text", "")
@@ -221,7 +324,12 @@ def render() -> None:
             _set_scene_setup(_default_setup_from_ledger())
             st.toast("Scene created", icon="✅")
             st.rerun()
-        if c2.button("Duplicate", use_container_width=True, key="write_duplicate_scene") and selected:
+        if c2.button(
+            "Duplicate",
+            use_container_width=True,
+            key="write_duplicate_scene",
+            help="Create a copy of the selected scene and its setup.",
+        ) and selected:
             source = scene_dir() / selected
             dupe = create_scene(f"{Path(selected).stem}_copy")
             save_scene_text(dupe, source.read_text(encoding="utf-8", errors="replace"))
@@ -260,10 +368,50 @@ def render() -> None:
 
         setup = _normalize_setup(narrative_value("scene_setup", {}) or _default_setup_from_ledger())
         r1, r2, r3, r4 = st.columns(4)
-        setup["location_current"] = r1.text_input("Location", value=str(setup.get("location_current", "")), key="write_location")
-        setup["time_of_day"] = r2.text_input("Time", value=str(setup.get("time_of_day", "")), key="write_time")
-        setup["who_present"] = [name.strip() for name in r3.text_input("Present", value=", ".join(setup.get("who_present", [])), key="write_present").split(",") if name.strip()]
-        setup["scene_goal"] = r4.text_input("Goal", value=str(setup.get("scene_goal", "")), key="write_goal")
+        location_options = _location_options()
+        current_location = str(setup.get("location_current", "")).strip()
+        location_choice = current_location if current_location in location_options else "Custom"
+        if location_choice not in location_options:
+            location_choice = location_options[0]
+        selected_location = r1.selectbox(
+            "Location",
+            options=location_options,
+            index=location_options.index(location_choice),
+            key="write_location_select",
+            help="Where the scene happens",
+        )
+        custom_location = r1.text_input("Custom location", value=current_location if location_choice == "Custom" else "", key="write_location_custom")
+        setup["location_current"] = selected_location if selected_location != "Custom" else custom_location.strip()
+
+        current_time = str(setup.get("time_of_day", "")).strip()
+        time_options = [*TIME_OF_DAY_OPTIONS, "Custom"]
+        time_choice = current_time if current_time in time_options else "Custom"
+        selected_time = r2.selectbox(
+            "Time",
+            options=time_options,
+            index=time_options.index(time_choice),
+            key="write_time_select",
+            help="Time of day",
+        )
+        custom_time = r2.text_input("Custom time", value=current_time if time_choice == "Custom" else "", key="write_time_custom")
+        setup["time_of_day"] = selected_time if selected_time != "Custom" else custom_time.strip()
+
+        setup["who_present"] = [
+            name.strip()
+            for name in r3.text_input(
+                "Present",
+                value=", ".join(setup.get("who_present", [])),
+                key="write_present",
+                help="Characters in the scene",
+            ).split(",")
+            if name.strip()
+        ]
+        setup["scene_goal"] = r4.text_input(
+            "Goal",
+            value=str(setup.get("scene_goal", "")),
+            key="write_goal",
+            help="What the scene needs to accomplish",
+        )
         _set_scene_setup(setup)
 
         st.text_area(
@@ -307,9 +455,9 @@ def render() -> None:
 
     with col_right:
         st.subheader("Writing Controls", help="Writing actions and tools.")
-        st.checkbox("Writing Simulator", key="qs_enabled")
-        st.selectbox("Mode", ["FAST", "STANDARD", "HARDCORE"], key="qs_mode")
-        st.checkbox("Atmosphere", key="texture_enabled")
+        st.checkbox("Writing Simulator", key="qs_enabled", help="Toggle simulator planning and judging before final output.")
+        st.selectbox("Mode", ["FAST", "STANDARD", "HARDCORE"], key="qs_mode", help="Choose generation intensity and strictness level.")
+        st.checkbox("Atmosphere", key="texture_enabled", help="Add environmental detail suggestions to generated prose.")
         st.slider("Detail level", 0, 3, key="texture_strength")
         st.slider("Randomness", 0, 5, key="texture_surprise")
 
@@ -353,7 +501,13 @@ def render() -> None:
 
     a1, a2, a3, a4, a5 = st.columns(5)
 
-    if a1.button("Draft (Gold)", use_container_width=True, type="primary", key="write_action_gold"):
+    if a1.button(
+        "Draft Scene",
+        use_container_width=True,
+        type="primary",
+        key="write_action_gold",
+        help="Generate a full draft for the selected scene using current setup and controls.",
+    ):
         scene_path = current_scene_path()
         if scene_path:
             mode = str(narrative_value("qs_mode", "STANDARD") or "STANDARD")
@@ -374,7 +528,12 @@ def render() -> None:
                     add_version("Gold Draft", drafted_text)
                     _queue_draft_text_update(drafted_text)
 
-    if a2.button("Apply Consequences", use_container_width=True, key="write_action_revise"):
+    if a2.button(
+        "Apply Consequences",
+        use_container_width=True,
+        key="write_action_revise",
+        help="Revise the draft to reflect continuity and consequence updates.",
+    ):
         text = narrative_value("draft_text", "")
         result = run_action("Apply consequences", lambda: revise_draft(text, workspace_root()), persist_result="revise")
         revised_text = _result_text(result)
