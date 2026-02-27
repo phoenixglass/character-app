@@ -124,7 +124,7 @@ def render() -> None:
         if st.button("Inject Texture", use_container_width=True):
             location = ledger.location_current
             site_type = infer_site_type(location)
-            location_yaml = load_location_yaml(workspace_root())
+            location_yaml = load_location_yaml(location, workspace_root())
             texture = generate_scene_texture(
                 scene_id=st.session_state.get("selected_scene", "preview"),
                 room_id=location,
