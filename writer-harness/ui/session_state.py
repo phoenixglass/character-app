@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import streamlit as st
+from streamlit.errors import StreamlitAPIException
 
 
 UI_DEFAULTS: dict[str, Any] = {
@@ -116,7 +117,14 @@ def sync_legacy_aliases() -> None:
 
     for key, (bucket_name, bucket_key) in LEGACY_KEY_TO_BUCKET.items():
         source = ui_state if bucket_name == "ui_state" else narrative_state
-        st.session_state[key] = source.get(bucket_key)
+        try:
+            st.session_state[key] = source.get(bucket_key)
+        except StreamlitAPIException:
+            # Some legacy aliases (for example, `draft_text`) are now bound to widgets.
+            # Once Streamlit has instantiated the widget in this run, reassigning that key
+            # raises and can crash the app. Keep the nested bucket as source of truth and
+            # skip stale top-level alias updates for locked widget keys.
+            continue
 
 
 def ui_value(key: str, default: Any = None) -> Any:
