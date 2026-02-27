@@ -1,0 +1,24 @@
+profiles:
+  controlled_captivity:
+    description: "Controlled Captivity texture profile for secured interior scenes."
+    required:
+      - "security hardware presence is practical, quiet, and functioning"
+      - "lighting is consistent and deliberately maintained"
+      - "movement channels are controlled and purposeful"
+    forbidden:
+      - "squeaky cart"
+      - "mismatched bulbs"
+      - "moths circling fixtures"
+      - "dusty neglect cues that contradict active facility management"
+    sensory_guidance:
+      sound: "HVAC hum, soft footwear friction, clipped speech"
+      visual: "clean seams, straight sightlines, controlled reflections"
+      touch: "cool surfaces, measured pressure from objects/restraints"
+  residence_suite:
+    description: "Private residence suite with high-control housekeeping standards."
+    required:
+      - "objects aligned with intentional order"
+      - "no accidental clutter signals"
+    forbidden:
+      - "flickering lamps"
+      - "broken fixtures left in place"
