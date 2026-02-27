@@ -34,6 +34,10 @@ NARRATIVE_DEFAULTS: dict[str, Any] = {
     "last_pipeline_call": None,
     "last_error": "",
     "last_traceback": "",
+    "scene_setup": {},
+    "scene_setup_yaml": "",
+    "loaded_context_note": "",
+    "loaded_scene_kind": "prose",
 }
 
 
@@ -47,6 +51,10 @@ LEGACY_KEY_TO_BUCKET = {
     "last_pipeline_call": ("narrative_state", "last_pipeline_call"),
     "last_error": ("narrative_state", "last_error"),
     "last_traceback": ("narrative_state", "last_traceback"),
+    "scene_setup": ("narrative_state", "scene_setup"),
+    "scene_setup_yaml": ("narrative_state", "scene_setup_yaml"),
+    "loaded_context_note": ("narrative_state", "loaded_context_note"),
+    "loaded_scene_kind": ("narrative_state", "loaded_scene_kind"),
     "texture_enabled": ("ui_state", "texture_enabled"),
     "texture_strength": ("ui_state", "texture_strength"),
     "texture_surprise": ("ui_state", "texture_surprise"),
