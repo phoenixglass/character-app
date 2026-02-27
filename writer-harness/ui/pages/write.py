@@ -33,6 +33,12 @@ def _load_selected_scene() -> None:
         st.session_state["draft_text"] = load_scene_text(path)
 
 
+def _result_text(result: dict | None) -> str:
+    if not isinstance(result, dict):
+        return ""
+    return str(result.get("text") or result.get("draft_text") or result.get("revised_text") or "")
+
+
 def render() -> None:
     scenes = list_scenes()
     if scenes and not st.session_state.get("selected_scene"):
@@ -146,20 +152,22 @@ def render() -> None:
                 lambda: draft_scene(scene_path, workspace_root(), texture_policy=build_texture_policy()),
                 persist_result="draft_scene",
             )
-            if result and result.get("text"):
-                st.session_state["draft_text"] = result["text"]
-                save_scene_text(scene_path, result["text"])
-                add_version("Generated Draft", result["text"])
+            drafted_text = _result_text(result)
+            if drafted_text:
+                st.session_state["draft_text"] = drafted_text
+                save_scene_text(scene_path, drafted_text)
+                add_version("Generated Draft", drafted_text)
 
     if a2.button("Apply Consequences", use_container_width=True):
         text = st.session_state.get("draft_text", "")
         result = run_action("Apply consequences", lambda: revise_draft(text, workspace_root()), persist_result="revise")
-        if result and result.get("text"):
-            st.session_state["draft_text"] = result["text"]
+        revised_text = _result_text(result)
+        if revised_text:
+            st.session_state["draft_text"] = revised_text
             scene_path = current_scene_path()
             if scene_path:
-                save_scene_text(scene_path, result["text"])
-            add_version("Revision", result["text"])
+                save_scene_text(scene_path, revised_text)
+            add_version("Revision", revised_text)
 
     if a3.button("Commit to Ledger", use_container_width=True):
         add_version("Manual Snapshot", st.session_state.get("draft_text", ""))
@@ -192,9 +200,10 @@ def render() -> None:
     if q1.button("Draft Scene Brief", use_container_width=True):
         beats = st.session_state.get("draft_text", "")
         result = run_action("Generate summary", lambda: draft_summary(beats, workspace_root()), persist_result="summary")
-        if result and result.get("text"):
-            add_version("Summary/Montage", result["text"])
-            st.session_state["draft_text"] = f"{st.session_state['draft_text']}\n\n---\n{result['text']}"
+        summary_text = _result_text(result)
+        if summary_text:
+            add_version("Summary/Montage", summary_text)
+            st.session_state["draft_text"] = f"{st.session_state['draft_text']}\n\n---\n{summary_text}"
     if q2.button("Commit Draft to Scene", use_container_width=True):
         scene_path = current_scene_path()
         if scene_path:
