@@ -533,6 +533,35 @@ _CONTROLLED_REPLACEMENTS: Dict[str, List[str]] = {
 }
 
 
+_ENTROPY_LEVEL_PATTERNS: Dict[str, List[re.Pattern[str]]] = {
+    "high": [
+        # maintenance / failure / randomness
+        re.compile(r"\bflicker\w*\b", re.IGNORECASE),
+        re.compile(r"\bbuzz\w*\b", re.IGNORECASE),
+        re.compile(r"\bbroken\b", re.IGNORECASE),
+        re.compile(r"\bwobbl\w*\b", re.IGNORECASE),
+        re.compile(r"\bwater stain\b", re.IGNORECASE),
+        re.compile(r"\bhandwritten label\b", re.IGNORECASE),
+        re.compile(r"\bclutter\b", re.IGNORECASE),
+        re.compile(r"\bcoffee\b", re.IGNORECASE),
+        re.compile(r"\bcart\b", re.IGNORECASE),
+        re.compile(r"\bhousekeep\w*\b", re.IGNORECASE),
+        re.compile(r"\bstaff\b", re.IGNORECASE),
+        re.compile(r"\bmakeshift\b", re.IGNORECASE),
+        re.compile(r"\bunsecured cable\w*\b", re.IGNORECASE),
+        re.compile(r"\bmoth\b", re.IGNORECASE),
+        re.compile(r"\bfly\b", re.IGNORECASE),
+    ],
+    "medium": [
+        re.compile(r"\bring\-stain\b", re.IGNORECASE),
+        re.compile(r"\bcurling back\b", re.IGNORECASE),
+        re.compile(r"\bpainted over\b", re.IGNORECASE),
+        re.compile(r"\boff\-center\b", re.IGNORECASE),
+        re.compile(r"\bworn\b", re.IGNORECASE),
+    ],
+}
+
+
 # ---------------------------------------------------------------------------
 # TextureMemory — thin persistence layer
 # ---------------------------------------------------------------------------
@@ -826,7 +855,22 @@ def _profile_is_low_entropy(profile: Dict[str, float]) -> bool:
     )
 
 
+def _classify_detail_entropy(text: str) -> str:
+    """Classify a generated detail as low / medium / high entropy."""
+    if any(p.search(text) for p in _ENTROPY_LEVEL_PATTERNS["high"]):
+        return "high"
+    if any(p.search(text) for p in _ENTROPY_LEVEL_PATTERNS["medium"]):
+        return "medium"
+    return "low"
+
+
 def _violates_entropy_constraints(text: str, category: str, profile: Dict[str, float]) -> bool:
+    detail_entropy = _classify_detail_entropy(text)
+
+    # Design rule: if unpredictability is low, reject high-entropy details.
+    if profile["unpredictability"] < 0.2 and detail_entropy == "high":
+        return True
+
     if not _profile_is_low_entropy(profile):
         return False
 
@@ -848,7 +892,7 @@ def _violates_entropy_constraints(text: str, category: str, profile: Dict[str, f
         "ambient_sounds": {"uncontrolled_noise", "random_staff_movement"},
         "minor_objects": {"stray_objects", "maintenance_failures"},
         "lighting_quirks": {"mismatched_lighting", "broken_fixtures"},
-        "smells": {"maintenance_failures"},
+        "smells": {"maintenance_failures", "uncontrolled_noise"},
         "micro_events": {"random_staff_movement", "uncontrolled_noise", "broken_fixtures"},
         "irrelevant_details": {"broken_fixtures", "stray_objects", "maintenance_failures", "mismatched_lighting"},
     }
@@ -1104,14 +1148,17 @@ def infer_site_type(room_id: str) -> str:
     lower = room_id.lower()
     # High-authority, near-zero entropy spaces under direct personal control.
     if any(k in lower for k in (
-        "inner_office", "private_study", "private_office", "protocol_room",
-        "sealed_conference", "state_office", "senate_palace",
+        "inner_office", "inner office", "private_study", "private study",
+        "private_office", "private office", "protocol_room", "protocol room",
+        "sealed_conference", "sealed conference", "state_office", "state office",
+        "senate_palace", "senate palace",
     )):
         return "putin_controlled_space"
     # Comfortable spaces where autonomy is structurally limited.
     if any(k in lower for k in (
-        "guest_suite_monitored", "assigned_suite", "holding_suite",
-        "monitored_suite", "comfort_suite", "protocol_suite",
+        "guest_suite_monitored", "guest suite monitored", "assigned_suite", "assigned suite",
+        "holding_suite", "holding suite", "monitored_suite", "monitored suite",
+        "comfort_suite", "comfort suite", "protocol_suite", "protocol suite",
     )):
         return "controlled_captivity"
     if any(k in lower for k in ("beach", "coast", "dacha", "sochi", "bocharo", "sea", "resort")):
