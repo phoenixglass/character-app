@@ -10,6 +10,7 @@ import streamlit as st
 from harness import config as harness_config
 from harness.cli import create_workspace
 from ui.router import render_app
+from ui.session_state import init_session_state, set_ui_value, ui_value
 
 _DEFAULT_WORKSPACE = Path(__file__).resolve().parent / "workspace"
 WORKSPACE_ROOT = Path(os.environ.get("WORKSPACE_ROOT", str(_DEFAULT_WORKSPACE)))
@@ -46,7 +47,7 @@ def _provider_has_key(provider: str, openai_key: str, anthropic_key: str) -> boo
 
 
 def _render_login_gate() -> bool:
-    if st.session_state.get("authenticated", False):
+    if ui_value("authenticated", False):
         return True
 
     provider_default = os.environ.get("PROVIDER", harness_config.settings.provider).lower()
@@ -55,13 +56,13 @@ def _render_login_gate() -> bool:
     st.title("Login")
     st.caption("Set your LLM provider and API key to use the workspace.")
 
-    provider = st.selectbox("Provider", ["openai", "anthropic"], index=provider_index)
-    openai_key = st.text_input("OPENAI_API_KEY", value=os.environ.get("OPENAI_API_KEY", ""), type="password")
-    anthropic_key = st.text_input("ANTHROPIC_API_KEY", value=os.environ.get("ANTHROPIC_API_KEY", ""), type="password")
+    provider = st.selectbox("Provider", ["openai", "anthropic"], index=provider_index, key="login_provider")
+    openai_key = st.text_input("OPENAI_API_KEY", value=os.environ.get("OPENAI_API_KEY", ""), type="password", key="login_openai_key")
+    anthropic_key = st.text_input("ANTHROPIC_API_KEY", value=os.environ.get("ANTHROPIC_API_KEY", ""), type="password", key="login_anthropic_key")
 
     c1, c2 = st.columns(2)
-    do_login = c1.button("Login", use_container_width=True)
-    do_login_save = c2.button("Login & Save", use_container_width=True)
+    do_login = c1.button("Login", use_container_width=True, key="login_submit")
+    do_login_save = c2.button("Login & Save", use_container_width=True, key="login_submit_save")
 
     if do_login or do_login_save:
         if not _provider_has_key(provider, openai_key, anthropic_key):
@@ -87,7 +88,7 @@ def _render_login_gate() -> bool:
                 },
             )
 
-        st.session_state["authenticated"] = True
+        set_ui_value("authenticated", True)
         st.rerun()
 
     st.stop()
@@ -108,6 +109,7 @@ if not all(path.exists() for path in required):
     create_workspace(WORKSPACE_ROOT)
 
 st.session_state["workspace_root"] = str(WORKSPACE_ROOT)
+init_session_state()
 
 _render_login_gate()
 render_app()

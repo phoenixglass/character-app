@@ -29,6 +29,19 @@ def _list_entries(section: str) -> list[Path]:
     return sorted([p for p in base.glob("*") if p.is_file()], key=lambda p: p.name.lower())
 
 
+def _write_if_changed(path: Path, content: str | bytes) -> bool:
+    if isinstance(content, bytes):
+        if path.exists() and path.read_bytes() == content:
+            return False
+        path.write_bytes(content)
+        return True
+
+    if path.exists() and path.read_text(encoding="utf-8", errors="replace") == content:
+        return False
+    path.write_text(content, encoding="utf-8")
+    return True
+
+
 def render(default_section: str = "Lore") -> None:
     selected_section = segmented("WORLD library", ["Lore", "Characters", "Locations"], "world_section")
     section = selected_section or default_section
@@ -52,9 +65,9 @@ def render(default_section: str = "Lore") -> None:
             if st.button("Apply Import", use_container_width=True, key="world_apply_import"):
                 target = _library_root(section) / uploader.name
                 try:
-                    target.write_bytes(uploader.getvalue())
+                    updated = _write_if_changed(target, uploader.getvalue())
                     st.toast(f"Imported {uploader.name}", icon="✅")
-                    st.success(f"Import succeeded: {uploader.name}")
+                    st.success(f"Import {'updated' if updated else 'already up-to-date'}: {uploader.name}")
                     st.session_state["world_selected"] = uploader.name
                     st.rerun()
                 except Exception as exc:  # noqa: BLE001
@@ -64,8 +77,8 @@ def render(default_section: str = "Lore") -> None:
         if selected:
             selected_path = _library_root(section) / selected
             content = selected_path.read_text(encoding="utf-8", errors="replace")
-            st.download_button("Export YAML", content, file_name=f"{selected_path.stem}.yaml", use_container_width=True)
-            st.download_button("Export MD", content, file_name=f"{selected_path.stem}.md", use_container_width=True)
+            st.download_button("Export YAML", content, file_name=f"{selected_path.stem}.yaml", use_container_width=True, key="world_export_yaml")
+            st.download_button("Export MD", content, file_name=f"{selected_path.stem}.md", use_container_width=True, key="world_export_md")
 
     with right:
         st.subheader(f"{section} Editor")
@@ -73,13 +86,13 @@ def render(default_section: str = "Lore") -> None:
             selected_path = _library_root(section) / selected
             body = st.text_area("Entry content", value=selected_path.read_text(encoding="utf-8", errors="replace"), height=520)
             c1, c2, c3 = st.columns(3)
-            if c1.button("Save", use_container_width=True, type="primary"):
-                selected_path.write_text(body, encoding="utf-8")
+            if c1.button("Save", use_container_width=True, type="primary", key="world_save"):
+                _write_if_changed(selected_path, body)
                 st.toast("Entry saved", icon="✅")
-            if c2.button("Cancel", use_container_width=True):
+            if c2.button("Cancel", use_container_width=True, key="world_cancel"):
                 st.rerun()
-            if section == "Locations" and c3.button("Apply Controlled Captivity profile", use_container_width=True):
-                selected_path.write_text(f"{body}\n\n{CONTROLLED_CAPTIVITY_PROFILE}\n", encoding="utf-8")
+            if section == "Locations" and c3.button("Apply Controlled Captivity profile", use_container_width=True, key="world_apply_profile"):
+                _write_if_changed(selected_path, f"{body}\n\n{CONTROLLED_CAPTIVITY_PROFILE}\n")
                 st.toast("Controlled Captivity profile appended", icon="✅")
         else:
             st.info("Select or import an entry to edit.")

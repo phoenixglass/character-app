@@ -8,7 +8,11 @@ from ui.layout import workspace_root
 
 def render() -> None:
     st.subheader("Story State Dashboard")
-    traj = load_trajectory_state(workspace_root())
+    try:
+        traj = load_trajectory_state(workspace_root())
+    except Exception as exc:  # noqa: BLE001
+        st.error(f"Unable to load trajectory state: {exc}")
+        return
 
     c1, c2, c3 = st.columns(3)
     c1.metric("Regime", traj.meta_phase.regime)

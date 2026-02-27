@@ -9,6 +9,7 @@ import streamlit as st
 import yaml
 
 from harness.models import TexturePolicy
+from ui.session_state import init_session_state, set_narrative_value, sync_legacy_aliases
 
 
 def workspace_root() -> Path:
@@ -16,23 +17,7 @@ def workspace_root() -> Path:
 
 
 def ensure_session_state() -> None:
-    default_workspace = Path(__file__).resolve().parents[1] / "workspace"
-    fallback_workspace = Path("workspace").resolve()
-    st.session_state.setdefault(
-        "workspace_root",
-        str(default_workspace if default_workspace.exists() else fallback_workspace),
-    )
-    st.session_state.setdefault("page", "WRITE")
-    st.session_state.setdefault("selected_scene", "")
-    st.session_state.setdefault("draft_text", "")
-    st.session_state.setdefault("versions", [])
-    st.session_state.setdefault("last_result", {})
-    st.session_state.setdefault("last_error", "")
-    st.session_state.setdefault("last_traceback", "")
-    st.session_state.setdefault("texture_enabled", True)
-    st.session_state.setdefault("texture_strength", 2)
-    st.session_state.setdefault("texture_surprise", 2)
-    st.session_state.setdefault("simulator_enabled", True)
+    init_session_state()
 
 
 def scene_dir() -> Path:
@@ -52,6 +37,8 @@ def load_scene_text(path: Path) -> str:
 
 
 def save_scene_text(path: Path, text: str) -> None:
+    if path.exists() and path.read_text(encoding="utf-8", errors="replace") == text:
+        return
     path.write_text(text, encoding="utf-8")
 
 
@@ -87,18 +74,20 @@ def build_texture_policy() -> TexturePolicy:
 
 
 def run_action(label: str, fn: Callable[[], dict | str | None], *, persist_result: str = ""):
+    set_narrative_value("last_pipeline_call", label)
     try:
         with st.spinner(label):
             result = fn()
         st.toast(f"{label} complete", icon="✅")
         if persist_result:
             st.session_state["last_result"][persist_result] = result
-        st.session_state["last_error"] = ""
-        st.session_state["last_traceback"] = ""
+        set_narrative_value("last_error", "")
+        set_narrative_value("last_traceback", "")
+        sync_legacy_aliases()
         return result
     except Exception as exc:  # noqa: BLE001
-        st.session_state["last_error"] = str(exc)
-        st.session_state["last_traceback"] = traceback.format_exc()
+        set_narrative_value("last_error", str(exc))
+        set_narrative_value("last_traceback", traceback.format_exc())
         st.toast(f"{label} failed", icon="❌")
         st.error(f"{label} failed: {exc}")
         return None
