@@ -29,8 +29,9 @@ def _list_entries(section: str) -> list[Path]:
     return sorted([p for p in base.glob("*") if p.is_file()], key=lambda p: p.name.lower())
 
 
-def render() -> None:
-    section = segmented("WORLD library", ["Lore", "Characters", "Locations"], "world_section") or "Lore"
+def render(default_section: str = "Lore") -> None:
+    selected_section = segmented("WORLD library", ["Lore", "Characters", "Locations"], "world_section")
+    section = selected_section or default_section
     entries = _list_entries(section)
 
     left, right = st.columns([1.2, 2.2])

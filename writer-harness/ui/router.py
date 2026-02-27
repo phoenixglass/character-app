@@ -17,11 +17,11 @@ LEGACY_PAGE_MAP = {
 
 PAGE_HANDLERS = {
     "Draft": write.render,
-    "World": world.render,
-    "Characters": world.render,
+    "World": lambda: world.render("Lore"),
+    "Characters": lambda: world.render("Characters"),
     "Trajectory": state.render,
-    "Texture": tools.render,
-    "Simulator": tools.render,
+    "Texture": lambda: tools.render("texture"),
+    "Simulator": lambda: tools.render("simulator"),
     "Output": export.render,
 }
 
