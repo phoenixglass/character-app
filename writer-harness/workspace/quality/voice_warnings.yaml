@@ -1,0 +1,13 @@
+voice_warnings:
+  - id: warn_001
+    pattern: "their eyes locked"
+    tags: [cliche, romance_autopilot]
+    fix: "Replace with a specific observable action."
+  - id: warn_002
+    pattern: "time stood still"
+    tags: [cliche, melodrama]
+    fix: "Anchor the beat in concrete physical timing instead of abstraction."
+  - id: warn_003
+    pattern: "electric touch"
+    tags: [romance_autopilot]
+    fix: "Use procedural detail and body mechanics, not charged metaphor."

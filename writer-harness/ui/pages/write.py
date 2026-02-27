@@ -11,6 +11,7 @@ from harness.lint.style import lint_style
 from harness.pipelines.draft import draft_scene, draft_summary, load_continuity_ledger
 from harness.pipelines.revise import revise_draft
 from harness.pipelines.simulate import simulate_scene
+from harness.pipelines.quality import produce_gold
 from harness.scene_texture import generate_scene_texture, infer_site_type, load_location_yaml
 from ui.layout import (
     add_version,
@@ -106,6 +107,7 @@ def _set_scene_setup(scene_setup: dict) -> None:
     normalized = _normalize_setup(scene_setup)
     set_narrative_value("scene_setup", normalized)
     set_narrative_value("scene_setup_yaml", _setup_yaml_from_dict(normalized))
+    set_narrative_value("context_cards", normalized)
 
 
 def _ingest_non_prose(payload: str, kind: str) -> None:
@@ -113,8 +115,11 @@ def _ingest_non_prose(payload: str, kind: str) -> None:
         setup = _as_setup_dict(payload)
         if setup:
             _set_scene_setup(setup)
+            set_narrative_value("context_cards", setup)
     elif kind == "context":
-        set_narrative_value("loaded_context_note", payload.strip())
+        note = payload.strip()
+        set_narrative_value("loaded_context_note", note)
+        set_narrative_value("context_cards", {"Current Context": note[:1200]})
 
 
 def _load_selected_scene() -> None:
@@ -134,6 +139,7 @@ def _load_selected_scene() -> None:
 
     if kind == "prose":
         set_narrative_value("draft_text", loaded_text)
+        set_narrative_value("context_cards", _normalize_setup(narrative_value("scene_setup", {})))
         return
 
     _ingest_non_prose(loaded_text, kind)
@@ -274,7 +280,7 @@ def render() -> None:
             if st.button("Apply setup edits", key="write_apply_setup_yaml"):
                 parsed = _as_setup_dict(narrative_value("scene_setup_yaml", ""))
                 if parsed is None:
-                    st.warning("Could not parse setup. Please use scene setup keys and valid YAML.")
+                    st.warning("Could not parse setup. Please use scene setup keys and valid structured format.")
                 else:
                     _set_scene_setup(parsed)
                     st.toast("Setup updated", icon="✅")
@@ -300,8 +306,9 @@ def render() -> None:
                 st.code(version["text"][:800])
 
     with col_right:
-        st.subheader("Controls", help="Writing actions and tools.")
-        st.checkbox("Writing simulator", key="simulator_enabled")
+        st.subheader("Writing Controls", help="Writing actions and tools.")
+        st.checkbox("Writing Simulator", key="qs_enabled")
+        st.selectbox("Mode", ["FAST", "STANDARD", "HARDCORE"], key="qs_mode")
         st.checkbox("Atmosphere", key="texture_enabled")
         st.slider("Detail level", 0, 3, key="texture_strength")
         st.slider("Randomness", 0, 5, key="texture_surprise")
@@ -322,29 +329,49 @@ def render() -> None:
             st.caption(f"Atmosphere profile: {site_type}")
             st.write(texture)
 
-        with st.expander("Diagnostics", expanded=False):
+        with st.expander("Show reasoning", expanded=False):
             st.caption(f"Loaded lane: {narrative_value('loaded_scene_kind', 'unknown')}")
+            if narrative_value("qs_last_plan"):
+                st.write({"plan": narrative_value("qs_last_plan")})
+            if narrative_value("qs_last_judge"):
+                st.write({"judge": narrative_value("qs_last_judge")})
+            if narrative_value("qs_last_bundle"):
+                st.write({"applied_constraints": narrative_value("qs_last_bundle")})
 
         st.subheader("Context", help="Story facts currently in play for consistency.")
-        context_data = _normalize_setup(narrative_value("scene_setup", {}))
-        _render_context_card("Location", str(context_data.get("location_current", "—")))
-        _render_context_card("Time", str(context_data.get("time_of_day", "—")))
-        _render_context_card("Present", ", ".join(context_data.get("who_present", [])) or "—")
-        _render_context_card("Goal", str(context_data.get("scene_goal", "—")))
-        _render_context_card("Tone", str(context_data.get("tone", "—")))
-        _render_context_card("Constraints", str(context_data.get("constraints", "—")))
+        context_data = narrative_value("context_cards", {}) or _normalize_setup(narrative_value("scene_setup", {}))
+        if isinstance(context_data, dict) and all(k in context_data for k in ["location_current", "time_of_day", "who_present", "scene_goal"]):
+            _render_context_card("Location", str(context_data.get("location_current", "—")))
+            _render_context_card("Time", str(context_data.get("time_of_day", "—")))
+            _render_context_card("Present", ", ".join(context_data.get("who_present", [])) or "—")
+            _render_context_card("Goal", str(context_data.get("scene_goal", "—")))
+            _render_context_card("Tone", str(context_data.get("tone", "—")))
+            _render_context_card("Constraints", str(context_data.get("constraints", "—")))
+        else:
+            for label, value in context_data.items() if isinstance(context_data, dict) else []:
+                _render_context_card(str(label), str(value))
 
     a1, a2, a3, a4, a5 = st.columns(5)
 
-    if a1.button("Draft Scene", use_container_width=True, type="primary", key="write_action_draft"):
+    if a1.button("Draft (Gold)", use_container_width=True, type="primary", key="write_action_gold"):
         scene_path = current_scene_path()
         if scene_path:
-            result = run_action("Draft scene", lambda: draft_scene(scene_path, workspace_root(), texture_policy=build_texture_policy()), persist_result="draft_scene")
+            mode = str(narrative_value("qs_mode", "STANDARD") or "STANDARD")
+            result = run_action("Draft (Gold)", lambda: produce_gold(scene_path, workspace_root(), mode=mode), persist_result="draft_gold")
             drafted_text = _result_text(result)
+            if isinstance(result, dict):
+                set_narrative_value("qs_last_plan", result.get("plan", {}))
+                set_narrative_value("qs_last_judge", result.get("judge", {}))
+                set_narrative_value("qs_last_rewrite", result.get("rewrite", {}))
+                set_narrative_value("qs_last_bundle", result.get("bundle", {}))
+                bundle = result.get("bundle", {}) if isinstance(result.get("bundle", {}), dict) else {}
+                set_narrative_value("voice_bank_hits", bundle.get("voice_hits", []))
+                set_narrative_value("canon_hits", bundle.get("canon_hits", []))
+                set_narrative_value("required_misread", bundle.get("required_misread"))
             if drafted_text:
                 _save_draft(scene_path, drafted_text)
                 if _classify_loaded_content(drafted_text) == "prose":
-                    add_version("Generated Draft", drafted_text)
+                    add_version("Gold Draft", drafted_text)
                     _queue_draft_text_update(drafted_text)
 
     if a2.button("Apply Consequences", use_container_width=True, key="write_action_revise"):

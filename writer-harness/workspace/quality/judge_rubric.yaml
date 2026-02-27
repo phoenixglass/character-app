@@ -1,0 +1,14 @@
+thresholds:
+  block_if:
+    cheese_max: 3
+    continuity_min: 8
+    environment_plausibility_min: 8
+  score_targets:
+    voice_match_min: 7
+    character_integrity_min: 8
+weights:
+  voice_match: 0.4
+  character_integrity: 0.3
+  environment_plausibility: 0.2
+  plan_adherence: 0.1
+minimum_composite: 7.5

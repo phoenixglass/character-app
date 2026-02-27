@@ -1,0 +1,32 @@
+voice_bank:
+  - id: vx_0001
+    title: Restraint under surveillance
+    tags: [close-third, dry-humor, procedural-power, not-romance]
+    text: |
+      She counted the camera pivots by sound, not by sight. One soft click above the lintel,
+      another from the hallway elbow. He let the silence sit between them like a filed report.
+      When he spoke, he used her surname and the exact number of minutes she had delayed.
+      She adjusted the cup two centimeters toward the tray line and said, "Then mark me down."
+      Nothing in the room moved except the red recording light.
+    moves:
+      sentence_rhythm: "short declaratives with occasional compound turns"
+      pov_distance: "close shoulder, not in head"
+      telling_vs_showing: "behavior > feelings-narration"
+    anti_moves:
+      - "no perfume-commercial metaphors"
+      - "no trailer dialogue"
+  - id: vx_0002
+    title: Controlled civility at the table edge
+    tags: [procedural-etiquette, status-friction, restrained-heat]
+    text: |
+      He aligned the folder with the table seam before opening it. Phoenix watched his hands,
+      not his face. Two questions in, she answered one and redirected the second to logistics.
+      He acknowledged the dodge with a single nod, then replaced his pen cap as if that were
+      the point of the exchange.
+    moves:
+      sentence_rhythm: "trim clauses, sparse modifiers"
+      pov_distance: "external observations anchored to one body"
+      telling_vs_showing: "gesture and object placement carry emotional charge"
+    anti_moves:
+      - "no melodramatic vows"
+      - "no cinematic slow-motion language"
