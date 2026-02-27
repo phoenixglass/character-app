@@ -16,8 +16,8 @@ def render() -> None:
         st.info("No outputs yet.")
         return
 
-    selected = st.selectbox("Output file", [p.name for p in files])
+    selected = st.selectbox("Output file", [p.name for p in files], key="export_selected_file")
     path = out / selected
     content = path.read_text(encoding="utf-8", errors="replace")
     st.code(content[:5000])
-    st.download_button("Download output", data=content, file_name=path.name, use_container_width=True)
+    st.download_button("Download output", data=content, file_name=path.name, use_container_width=True, key="export_download")

@@ -1,0 +1,115 @@
+from __future__ import annotations
+
+from copy import deepcopy
+from pathlib import Path
+from typing import Any
+
+import streamlit as st
+
+
+UI_DEFAULTS: dict[str, Any] = {
+    "page": "Draft",
+    "page_selector": "Draft",
+    "scene_search": "",
+    "scene_selector": "",
+    "new_scene_name": "",
+    "rename_scene": "",
+    "confirm_delete": False,
+    "world_section": "Lore",
+    "world_search": "",
+    "world_selected": "",
+    "simulator_enabled": True,
+    "texture_enabled": True,
+    "texture_strength": 2,
+    "texture_surprise": 2,
+    "authenticated": False,
+}
+
+NARRATIVE_DEFAULTS: dict[str, Any] = {
+    "selected_scene": "",
+    "draft_text": "",
+    "pending_draft_text": None,
+    "versions": [],
+    "last_result": {},
+    "last_pipeline_call": None,
+    "last_error": "",
+    "last_traceback": "",
+}
+
+
+LEGACY_KEY_TO_BUCKET = {
+    "page": ("ui_state", "page"),
+    "selected_scene": ("narrative_state", "selected_scene"),
+    "draft_text": ("narrative_state", "draft_text"),
+    "pending_draft_text": ("narrative_state", "pending_draft_text"),
+    "versions": ("narrative_state", "versions"),
+    "last_result": ("narrative_state", "last_result"),
+    "last_pipeline_call": ("narrative_state", "last_pipeline_call"),
+    "last_error": ("narrative_state", "last_error"),
+    "last_traceback": ("narrative_state", "last_traceback"),
+    "texture_enabled": ("ui_state", "texture_enabled"),
+    "texture_strength": ("ui_state", "texture_strength"),
+    "texture_surprise": ("ui_state", "texture_surprise"),
+    "simulator_enabled": ("ui_state", "simulator_enabled"),
+    "authenticated": ("ui_state", "authenticated"),
+}
+
+
+def _default_workspace() -> str:
+    default_workspace = Path(__file__).resolve().parents[1] / "workspace"
+    fallback_workspace = Path("workspace").resolve()
+    return str(default_workspace if default_workspace.exists() else fallback_workspace)
+
+
+def init_session_state() -> None:
+    st.session_state.setdefault("workspace_root", _default_workspace())
+
+    ui_state = st.session_state.setdefault("ui_state", deepcopy(UI_DEFAULTS))
+    narrative_state = st.session_state.setdefault("narrative_state", deepcopy(NARRATIVE_DEFAULTS))
+
+    for key, value in UI_DEFAULTS.items():
+        ui_state.setdefault(key, deepcopy(value))
+    for key, value in NARRATIVE_DEFAULTS.items():
+        narrative_state.setdefault(key, deepcopy(value))
+
+    # Backfill nested state from legacy scalar keys if present.
+    for key, (bucket_name, bucket_key) in LEGACY_KEY_TO_BUCKET.items():
+        if key in st.session_state:
+            st.session_state[bucket_name][bucket_key] = st.session_state[key]
+
+    sync_legacy_aliases()
+
+
+def sync_legacy_aliases() -> None:
+    ui_state = st.session_state.get("ui_state", {})
+    narrative_state = st.session_state.get("narrative_state", {})
+
+    for key, (bucket_name, bucket_key) in LEGACY_KEY_TO_BUCKET.items():
+        source = ui_state if bucket_name == "ui_state" else narrative_state
+        st.session_state[key] = source.get(bucket_key)
+
+
+def ui_value(key: str, default: Any = None) -> Any:
+    return st.session_state.get("ui_state", {}).get(key, default)
+
+
+def narrative_value(key: str, default: Any = None) -> Any:
+    return st.session_state.get("narrative_state", {}).get(key, default)
+
+
+def set_ui_value(key: str, value: Any) -> None:
+    st.session_state["ui_state"][key] = value
+    sync_legacy_aliases()
+
+
+def set_narrative_value(key: str, value: Any) -> None:
+    st.session_state["narrative_state"][key] = value
+    sync_legacy_aliases()
+
+
+def session_state_snapshot() -> dict[str, Any]:
+    return {
+        "workspace_root": st.session_state.get("workspace_root"),
+        "ui_state": deepcopy(st.session_state.get("ui_state", {})),
+        "narrative_state": deepcopy(st.session_state.get("narrative_state", {})),
+    }
