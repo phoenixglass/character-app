@@ -154,6 +154,11 @@ class TestBuildDraftPrompt:
         combined = _combined(build_draft_prompt(_ledger(), _rules(), "seed"))
         assert "ANTI-BLOAT" in combined
 
+    def test_contains_register_lock_rules(self):
+        combined = _combined(build_draft_prompt(_ledger(), _rules(), "seed"))
+        assert "Register lock: restrained, forensic, close-third narration with quiet dread." in combined
+        assert "Keep stakes implicit and bureaucratic" in combined
+
     def test_system_separate_from_user(self):
         system, user = build_draft_prompt(_ledger(), _rules(), "seed")
         assert "writing assistant" in system
