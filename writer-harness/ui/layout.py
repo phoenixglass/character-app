@@ -42,6 +42,20 @@ def save_scene_text(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+def scene_setup_path(scene_path: Path) -> Path:
+    return scene_path.with_name(f"{scene_path.stem}.setup.yaml")
+
+
+def load_scene_setup(scene_path: Path) -> dict:
+    setup_path = scene_setup_path(scene_path)
+    payload = read_yaml(setup_path, {})
+    return payload if isinstance(payload, dict) else {}
+
+
+def save_scene_setup(scene_path: Path, setup: dict) -> None:
+    write_yaml(scene_setup_path(scene_path), setup)
+
+
 def scene_title(path: Path) -> str:
     return path.stem.replace("_", " ")
 
