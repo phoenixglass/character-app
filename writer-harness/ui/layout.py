@@ -117,8 +117,11 @@ def add_version(label: str, text: str) -> None:
 def read_yaml(path: Path, default):
     if not path.exists():
         return default
-    with path.open("r", encoding="utf-8", errors="replace") as handle:
-        parsed = yaml.safe_load(handle)
+    try:
+        with path.open("r", encoding="utf-8", errors="replace") as handle:
+            parsed = yaml.safe_load(handle)
+    except yaml.YAMLError:
+        return default
     return parsed if parsed is not None else default
 
 
