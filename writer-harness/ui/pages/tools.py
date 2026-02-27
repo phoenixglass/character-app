@@ -5,6 +5,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from harness import config as harness_config
 from harness.critic.models import SimulatorConfig
 from harness.pipelines.simulate import simulate_scene
 from harness.lint.rules import load_banned_phrases
@@ -12,6 +13,41 @@ from harness.pipelines.draft import load_continuity_ledger
 from harness.lint.style import lint_style
 from harness.lint.continuity import lint_continuity
 from ui.layout import current_scene_path, run_action, workspace_root
+
+
+def _upsert_env(path: Path, updates: dict[str, str]) -> None:
+    """Create or update a .env file with key/value entries."""
+    existing_lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    filtered_lines: list[str] = []
+    seen = set()
+    for line in existing_lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            filtered_lines.append(line)
+            continue
+        key = stripped.split("=", 1)[0].strip()
+        if key in updates:
+            filtered_lines.append(f"{key}={updates[key]}")
+            seen.add(key)
+        else:
+            filtered_lines.append(line)
+
+    for key, value in updates.items():
+        if key not in seen:
+            filtered_lines.append(f"{key}={value}")
+
+    path.write_text("\n".join(filtered_lines).rstrip() + "\n", encoding="utf-8")
+
+
+def _apply_runtime_config(provider: str, openai_key: str, anthropic_key: str) -> None:
+    """Apply provider/key settings immediately for this app process."""
+    os.environ["PROVIDER"] = provider
+    os.environ["OPENAI_API_KEY"] = openai_key
+    os.environ["ANTHROPIC_API_KEY"] = anthropic_key
+
+    harness_config.settings.provider = provider
+    harness_config.settings.openai_api_key = openai_key
+    harness_config.settings.anthropic_api_key = anthropic_key
 
 
 def render() -> None:
@@ -47,9 +83,30 @@ def render() -> None:
                 st.warning("Select a scene on WRITE page first.")
 
         st.markdown("#### Config")
-        st.text_input("OPENAI_API_KEY", value=os.environ.get("OPENAI_API_KEY", ""), type="password", disabled=True)
-        st.text_input("ANTHROPIC_API_KEY", value=os.environ.get("ANTHROPIC_API_KEY", ""), type="password", disabled=True)
-        st.caption("Edit provider settings in .env when needed.")
+        current_provider = os.environ.get("PROVIDER", harness_config.settings.provider)
+        openai_key = st.text_input("OPENAI_API_KEY", value=os.environ.get("OPENAI_API_KEY", ""), type="password")
+        anthropic_key = st.text_input("ANTHROPIC_API_KEY", value=os.environ.get("ANTHROPIC_API_KEY", ""), type="password")
+        provider = st.selectbox("Provider", ["openai", "anthropic"], index=0 if current_provider == "openai" else 1)
+
+        c1, c2 = st.columns(2)
+        with c1:
+            if st.button("Use for this session", use_container_width=True):
+                _apply_runtime_config(provider, openai_key, anthropic_key)
+                st.success("Provider settings applied for this Streamlit session.")
+        with c2:
+            if st.button("Save to .env", use_container_width=True):
+                _apply_runtime_config(provider, openai_key, anthropic_key)
+                _upsert_env(
+                    Path(".env"),
+                    {
+                        "PROVIDER": provider,
+                        "OPENAI_API_KEY": openai_key,
+                        "ANTHROPIC_API_KEY": anthropic_key,
+                    },
+                )
+                st.success("Saved provider settings to .env.")
+
+        st.caption("Tip: Use 'Save to .env' so your key persists after restart.")
 
     with st.expander("Diagnostics", expanded=bool(st.session_state.get("last_error"))):
         if st.session_state.get("last_error"):
