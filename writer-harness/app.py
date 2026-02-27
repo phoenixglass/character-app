@@ -1,6 +1,8 @@
 """Streamlit web UI for the Writing Harness."""
 
 import os
+import time
+import traceback
 import yaml
 import streamlit as st
 from datetime import date, datetime, timezone
@@ -60,11 +62,6 @@ from harness.consequence import (
 )
 from harness.consequence.storage import reset_trajectory_state
 
-st.set_page_config(page_title="Writing Harness", layout="wide", initial_sidebar_state="collapsed")
-
-# ---------------------------------------------------------------------------
-# Page config
-# ---------------------------------------------------------------------------
 st.set_page_config(
     page_title="Writing Harness",
     page_icon="\u270E",
@@ -1166,6 +1163,235 @@ if _summary_state_path.exists():
         <span><b style="text-transform:uppercase;color:#999;font-size:0.65rem;">Present</b>&ensp;{_who_str}</span>
         <span><b style="text-transform:uppercase;color:#999;font-size:0.65rem;">Goal</b>&ensp;{_summary_ledger.scene_goal or '—'}</span>
     </div>""", unsafe_allow_html=True)
+
+
+
+def _init_session_state() -> None:
+    defaults = {
+        "nav_section": "Write",
+        "active_scene_id": None,
+        "active_scene_title": "",
+        "draft_text": "",
+        "versions": [],
+        "trajectory_state": {},
+        "settings": {
+            "provider": st.session_state.get("provider", "openai"),
+            "model": st.session_state.get("model_name", "gpt-4o"),
+            "max_tokens": st.session_state.get("max_tokens", 4000),
+        },
+        "busy": False,
+        "last_error": "",
+        "last_traceback": "",
+        "last_call_durations": {},
+    }
+    for key, value in defaults.items():
+        st.session_state.setdefault(key, value)
+
+
+def _run_pipeline_call(label: str, fn):
+    st.session_state["busy"] = True
+    start = time.perf_counter()
+    try:
+        with st.spinner(label):
+            result = fn()
+        st.toast(f"✅ {label} complete")
+        st.session_state["last_error"] = ""
+        st.session_state["last_traceback"] = ""
+        return result
+    except Exception as exc:  # noqa: BLE001
+        st.session_state["last_error"] = str(exc)
+        st.session_state["last_traceback"] = traceback.format_exc()
+        st.toast(f"❌ {label} failed: {exc}")
+        return None
+    finally:
+        st.session_state["busy"] = False
+        st.session_state["last_call_durations"][label] = round(time.perf_counter() - start, 3)
+
+
+def render_write() -> None:
+    st.subheader("Scene Mode")
+    ledger = load_continuity_ledger(WORKSPACE_ROOT / "state.yaml")
+    present = ", ".join(ledger.who_present) if ledger.who_present else "—"
+    st.markdown(
+        f"**Project** writer-harness | **Scene** {st.session_state.get('active_scene_title') or '—'} | "
+        f"**Location** {ledger.location_current} | **Time** {ledger.time_of_day} · {ledger.date_or_day_count} | "
+        f"**Present** {present} | **Goal** {ledger.scene_goal or '—'}"
+    )
+
+    left, center, right = st.columns([1.2, 2.2, 1.2])
+    scenes = list_scenes()
+
+    with left:
+        st.caption("Scenes")
+        new_title = st.text_input("Create scene", key="write_new_scene_title")
+        if st.button("Create", key="write_scene_create") and new_title.strip():
+            scene_path = _create_scene_from_state(new_title.strip())
+            st.session_state["active_scene_id"] = scene_path.name
+            st.session_state["active_scene_title"] = scene_path.stem
+            st.session_state["draft_text"] = scene_path.read_text(encoding="utf-8", errors="replace")
+            st.toast(f"Created {scene_path.name}")
+
+        selected = st.selectbox(
+            "Scene list",
+            options=[p.name for p in scenes] if scenes else [""],
+            key="write_scene_picker",
+            label_visibility="collapsed",
+        )
+        if selected:
+            sel_path = WORKSPACE_ROOT / "scenes" / selected
+            st.session_state["active_scene_id"] = selected
+            st.session_state["active_scene_title"] = sel_path.stem
+            if st.session_state["draft_text"] == "":
+                st.session_state["draft_text"] = sel_path.read_text(encoding="utf-8", errors="replace")
+
+    with center:
+        st.session_state["draft_text"] = st.text_area(
+            "Scene editor",
+            value=st.session_state["draft_text"],
+            height=520,
+            key="write_draft_editor_widget",
+        )
+
+    with right:
+        with st.expander("Context", expanded=True):
+            traj = load_trajectory_state(WORKSPACE_ROOT)
+            constraints = compile_behavior_constraints(traj)
+            st.write("**Trajectory deltas**")
+            st.json(traj.model_dump().get("meta_phase", {}))
+            st.write("**Constraints**")
+            st.code(constraints or "—")
+            st.write("**Texture profile summary**")
+            st.write(f"Strength: {st.session_state.get('texture_strength', 2)}")
+            st.write("**Privacy/protocol pressure**")
+            st.write(getattr(traj.meta_phase, "rule_overrides", {}) or "—")
+
+    a1, a2, a3, a4 = st.columns(4)
+    with a1:
+        if st.button("Generate Draft", use_container_width=True, key="write_generate"):
+            scene_id = st.session_state.get("active_scene_id")
+            if scene_id:
+                result = _run_pipeline_call("Generate Draft", lambda: draft_scene(WORKSPACE_ROOT / "scenes" / scene_id))
+                if result:
+                    st.session_state["draft_text"] = result["draft_text"]
+            else:
+                st.toast("Select or create a scene first")
+    with a2:
+        if st.button("Revise", use_container_width=True, key="write_revise"):
+            result = _run_pipeline_call("Revise", lambda: revise_draft(st.session_state["draft_text"], WORKSPACE_ROOT))
+            if result:
+                st.session_state["draft_text"] = result["revised_text"]
+    with a3:
+        if st.button("Save Version", use_container_width=True, key="write_save_version"):
+            st.session_state["versions"].append(st.session_state["draft_text"])
+            scene_id = st.session_state.get("active_scene_id")
+            if scene_id:
+                (WORKSPACE_ROOT / "scenes" / scene_id).write_text(st.session_state["draft_text"], encoding="utf-8")
+            st.toast("Version saved")
+    with a4:
+        if st.button("Compare", use_container_width=True, key="write_compare"):
+            if st.session_state["versions"]:
+                st.code(st.session_state["versions"][-1][:1000])
+
+
+def render_revise() -> None:
+    st.subheader("Revise")
+    st.session_state["draft_text"] = st.text_area("Draft", st.session_state["draft_text"], height=400, key="revise_draft_widget")
+    if st.button("Run Revise", key="revise_run"):
+        result = _run_pipeline_call("Revise", lambda: revise_draft(st.session_state["draft_text"], WORKSPACE_ROOT))
+        if result:
+            st.session_state["draft_text"] = result["revised_text"]
+
+
+def render_world() -> None:
+    st.subheader("World & Lore")
+    upload = st.file_uploader("Upload lore/state file", key="world_file_upload")
+    if upload is not None:
+        st.caption(f"Selected: {upload.name} ({upload.size} bytes)")
+        if st.button("Process Upload", key="world_process_upload"):
+            def _process_upload():
+                target = WORKSPACE_ROOT / "lore" / upload.name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(upload.getbuffer())
+                return target
+            saved = _run_pipeline_call("Process Upload", _process_upload)
+            if saved:
+                st.toast(f"Saved {saved.name}")
+
+
+def render_lint() -> None:
+    st.subheader("Scene Check")
+    txt = st.text_area("Text to lint", st.session_state["draft_text"], height=320, key="lint_text_widget")
+    if st.button("Run Lint", key="lint_run"):
+        ledger = load_continuity_ledger(WORKSPACE_ROOT / "state.yaml")
+        style = lint_style(txt, load_banned_phrases(WORKSPACE_ROOT / "banned_phrases.yaml"), scene_location=ledger.location_current)
+        continuity = lint_continuity(txt, ledger)
+        render_violations(style, "Style")
+        render_violations(continuity, "Continuity")
+
+
+def render_config() -> None:
+    st.subheader("Settings")
+    provider = st.selectbox("Provider", ["openai", "anthropic"], key="settings_provider_widget")
+    model = st.text_input("Model", value=st.session_state["settings"].get("model", "gpt-4o"), key="settings_model_widget")
+    max_tokens = st.number_input("Max tokens", min_value=256, max_value=16000, value=int(st.session_state["settings"].get("max_tokens", 4000)), key="settings_tokens_widget")
+    if st.button("Save settings", key="settings_save"):
+        _save_ui_settings(provider, st.session_state.get("api_key", ""), model, int(max_tokens))
+        st.session_state["settings"] = {"provider": provider, "model": model, "max_tokens": int(max_tokens)}
+        st.toast("Settings saved")
+
+    with st.expander("Diagnostics"):
+        st.write("**last_error**", st.session_state.get("last_error", ""))
+        st.code(st.session_state.get("last_traceback", "") or "No traceback")
+        st.write("**session values**")
+        st.json({
+            "nav_section": st.session_state.get("nav_section"),
+            "active_scene_id": st.session_state.get("active_scene_id"),
+            "active_scene_title": st.session_state.get("active_scene_title"),
+            "busy": st.session_state.get("busy"),
+        })
+        st.write("**last call durations**")
+        st.json(st.session_state.get("last_call_durations", {}))
+
+
+def render_outputs() -> None:
+    st.subheader("Outputs")
+    for output in list_outputs():
+        st.write(output.name)
+
+
+def render_trajectory() -> None:
+    st.subheader("Story State")
+    traj = load_trajectory_state(WORKSPACE_ROOT)
+    st.session_state["trajectory_state"] = traj.model_dump()
+    st.json(st.session_state["trajectory_state"])
+
+
+def _render_router() -> None:
+    _init_session_state()
+    section = st.sidebar.radio(
+        "Navigation",
+        ["Write", "Revise", "World & Lore", "Scene Check", "Settings", "Outputs", "Story State"],
+        index=0,
+        key="nav_section",
+    )
+    if section == "Write":
+        render_write()
+    elif section == "Revise":
+        render_revise()
+    elif section == "World & Lore":
+        render_world()
+    elif section == "Scene Check":
+        render_lint()
+    elif section == "Settings":
+        render_config()
+    elif section == "Outputs":
+        render_outputs()
+    elif section == "Story State":
+        render_trajectory()
+
+
+_render_router()
+st.stop()
 
 # ---------------------------------------------------------------------------
 # Tabs
