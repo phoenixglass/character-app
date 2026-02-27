@@ -61,14 +61,14 @@ def render(mode: str = "all") -> None:
     with t1:
         if show_texture:
             st.markdown("#### Lint utilities")
-            if st.button("Run style lint", use_container_width=True, key="tools_run_style_lint"):
+            if st.button("Run style lint", use_container_width=True, key="tools_run_style_lint", help="Scan the current draft for banned phrases and style rule violations. Results list every offending line."):
                 text = st.session_state.get("draft_text", "")
                 banned = load_banned_phrases(workspace_root() / "banned_phrases.yaml")
                 violations = run_action("Style lint", lambda: lint_style(text, banned), persist_result="tool_style_lint")
                 if violations is not None:
                     st.write([v.model_dump() for v in violations])
 
-            if st.button("Run continuity lint", use_container_width=True, key="tools_run_continuity_lint"):
+            if st.button("Run continuity lint", use_container_width=True, key="tools_run_continuity_lint", help="Check the current draft for continuity errors — characters who shouldn't be present, wrong location references, timeline inconsistencies, etc."):
                 text = st.session_state.get("draft_text", "")
                 ledger = load_continuity_ledger(workspace_root() / "state.yaml")
                 violations = run_action("Continuity lint", lambda: lint_continuity(text, ledger), persist_result="tool_continuity_lint")
@@ -80,7 +80,7 @@ def render(mode: str = "all") -> None:
     with t2:
         if show_simulator:
             st.markdown("#### Simulation")
-            if st.button("Run simulator", use_container_width=True, key="tools_run_simulator"):
+            if st.button("Run simulator", use_container_width=True, key="tools_run_simulator", help="Run the full narrative simulator on the scene selected on the Draft page. Tracks character decisions, consequences, and story trajectory."):
                 if scene_path:
                     cfg = SimulatorConfig()
                     result = run_action("Simulator", lambda: simulate_scene(scene_path, workspace_root(), simulator_config=cfg), persist_result="tool_sim")
@@ -93,17 +93,17 @@ def render(mode: str = "all") -> None:
 
         st.markdown("#### Config")
         current_provider = os.environ.get("PROVIDER", harness_config.settings.provider)
-        openai_key = st.text_input("OPENAI_API_KEY", value=os.environ.get("OPENAI_API_KEY", ""), type="password", key="tools_openai_key")
-        anthropic_key = st.text_input("ANTHROPIC_API_KEY", value=os.environ.get("ANTHROPIC_API_KEY", ""), type="password", key="tools_anthropic_key")
-        provider = st.selectbox("Provider", ["openai", "anthropic"], index=0 if current_provider == "openai" else 1, key="tools_provider")
+        openai_key = st.text_input("OPENAI_API_KEY", value=os.environ.get("OPENAI_API_KEY", ""), type="password", key="tools_openai_key", help="Your OpenAI API key. Required when Provider is set to 'openai'. Get it from platform.openai.com.")
+        anthropic_key = st.text_input("ANTHROPIC_API_KEY", value=os.environ.get("ANTHROPIC_API_KEY", ""), type="password", key="tools_anthropic_key", help="Your Anthropic API key. Required when Provider is set to 'anthropic'. Get it from console.anthropic.com.")
+        provider = st.selectbox("Provider", ["openai", "anthropic"], index=0 if current_provider == "openai" else 1, key="tools_provider", help="Which AI service to use for drafting, revision, and simulation. Choose 'anthropic' for Claude, 'openai' for GPT models.")
 
         c1, c2 = st.columns(2)
         with c1:
-            if st.button("Use for this session", use_container_width=True, key="tools_use_session"):
+            if st.button("Use for this session", use_container_width=True, key="tools_use_session", help="Apply the API key and provider settings right now for this session only. Settings will be lost when you restart the app."):
                 _apply_runtime_config(provider, openai_key, anthropic_key)
                 st.success("Provider settings applied for this Streamlit session.")
         with c2:
-            if st.button("Save to .env", use_container_width=True, key="tools_save_env"):
+            if st.button("Save to .env", use_container_width=True, key="tools_save_env", help="Write the API key and provider settings to the .env file so they are automatically loaded every time the app starts"):
                 _apply_runtime_config(provider, openai_key, anthropic_key)
                 _upsert_env(
                     Path(".env"),

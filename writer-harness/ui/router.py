@@ -37,6 +37,16 @@ def _render_navigation() -> None:
         index=list(PAGE_HANDLERS.keys()).index(current),
         key="page_selector",
         label_visibility="collapsed",
+        help=(
+            "Switch pages:\n"
+            "• Draft — write and edit scenes\n"
+            "• World — manage general lore\n"
+            "• Characters — manage character files\n"
+            "• Trajectory — view current story state and character statuses\n"
+            "• Texture — run style and continuity lint checks\n"
+            "• Simulator — run the full narrative simulator\n"
+            "• Output — preview and download generated output files"
+        ),
     )
     set_ui_value("page", page)
 
