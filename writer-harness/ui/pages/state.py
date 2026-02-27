@@ -20,8 +20,8 @@ def render() -> None:
     p1.json(traj.phoenix.model_dump())
     p2.json(traj.him.model_dump())
 
-    st.markdown("#### Outcome window")
-    st.json([item.model_dump() for item in traj.outcome_window])
+    st.markdown("#### Recent outcomes")
+    st.json([item.model_dump() for item in traj.last_scene_outcomes])
 
-    st.markdown("#### Decision window")
-    st.json([item.model_dump() for item in traj.decision_window])
+    st.markdown("#### Recent decisions")
+    st.json([item.model_dump() for item in traj.decision_ledger_recent])

@@ -19,11 +19,12 @@ from ui.layout import (
     current_scene_path,
     list_scenes,
     load_scene_text,
+    read_yaml,
     run_action,
     save_scene_text,
     scene_dir,
-    scene_title,
     workspace_root,
+    write_yaml,
 )
 
 
@@ -48,6 +49,18 @@ def _apply_pending_draft_text_update() -> None:
 def _queue_draft_text_update(text: str) -> None:
     st.session_state["pending_draft_text"] = text
     st.rerun()
+
+
+def _save_scene_context(location: str, time_of_day: str, who_present: str, goal: str) -> None:
+    state_path = workspace_root() / "state.yaml"
+    payload = read_yaml(state_path, {})
+    if not isinstance(payload, dict):
+        payload = {}
+    payload["location_current"] = location.strip() or "Unknown"
+    payload["time_of_day"] = time_of_day.strip() or "unknown"
+    payload["who_present"] = [name.strip() for name in who_present.split(",") if name.strip()]
+    payload["scene_goal"] = goal.strip()
+    write_yaml(state_path, payload)
 
 
 def render() -> None:
@@ -115,10 +128,23 @@ def render() -> None:
         st.subheader("Writing Surface")
         ledger = load_continuity_ledger(workspace_root() / "state.yaml")
         m1, m2, m3, m4 = st.columns(4)
-        m1.text_input("Location", value=ledger.location_current, disabled=True)
-        m2.text_input("Time", value=ledger.time_of_day, disabled=True)
-        m3.text_input("Present", value=", ".join(ledger.who_present), disabled=True)
-        m4.text_input("Goal", value=ledger.scene_goal, disabled=True)
+        location_input = m1.text_input("Location", value=ledger.location_current, help="Active scene location from state.yaml")
+        time_input = m2.text_input("Time", value=ledger.time_of_day, help="Time-of-day marker for continuity")
+        present_input = m3.text_input("Present", value=", ".join(ledger.who_present), help="Comma-separated characters present")
+        goal_input = m4.text_input("Goal", value=ledger.scene_goal, help="What the scene is trying to accomplish")
+        if st.button("Save Scene Context", use_container_width=False):
+            _save_scene_context(location_input, time_input, present_input, goal_input)
+            st.toast("Scene context saved to state.yaml", icon="✅")
+
+        with st.expander("How this screen works", expanded=False):
+            st.markdown("""
+- **Draft Scene** generates prose from the currently loaded scene file and your state ledger.
+- **Apply Consequences** runs revision passes based on trajectory/consequence rules.
+- **Forecast Tension** runs lint checks and reports style/constraint issues.
+- **Run Simulation** executes the simulator pipeline and stores outputs in session state.
+- **Inject Texture** previews scene texture candidates for the current location.
+            """)
+
         st.text_area("Scene draft", key="draft_text", height=520)
 
         with st.expander("Version snapshots", expanded=True):
@@ -135,8 +161,8 @@ def render() -> None:
 
         if st.button("Inject Texture", use_container_width=True):
             location = ledger.location_current
-            site_type = infer_site_type(location)
             location_yaml = load_location_yaml(location, workspace_root())
+            site_type = str(location_yaml.get("site_type")) if isinstance(location_yaml, dict) and location_yaml.get("site_type") else infer_site_type(location)
             texture = generate_scene_texture(
                 scene_id=st.session_state.get("selected_scene", "preview"),
                 room_id=location,
@@ -145,6 +171,7 @@ def render() -> None:
                 location_yaml=location_yaml,
                 policy=build_texture_policy(),
             )
+            st.caption(f"Texture site type: {site_type}")
             st.write(texture)
 
         st.markdown("**Constraints in force**")

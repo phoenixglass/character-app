@@ -16,7 +16,12 @@ def workspace_root() -> Path:
 
 
 def ensure_session_state() -> None:
-    st.session_state.setdefault("workspace_root", str(Path("workspace").resolve()))
+    default_workspace = Path(__file__).resolve().parents[1] / "workspace"
+    fallback_workspace = Path("workspace").resolve()
+    st.session_state.setdefault(
+        "workspace_root",
+        str(default_workspace if default_workspace.exists() else fallback_workspace),
+    )
     st.session_state.setdefault("page", "WRITE")
     st.session_state.setdefault("selected_scene", "")
     st.session_state.setdefault("draft_text", "")
