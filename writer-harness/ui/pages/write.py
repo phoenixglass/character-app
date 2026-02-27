@@ -49,8 +49,12 @@ def render() -> None:
             current_selection = st.session_state.get("selected_scene", "")
             if current_selection not in scene_names:
                 current_selection = scene_names[0]
-            st.session_state["scene_selector"] = current_selection
-            selected = st.selectbox("Scenes", options=scene_names, key="scene_selector")
+            selected = st.selectbox(
+                "Scenes",
+                options=scene_names,
+                index=scene_names.index(current_selection),
+                key="scene_selector",
+            )
             st.session_state["selected_scene"] = selected
         else:
             selected = ""
