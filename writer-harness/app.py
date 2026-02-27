@@ -15,10 +15,9 @@ WORKSPACE_ROOT = Path(os.environ.get("WORKSPACE_ROOT", str(_DEFAULT_WORKSPACE)))
 os.environ.setdefault("WORKSPACE_ROOT", str(WORKSPACE_ROOT))
 
 st.set_page_config(
-    page_title="Writing Harness",
-    page_icon="✎",
+    page_title="Intelligence Writing Workspace",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 required = [
