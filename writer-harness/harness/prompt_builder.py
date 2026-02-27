@@ -398,6 +398,11 @@ TENSE CONSISTENCY (CRITICAL):
 STYLE:
 - Mix short declarative sentences with longer compound 'and' chains for propulsive rhythm.
 - Polysyndeton is good: chain actions with 'and' for momentum.
+- Register lock: restrained, forensic, close-third narration with quiet dread.
+- Favor concrete sensory specifics (temperature, pressure, smell, stale taste, camera light, paper texture) over abstractions.
+- Keep stakes implicit and bureaucratic: institutional details should feel impersonal, procedural, and precise.
+- Use brief one-line paragraphs for pressure beats and unanswered questions.
+- Land scenes on a sharp unresolved line when appropriate.
 - Physical action carries every beat. Concrete specific verbs. Name the object, the body part, the exact position.
 - Action-reaction chains: one thing leads to the next without filler.
 - Specific concrete details ground the scene — not vague gestures.
