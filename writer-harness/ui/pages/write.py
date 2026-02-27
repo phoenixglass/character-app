@@ -250,7 +250,7 @@ def render() -> None:
 
     with col_main:
         st.subheader("Draft", help="Write your scene prose here.")
-        st.caption("These fields shape the next draft; they don't edit the prose.")
+        st.caption("Scene Setup — saved per scene. Use Save Setup to persist.")
 
         setup = _normalize_setup(narrative_value("scene_setup", {}) or _default_setup_from_ledger())
         r1, r2, r3, r4 = st.columns(4)
@@ -306,7 +306,7 @@ def render() -> None:
         st.slider("Detail level", 0, 3, key="texture_strength")
         st.slider("Randomness", 0, 5, key="texture_surprise")
 
-        if st.button("Add atmosphere notes", use_container_width=True, key="write_inject_texture"):
+        if st.button("Preview atmosphere notes", use_container_width=True, key="write_inject_texture"):
             ledger = load_continuity_ledger(workspace_root() / "state.yaml")
             location = setup.get("location_current") or ledger.location_current
             location_yaml = load_location_yaml(str(location), workspace_root())
@@ -321,8 +321,6 @@ def render() -> None:
             )
             st.caption(f"Atmosphere profile: {site_type}")
             st.write(texture)
-
-        st.caption("Cliché filter: active")
 
         with st.expander("Diagnostics", expanded=False):
             st.caption(f"Loaded lane: {narrative_value('loaded_scene_kind', 'unknown')}")
