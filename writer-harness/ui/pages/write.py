@@ -45,7 +45,15 @@ def render() -> None:
         st.subheader("Draft Registry")
         query = st.text_input("Search", key="scene_search")
         scene_names = [p.name for p in scenes if query.lower() in p.name.lower()]
-        selected = st.selectbox("Scenes", options=scene_names, key="selected_scene") if scene_names else ""
+        if scene_names:
+            current_selection = st.session_state.get("selected_scene", "")
+            if current_selection not in scene_names:
+                current_selection = scene_names[0]
+            st.session_state["scene_selector"] = current_selection
+            selected = st.selectbox("Scenes", options=scene_names, key="scene_selector")
+            st.session_state["selected_scene"] = selected
+        else:
+            selected = ""
         if selected and st.button("Load scene", use_container_width=True):
             _load_selected_scene()
 
