@@ -1,9 +1,10 @@
 """Streamlit web UI for the Writing Harness."""
 
 import os
+import json
 import yaml
 import streamlit as st
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from copy import deepcopy
 
@@ -576,6 +577,84 @@ button[data-testid^="stBaseButton"][aria-disabled="true"] * {
     -webkit-text-fill-color: #ffffff !important;
     fill: #ffffff !important;
 }
+
+/* ── Scene Mode ─────────────────────────────────────────── */
+.sm-banner {
+    background: #1a1a1a;
+    color: #e0e0e0;
+    padding: 0.55rem 1rem;
+    border-radius: 2px;
+    margin-bottom: 1rem;
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.03em;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    align-items: center;
+    line-height: 1.5;
+}
+.sm-banner b {
+    color: #777;
+    font-size: 0.6rem;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-right: 0.2rem;
+}
+.sm-banner .sm-val { color: #ffffff; }
+.sm-banner .sm-goal { color: #aaaaaa; font-style: italic; }
+.sm-section-label {
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: 0.6rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: #999;
+    padding: 0.5rem 0 0.3rem;
+    border-bottom: 1px solid #e8e8e8;
+    margin-bottom: 0.4rem;
+}
+.sm-signal-row {
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: 0.75rem;
+    display: flex;
+    justify-content: space-between;
+    padding: 0.12rem 0;
+    border-bottom: 1px solid #f4f4f4;
+    color: #444;
+}
+.sm-signal-label { color: #777; font-size: 0.72rem; }
+.sm-up { color: #2a7d4a; font-weight: 500; }
+.sm-dn { color: #c0392b; font-weight: 500; }
+.sm-hi { color: #c07000; font-weight: 500; }
+.sm-neutral { color: #555; }
+.sm-pressure-block {
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: 0.75rem;
+    color: #333;
+    padding: 0.2rem 0 0.3rem;
+    border-bottom: 1px solid #f4f4f4;
+}
+.sm-pressure-label {
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #999;
+    display: block;
+    margin-bottom: 0.1rem;
+}
+.sm-constraint-chip {
+    display: inline-block;
+    background: #f0f0f0;
+    border: 1px solid #ddd;
+    border-radius: 2px;
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: 0.68rem;
+    color: #444;
+    padding: 0.1rem 0.45rem;
+    margin: 0.15rem 0.15rem 0 0;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -828,6 +907,38 @@ def _render_texture_panel(texture: "SceneTexture"):
 
 
 # ---------------------------------------------------------------------------
+# Scene Mode — version storage helpers
+# ---------------------------------------------------------------------------
+
+def _sm_versions_path(scene_path: Path) -> Path:
+    return WORKSPACE_ROOT / "outputs" / f"{scene_path.stem}_versions.json"
+
+
+def _sm_load_versions(scene_path: Path) -> list:
+    vp = _sm_versions_path(scene_path)
+    if vp.exists():
+        try:
+            return json.loads(vp.read_text(encoding="utf-8"))
+        except Exception:
+            return []
+    return []
+
+
+def _sm_push_version(scene_path: Path, text: str, label: str, status: str) -> list:
+    vers = _sm_load_versions(scene_path)
+    vers.append({
+        "label": label,
+        "text": text,
+        "status": status,
+        "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+    })
+    vp = _sm_versions_path(scene_path)
+    vp.parent.mkdir(parents=True, exist_ok=True)
+    vp.write_text(json.dumps(vers, indent=2, ensure_ascii=False), encoding="utf-8")
+    return vers
+
+
+# ---------------------------------------------------------------------------
 # Sidebar: provider settings (persistent)
 # ---------------------------------------------------------------------------
 
@@ -960,6 +1071,31 @@ disk** if anything looks stale.
 **Outputs** — Browse and export generated drafts (TXT, DOCX, PDF).
 """)
 
+@st.dialog("🧪 Scene Check", width="large")
+def _sm_critic_dialog(text: str):
+    """Run lint checks on the scene text and display results."""
+    if not text.strip():
+        st.info("No content to check — write or generate something first.")
+        return
+    _c_ledger = load_continuity_ledger(WORKSPACE_ROOT / "state.yaml")
+    _c_style_rules = load_style_rules(WORKSPACE_ROOT / "style_rules.yaml")
+    _c_banned = load_banned_phrases(WORKSPACE_ROOT / "banned_phrases.yaml")
+    _c_sv = lint_style(text, _c_style_rules, _c_banned)
+    _c_cv = lint_continuity(text, _c_ledger)
+    _c_total = len(_c_sv) + len(_c_cv)
+    if _c_total == 0:
+        st.success("No violations found. Scene is clean.")
+    else:
+        st.warning(f"{_c_total} issue(s) found.")
+    _cc1, _cc2 = st.columns(2)
+    with _cc1:
+        st.markdown("**Style violations**")
+        render_violations(_c_sv, "style")
+    with _cc2:
+        st.markdown("**Continuity violations**")
+        render_violations(_c_cv, "continuity")
+
+
 _col_spacer, _col_help = st.columns([10, 1])
 with _col_help:
     if st.button("Help", type="secondary"):
@@ -996,12 +1132,699 @@ if _summary_state_path.exists():
 # Tabs
 # ---------------------------------------------------------------------------
 (
+    tab_scene,
     tab_write, tab_advance, tab_draft, tab_revise,
     tab_world, tab_lint, tab_config, tab_outputs, tab_trajectory,
 ) = st.tabs([
+    "Scene Mode",
     "New Scene", "Advance State", "Draft", "Revise",
     "World", "Lint", "Config", "Outputs", "Trajectory",
 ])
+
+# ---- Scene Mode ----------------------------------------------------------
+with tab_scene:
+    # ── Load current state ─────────────────────────────────────────────────
+    _sm_state_path = WORKSPACE_ROOT / "state.yaml"
+    _sm_ledger = load_continuity_ledger(_sm_state_path) if _sm_state_path.exists() else None
+    _sm_scenes = list_scenes()
+    _SM_ACTIVE_KEY = "sm_active_scene"
+
+    # ── TOP BANNER — orientation strip ────────────────────────────────────
+    if _sm_ledger:
+        _sm_who = ", ".join(_sm_ledger.who_present) if _sm_ledger.who_present else "—"
+        _sm_active_stem_raw = st.session_state.get(_SM_ACTIVE_KEY, "")
+        _sm_scene_label = Path(_sm_active_stem_raw).stem if _sm_active_stem_raw else "—"
+        st.markdown(f"""
+<div class="sm-banner">
+  <span><b>Project</b><span class="sm-val">Writing Harness</span></span>
+  <span><b>Scene</b><span class="sm-val">{_sm_scene_label}</span></span>
+  <span><b>Time</b><span class="sm-val">{_sm_ledger.time_of_day.title()} · {_sm_ledger.date_or_day_count}</span></span>
+  <span><b>Location</b><span class="sm-val">{_sm_ledger.location_current}</span></span>
+  <span><b>Present</b><span class="sm-val">{_sm_who}</span></span>
+  <span class="sm-goal"><b>Goal</b><span class="sm-val">{_sm_ledger.scene_goal or "—"}</span></span>
+</div>""", unsafe_allow_html=True)
+
+    # ── THREE-COLUMN LAYOUT ───────────────────────────────────────────────
+    sm_col_nav, sm_col_ed, sm_col_ctx = st.columns([1.4, 4, 2], gap="medium")
+
+    # =========================================================================
+    # LEFT: Scene Navigator
+    # =========================================================================
+    with sm_col_nav:
+        st.markdown('<div class="sm-section-label">Scenes</div>', unsafe_allow_html=True)
+
+        if st.button("+ New Scene", key="sm_new_btn", use_container_width=True):
+            st.session_state["sm_creating"] = True
+
+        if st.session_state.get("sm_creating"):
+            _sm_new_title = st.text_input(
+                "Title", key="sm_new_title", placeholder="Scene title…",
+                label_visibility="collapsed",
+            )
+            _sm_nc1, _sm_nc2 = st.columns(2)
+            with _sm_nc1:
+                if st.button("Create", key="sm_create_ok", type="primary"):
+                    if (_sm_new_title or "").strip():
+                        _sm_created = _create_scene_from_state(_sm_new_title.strip())
+                        st.session_state[_SM_ACTIVE_KEY] = str(_sm_created)
+                        st.session_state.pop("sm_creating", None)
+                        st.rerun()
+                    else:
+                        st.error("Enter a title.")
+            with _sm_nc2:
+                if st.button("Cancel", key="sm_create_cancel"):
+                    st.session_state.pop("sm_creating", None)
+                    st.rerun()
+
+        st.divider()
+
+        _sm_active_path_str = st.session_state.get(_SM_ACTIVE_KEY, "")
+        for _sm_sp in _sm_scenes:
+            _sm_is_sel = str(_sm_sp) == _sm_active_path_str
+            _sm_btn_label = f"▶ {_sm_sp.stem}" if _sm_is_sel else _sm_sp.stem
+            if st.button(
+                _sm_btn_label,
+                key=f"sm_nav_{_sm_sp.stem}",
+                use_container_width=True,
+                type="primary" if _sm_is_sel else "secondary",
+            ):
+                st.session_state[_SM_ACTIVE_KEY] = str(_sm_sp)
+                # Clear delete-confirm when switching scenes
+                st.session_state.pop("sm_confirm_delete", None)
+                st.rerun()
+
+        if not _sm_scenes:
+            st.caption("No scenes yet.")
+
+        # Per-scene quick tools (shown when a scene is selected)
+        if _sm_active_path_str:
+            _sm_ap_nav = Path(_sm_active_path_str)
+            if _sm_ap_nav.exists():
+                st.divider()
+                st.markdown('<div class="sm-section-label">Scene Tools</div>', unsafe_allow_html=True)
+
+                # Duplicate
+                if st.button("⎘ Duplicate", key="sm_dup_btn", use_container_width=True):
+                    _sm_dup_stem = f"{_sm_ap_nav.stem}_copy"
+                    _sm_dup_path = _sm_ap_nav.parent / f"{_sm_dup_stem}.md"
+                    _sm_dup_idx = 2
+                    while _sm_dup_path.exists():
+                        _sm_dup_path = _sm_ap_nav.parent / f"{_sm_dup_stem}_{_sm_dup_idx}.md"
+                        _sm_dup_idx += 1
+                    _sm_dup_path.write_text(
+                        _sm_ap_nav.read_text(encoding="utf-8"), encoding="utf-8"
+                    )
+                    st.success(f"Created `{_sm_dup_path.name}`")
+                    st.rerun()
+
+                # Rename (inline expander)
+                with st.expander("Rename"):
+                    _sm_rename_val = st.text_input(
+                        "New name", key="sm_rename_val",
+                        value=_sm_ap_nav.stem,
+                        label_visibility="collapsed",
+                    )
+                    if st.button("Apply", key="sm_rename_apply"):
+                        _sm_dst = _sm_ap_nav.parent / f"{_sm_rename_val.strip()}.md"
+                        if _sm_dst.exists():
+                            st.error("Name already in use.")
+                        elif _sm_rename_val.strip():
+                            _sm_ap_nav.rename(_sm_dst)
+                            st.session_state[_SM_ACTIVE_KEY] = str(_sm_dst)
+                            st.rerun()
+
+                # Delete
+                if st.button("✕ Delete", key="sm_del_btn", use_container_width=True):
+                    st.session_state["sm_confirm_delete"] = True
+
+                if st.session_state.get("sm_confirm_delete"):
+                    st.warning(f"Delete `{_sm_ap_nav.name}`?")
+                    _sm_dc1, _sm_dc2 = st.columns(2)
+                    with _sm_dc1:
+                        if st.button("Yes", key="sm_del_confirm", type="primary"):
+                            _sm_ap_nav.unlink()
+                            st.session_state.pop(_SM_ACTIVE_KEY, None)
+                            st.session_state.pop("sm_confirm_delete", None)
+                            st.rerun()
+                    with _sm_dc2:
+                        if st.button("No", key="sm_del_abort"):
+                            st.session_state.pop("sm_confirm_delete", None)
+                            st.rerun()
+
+                # Export
+                st.download_button(
+                    "↓ Export",
+                    data=_sm_ap_nav.read_text(encoding="utf-8", errors="replace"),
+                    file_name=f"{_sm_ap_nav.stem}.md",
+                    mime="text/markdown",
+                    key="sm_export_btn",
+                    use_container_width=True,
+                )
+
+    # =========================================================================
+    # CENTER: Editor
+    # =========================================================================
+    with sm_col_ed:
+        _sm_ap_str = st.session_state.get(_SM_ACTIVE_KEY, "")
+
+        if not _sm_ap_str:
+            st.info("Select a scene from the navigator, or create a new one.")
+        else:
+            _sm_ap = Path(_sm_ap_str)
+            if not _sm_ap.exists():
+                st.error(f"Scene file `{_sm_ap.name}` not found.")
+            else:
+                _sm_stem = _sm_ap.stem
+                _sm_status_key = f"sm_status_{_sm_stem}"
+                _sm_ver_key = f"sm_versions_{_sm_stem}"
+
+                # Initialise per-scene state
+                if _sm_status_key not in st.session_state:
+                    st.session_state[_sm_status_key] = "Draft"
+                if _sm_ver_key not in st.session_state:
+                    st.session_state[_sm_ver_key] = _sm_load_versions(_sm_ap)
+
+                _sm_versions = st.session_state[_sm_ver_key]
+                _sm_status_val = st.session_state[_sm_status_key]
+                _sm_is_locked = _sm_status_val == "Locked"
+
+                # ── Title + Status row ──────────────────────────────────────
+                _sm_hdr_col, _sm_stat_col = st.columns([4, 1.5])
+                with _sm_hdr_col:
+                    st.text_input(
+                        "Scene Title",
+                        value=_sm_stem.replace("_", " "),
+                        key=f"sm_title_{_sm_stem}",
+                        label_visibility="collapsed",
+                    )
+                with _sm_stat_col:
+                    _sm_stat_options = ["Draft", "Revised", "Locked"]
+                    _sm_new_status = st.selectbox(
+                        "Status",
+                        _sm_stat_options,
+                        index=_sm_stat_options.index(_sm_status_val),
+                        key=_sm_status_key,
+                        label_visibility="collapsed",
+                    )
+                    _sm_is_locked = _sm_new_status == "Locked"
+
+                # ── Version selector ────────────────────────────────────────
+                _sm_cur_ver = None  # None = live edit
+                if _sm_versions:
+                    _sm_ver_labels = (
+                        ["Live edit"] +
+                        [f"v{i+1} — {v['label']} ({v['ts']})" for i, v in enumerate(_sm_versions)]
+                    )
+                    _sm_ver_sel = st.selectbox(
+                        "Version",
+                        _sm_ver_labels,
+                        key=f"sm_ver_sel_{_sm_stem}",
+                    )
+                    if _sm_ver_sel != "Live edit":
+                        _sm_cur_ver = _sm_ver_labels.index(_sm_ver_sel) - 1  # offset for "Live edit"
+
+                # ── Editor area ─────────────────────────────────────────────
+                if _sm_cur_ver is not None and _sm_cur_ver < len(_sm_versions):
+                    # Historical version — read-only
+                    st.text_area(
+                        "Version content",
+                        value=_sm_versions[_sm_cur_ver]["text"],
+                        height=500,
+                        key=f"sm_ed_hist_{_sm_stem}_{_sm_cur_ver}",
+                        disabled=True,
+                        label_visibility="collapsed",
+                    )
+                    st.caption(
+                        f"Viewing v{_sm_cur_ver + 1} — {_sm_versions[_sm_cur_ver]['label']}. "
+                        "Select 'Live edit' to edit."
+                    )
+                else:
+                    # Live edit
+                    _sm_file_content = _sm_ap.read_text(encoding="utf-8", errors="replace")
+                    st.text_area(
+                        "Scene content",
+                        value=_sm_file_content,
+                        height=500,
+                        key=f"sm_ed_{_sm_stem}",
+                        disabled=_sm_is_locked,
+                        label_visibility="collapsed",
+                    )
+                    if _sm_is_locked:
+                        st.caption("Scene is locked. Unlock to edit.")
+
+                # ── Bottom action bar (primary) ─────────────────────────────
+                st.markdown(
+                    '<div style="border-top:1px solid #e0e0e0;'
+                    'margin-top:0.6rem;padding-top:0.6rem;"></div>',
+                    unsafe_allow_html=True,
+                )
+                _sm_a1, _sm_a2, _sm_a3, _sm_a4 = st.columns(4)
+
+                # Generate Draft
+                with _sm_a1:
+                    if st.button(
+                        "Generate Draft",
+                        type="primary",
+                        key="sm_gen_btn",
+                        disabled=_sm_is_locked,
+                        use_container_width=True,
+                    ):
+                        if not st.session_state.get("api_key"):
+                            st.error("API key required — open the sidebar.")
+                        else:
+                            with st.spinner("Drafting…"):
+                                try:
+                                    _sm_tp = _get_texture_policy()
+                                    _sm_result = draft_scene(
+                                        _sm_ap,
+                                        WORKSPACE_ROOT,
+                                        lore_k=8,
+                                        use_lore=True,
+                                        texture_policy=_sm_tp,
+                                        use_consequence_engine=st.session_state.get(
+                                            "consequence_engine_enabled", True
+                                        ),
+                                    )
+                                    _sm_draft_text = _sm_result["draft_text"]
+                                    _sm_out_dir = WORKSPACE_ROOT / "outputs"
+                                    _sm_out_dir.mkdir(exist_ok=True)
+                                    (_sm_out_dir / f"{_sm_stem}_draft.md").write_text(
+                                        _sm_draft_text, encoding="utf-8"
+                                    )
+                                    _sm_new_vers = _sm_push_version(
+                                        _sm_ap, _sm_draft_text, "Draft", "Draft"
+                                    )
+                                    st.session_state[_sm_ver_key] = _sm_new_vers
+                                    st.session_state[f"sm_ed_{_sm_stem}"] = _sm_draft_text
+                                    # Share with Trajectory tab
+                                    _sm_post = {
+                                        "draft_text": _sm_draft_text,
+                                        "style_violations": _sm_result["style_violations"],
+                                        "continuity_violations": _sm_result["continuity_violations"],
+                                        "texture": _sm_result.get("texture"),
+                                    }
+                                    if _sm_result.get("consequence"):
+                                        _sm_post["consequence"] = _sm_result["consequence"]
+                                    st.session_state["_post_draft"] = _sm_post
+                                    st.session_state["draft_scene"] = _sm_ap
+                                    st.session_state[_sm_status_key] = "Draft"
+                                    st.success("Draft generated.")
+                                    st.rerun()
+                                except Exception as _sm_gen_e:
+                                    st.error(f"Draft failed: {_sm_gen_e}")
+
+                # Revise Scene
+                with _sm_a2:
+                    if st.button(
+                        "Revise Scene",
+                        key="sm_revise_btn",
+                        disabled=_sm_is_locked,
+                        use_container_width=True,
+                    ):
+                        if not st.session_state.get("api_key"):
+                            st.error("API key required — open the sidebar.")
+                        else:
+                            with st.spinner("Revising…"):
+                                try:
+                                    _sm_cur_text = (
+                                        st.session_state.get(f"sm_ed_{_sm_stem}")
+                                        or _sm_ap.read_text(encoding="utf-8", errors="replace")
+                                    )
+                                    _sm_rev_result = revise_draft(_sm_cur_text, WORKSPACE_ROOT)
+                                    _sm_rev_text = _sm_rev_result["revised_text"]
+                                    _sm_out_dir = WORKSPACE_ROOT / "outputs"
+                                    _sm_out_dir.mkdir(exist_ok=True)
+                                    (_sm_out_dir / f"{_sm_stem}_revised.md").write_text(
+                                        _sm_rev_text, encoding="utf-8"
+                                    )
+                                    _sm_new_vers = _sm_push_version(
+                                        _sm_ap, _sm_rev_text, "Revised", "Revised"
+                                    )
+                                    st.session_state[_sm_ver_key] = _sm_new_vers
+                                    st.session_state[f"sm_ed_{_sm_stem}"] = _sm_rev_text
+                                    st.session_state[_sm_status_key] = "Revised"
+                                    st.success("Revision complete.")
+                                    st.rerun()
+                                except Exception as _sm_rev_e:
+                                    st.error(f"Revise failed: {_sm_rev_e}")
+
+                # Save Version
+                with _sm_a3:
+                    if st.button("Save Version", key="sm_save_ver_btn", use_container_width=True):
+                        if _sm_cur_ver is None:
+                            _sm_live = st.session_state.get(f"sm_ed_{_sm_stem}", "")
+                            if _sm_live.strip():
+                                _sm_ap.write_text(_sm_live, encoding="utf-8")
+                                _sm_vn = len(st.session_state.get(_sm_ver_key, [])) + 1
+                                _sm_new_vers = _sm_push_version(
+                                    _sm_ap,
+                                    _sm_live,
+                                    f"v{_sm_vn} Manual",
+                                    st.session_state.get(_sm_status_key, "Draft"),
+                                )
+                                st.session_state[_sm_ver_key] = _sm_new_vers
+                                st.success(f"v{_sm_vn} saved.")
+                                st.rerun()
+                            else:
+                                st.info("Nothing to save.")
+                        else:
+                            st.info("Switch to 'Live edit' to save a new version.")
+
+                # Lock / Unlock
+                with _sm_a4:
+                    if _sm_is_locked:
+                        if st.button("Unlock", key="sm_unlock_btn", use_container_width=True):
+                            st.session_state[_sm_status_key] = "Revised"
+                            st.rerun()
+                    else:
+                        if st.button("Lock Scene", key="sm_lock_btn", use_container_width=True):
+                            st.session_state[_sm_status_key] = "Locked"
+                            st.rerun()
+
+                # ── Secondary row ────────────────────────────────────────────
+                _sm_b1, _sm_b2, _sm_b3 = st.columns([1, 1, 2])
+                with _sm_b1:
+                    if st.button(
+                        "Compare Versions",
+                        key="sm_compare_btn",
+                        disabled=len(_sm_versions) < 2,
+                    ):
+                        st.session_state["sm_compare_open"] = not st.session_state.get(
+                            "sm_compare_open", False
+                        )
+                with _sm_b2:
+                    if st.button(
+                        "Save to file",
+                        key="sm_save_file_btn",
+                        disabled=_sm_is_locked,
+                    ):
+                        _sm_live = st.session_state.get(f"sm_ed_{_sm_stem}", "")
+                        if _sm_live.strip():
+                            _sm_ap.write_text(_sm_live, encoding="utf-8")
+                            st.success("Saved to file.")
+
+                # ── Version comparison panel ──────────────────────────────────
+                if st.session_state.get("sm_compare_open") and len(_sm_versions) >= 2:
+                    st.markdown("---")
+                    st.markdown("**Compare Versions**")
+                    _sm_vc1, _sm_vc2 = st.columns(2)
+                    with _sm_vc1:
+                        _sm_va = st.selectbox(
+                            "Version A",
+                            range(len(_sm_versions)),
+                            format_func=lambda i: f"v{i+1} — {_sm_versions[i]['label']}",
+                            key="sm_compare_a",
+                        )
+                        st.text_area(
+                            "", value=_sm_versions[_sm_va]["text"],
+                            height=280, disabled=True, key="sm_cmp_a_text",
+                        )
+                    with _sm_vc2:
+                        _sm_vb = st.selectbox(
+                            "Version B",
+                            range(len(_sm_versions)),
+                            format_func=lambda i: f"v{i+1} — {_sm_versions[i]['label']}",
+                            index=min(1, len(_sm_versions) - 1),
+                            key="sm_compare_b",
+                        )
+                        st.text_area(
+                            "", value=_sm_versions[_sm_vb]["text"],
+                            height=280, disabled=True, key="sm_cmp_b_text",
+                        )
+
+                # ── Lint results from last generation ─────────────────────────
+                _sm_pd = st.session_state.get("_post_draft", {})
+                if _sm_pd and (
+                    _sm_pd.get("style_violations") or _sm_pd.get("continuity_violations")
+                ):
+                    with st.expander("Lint from last draft", expanded=False):
+                        _sm_lc1, _sm_lc2 = st.columns(2)
+                        with _sm_lc1:
+                            st.markdown("**Style**")
+                            render_violations(_sm_pd.get("style_violations", []), "style")
+                        with _sm_lc2:
+                            st.markdown("**Continuity**")
+                            render_violations(_sm_pd.get("continuity_violations", []), "continuity")
+
+    # =========================================================================
+    # RIGHT: Context Panel
+    # =========================================================================
+    with sm_col_ctx:
+        # Load trajectory
+        _sm_traj = None
+        try:
+            _sm_traj = load_trajectory_state(WORKSPACE_ROOT)
+        except Exception:
+            pass
+
+        # ── STORY STATE ──────────────────────────────────────────────────────
+        with st.expander("Story State", expanded=True):
+            if _sm_traj:
+                _sm_phx = _sm_traj.phoenix
+                _sm_him = _sm_traj.him
+
+                def _sm_arrow(v, lo, hi, flip=False):
+                    mid = (lo + hi) / 2.0
+                    if v > mid:
+                        css = "sm-dn" if flip else "sm-up"
+                        return f'<span class="{css}">↑</span>'
+                    elif v < mid:
+                        css = "sm-up" if flip else "sm-dn"
+                        return f'<span class="{css}">↓</span>'
+                    return '<span class="sm-neutral">→</span>'
+
+                def _sm_sig(label, value_str, trend=""):
+                    return (
+                        f'<div class="sm-signal-row">'
+                        f'<span class="sm-signal-label">{label}</span>'
+                        f'<span>{trend}&thinsp;{value_str}</span>'
+                        f'</div>'
+                    )
+
+                _sm_html = ""
+                _sm_html += _sm_sig(
+                    "Trust",
+                    f"{_sm_phx.trust_delta:+.2f}",
+                    _sm_arrow(_sm_phx.trust_delta, -1, 1),
+                )
+                _sm_html += _sm_sig(
+                    "Control Confidence",
+                    f"{_sm_him.control_confidence:.2f}",
+                    _sm_arrow(_sm_him.control_confidence, 0, 1),
+                )
+                _sm_html += _sm_sig(
+                    "Attachment Risk",
+                    f"{_sm_him.attachment_risk:.2f}",
+                    _sm_arrow(_sm_him.attachment_risk, 0, 1, flip=True),
+                )
+                _sm_html += _sm_sig(
+                    "Defiance",
+                    f"{_sm_phx.defiance_vs_compliance:+.2f}",
+                    _sm_arrow(_sm_phx.defiance_vs_compliance, -1, 1),
+                )
+                _sm_html += _sm_sig(
+                    "Fatigue",
+                    f"{_sm_phx.fatigue:.2f}",
+                    _sm_arrow(_sm_phx.fatigue, 0, 1, flip=True),
+                )
+                _sm_html += _sm_sig(
+                    "Curiosity Escalation",
+                    f"{_sm_phx.curiosity_escalation:.2f}",
+                    _sm_arrow(_sm_phx.curiosity_escalation, 0, 1),
+                )
+
+                # Phase / regime
+                _sm_mp = getattr(_sm_traj, "meta_phase", None)
+                if _sm_mp:
+                    _sm_html += _sm_sig("Phase", str(getattr(_sm_mp, "regime", "—")))
+
+                # Protocol Pressure derived from operational_caution
+                _sm_oc = _sm_him.operational_caution
+                if _sm_oc > 0.6:
+                    _sm_press = '<span class="sm-hi">HIGH</span>'
+                elif _sm_oc > 0.3:
+                    _sm_press = '<span class="sm-neutral">MODERATE</span>'
+                else:
+                    _sm_press = '<span class="sm-up">LOW</span>'
+                _sm_html += _sm_sig("Protocol Pressure", "", _sm_press)
+
+                st.markdown(_sm_html, unsafe_allow_html=True)
+            else:
+                st.caption("No trajectory state loaded.")
+                st.caption("Generate a scene to build trajectory.")
+
+        # ── INEVITABLE PRESSURES ─────────────────────────────────────────────
+        with st.expander("Inevitable Pressures", expanded=True):
+            if _sm_ledger and _sm_traj:
+                # Next must-event from PTE
+                _sm_pte = getattr(_sm_traj, "pte_pending", None)
+                if _sm_pte:
+                    st.markdown(
+                        f'<div class="sm-pressure-block">'
+                        f'<span class="sm-pressure-label">Next Must Event</span>'
+                        f'{_sm_pte.type}</div>',
+                        unsafe_allow_html=True,
+                    )
+                else:
+                    st.markdown(
+                        '<div class="sm-pressure-block">'
+                        '<span class="sm-pressure-label">Next Must Event</span>'
+                        'none pending</div>',
+                        unsafe_allow_html=True,
+                    )
+
+                # Institutional caution level
+                _sm_inst = _sm_traj.him.operational_caution
+                _sm_inst_str = (
+                    "rising" if _sm_inst > 0.55 else
+                    "stable" if _sm_inst > 0.3 else "low"
+                )
+                st.markdown(
+                    f'<div class="sm-pressure-block">'
+                    f'<span class="sm-pressure-label">Institutional Caution</span>'
+                    f'{_sm_inst_str}</div>',
+                    unsafe_allow_html=True,
+                )
+
+                # Attachment risk level
+                _sm_att = _sm_traj.him.attachment_risk
+                _sm_att_str = (
+                    "high risk" if _sm_att > 0.6 else
+                    "moderate" if _sm_att > 0.35 else "low"
+                )
+                st.markdown(
+                    f'<div class="sm-pressure-block">'
+                    f'<span class="sm-pressure-label">Attachment Risk</span>'
+                    f'{_sm_att_str}</div>',
+                    unsafe_allow_html=True,
+                )
+
+                # Privacy / time window from time_of_day
+                _sm_tod_raw = (_sm_ledger.time_of_day or "").lower()
+                _sm_priv = (
+                    "narrow — late night" if any(x in _sm_tod_raw for x in ("late night", "night"))
+                    else "open" if any(x in _sm_tod_raw for x in ("morning", "afternoon", "midday"))
+                    else "moderate"
+                )
+                st.markdown(
+                    f'<div class="sm-pressure-block">'
+                    f'<span class="sm-pressure-label">Privacy Window</span>'
+                    f'{_sm_priv}</div>',
+                    unsafe_allow_html=True,
+                )
+
+                # Unresolved threads count
+                _sm_threads = getattr(_sm_traj, "unresolved_threads", []) or []
+                if _sm_threads:
+                    st.markdown(
+                        f'<div class="sm-pressure-block">'
+                        f'<span class="sm-pressure-label">Open Threads</span>'
+                        f'{len(_sm_threads)} unresolved</div>',
+                        unsafe_allow_html=True,
+                    )
+            else:
+                st.caption("—")
+
+        # ── ACTIVE CONSTRAINTS ───────────────────────────────────────────────
+        with st.expander("Active Constraints", expanded=False):
+            # Texture profile
+            _sm_tex_str_val = st.session_state.get("texture_strength", 2)
+            _sm_tex_lbl = {0: "Off", 1: "Low", 2: "Moderate", 3: "Rich"}.get(_sm_tex_str_val, "?")
+            st.markdown(
+                f'<span class="sm-constraint-chip">Texture: {_sm_tex_lbl}</span>',
+                unsafe_allow_html=True,
+            )
+
+            # Blacklist
+            _sm_bl_path = WORKSPACE_ROOT / "banned_phrases.yaml"
+            if _sm_bl_path.exists():
+                st.markdown(
+                    '<span class="sm-constraint-chip">Blacklist: Active</span>',
+                    unsafe_allow_html=True,
+                )
+
+            # Phase chip
+            if _sm_traj:
+                _sm_mp2 = getattr(_sm_traj, "meta_phase", None)
+                if _sm_mp2:
+                    st.markdown(
+                        f'<span class="sm-constraint-chip">'
+                        f'Phase: {getattr(_sm_mp2, "regime", "—")}</span>',
+                        unsafe_allow_html=True,
+                    )
+
+            st.markdown("")  # spacing
+
+            # Behavior constraints from trajectory
+            if _sm_traj:
+                try:
+                    _sm_bc = compile_behavior_constraints(_sm_traj)
+                    if not _sm_bc.is_empty():
+                        if _sm_bc.required_beats:
+                            st.markdown("**Required beats**")
+                            for _smb in _sm_bc.required_beats:
+                                st.caption(f"• {_smb}")
+                        if _sm_bc.forbidden_beats:
+                            st.markdown("**Forbidden beats**")
+                            for _smb in _sm_bc.forbidden_beats:
+                                st.caption(f"✕ {_smb}")
+                        if _sm_bc.tone_modifiers:
+                            st.markdown("**Tone**")
+                            for _smt in _sm_bc.tone_modifiers:
+                                st.caption(f"» {_smt}")
+                    else:
+                        st.caption("No active constraints.")
+                except Exception:
+                    st.caption("Constraints unavailable.")
+            else:
+                st.caption("No trajectory loaded.")
+
+        # ── QUICK TOOLS ──────────────────────────────────────────────────────
+        with st.expander("Quick Tools", expanded=False):
+            # Reload state from disk
+            if st.button("↻ Reload State", key="sm_qt_reload", use_container_width=True):
+                if "_adv_loaded" in st.session_state:
+                    del st.session_state["_adv_loaded"]
+                _invalidate_config_cache()
+                st.rerun()
+
+            # Scene Check — opens critic dialog
+            _sm_ap_for_check = st.session_state.get(_SM_ACTIVE_KEY, "")
+            if st.button("🧪 Scene Check", key="sm_qt_critic", use_container_width=True):
+                _sm_check_text = ""
+                if _sm_ap_for_check:
+                    _sm_check_ap = Path(_sm_ap_for_check)
+                    _sm_check_text = st.session_state.get(
+                        f"sm_ed_{_sm_check_ap.stem}",
+                        _sm_check_ap.read_text(encoding="utf-8", errors="replace")
+                        if _sm_check_ap.exists() else "",
+                    )
+                _sm_critic_dialog(_sm_check_text)
+
+            # Force Must Event
+            if _sm_traj:
+                _sm_has_pte = getattr(_sm_traj, "pte_pending", None) is not None
+                if st.button(
+                    "⚡ Force Must Event",
+                    key="sm_qt_force_must",
+                    use_container_width=True,
+                    disabled=_sm_has_pte,
+                ):
+                    try:
+                        _sm_scored_qt = score_scenarios(_sm_traj)
+                        _sm_chosen_qt = select_primary_scenario(_sm_scored_qt)
+                        if _sm_chosen_qt:
+                            _sm_traj.pte_pending = _sm_chosen_qt
+                            save_trajectory_state(_sm_traj, WORKSPACE_ROOT)
+                            st.success(f"Must event set: {_sm_chosen_qt.type}")
+                            st.rerun()
+                        else:
+                            st.info("No scenario available to force.")
+                    except Exception as _sm_qt_e:
+                        st.error(f"Failed: {_sm_qt_e}")
+
+            st.caption("Full trajectory data → Trajectory tab")
+
 
 # ---- New Scene -----------------------------------------------------------
 with tab_write:
