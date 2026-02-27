@@ -42,7 +42,7 @@ def render() -> None:
     col_left, col_main, col_right = st.columns([1.2, 2.6, 1.5], gap="medium")
 
     with col_left:
-        st.subheader("Scene Library")
+        st.subheader("Draft Registry")
         query = st.text_input("Search", key="scene_search")
         scene_names = [p.name for p in scenes if query.lower() in p.name.lower()]
         selected = st.selectbox("Scenes", options=scene_names, key="selected_scene") if scene_names else ""
@@ -82,7 +82,7 @@ def render() -> None:
             st.rerun()
 
     with col_main:
-        st.subheader("Editor")
+        st.subheader("Writing Surface")
         ledger = load_continuity_ledger(workspace_root() / "state.yaml")
         m1, m2, m3, m4 = st.columns(4)
         m1.text_input("Location", value=ledger.location_current, disabled=True)
@@ -97,13 +97,13 @@ def render() -> None:
                 st.code(version["text"][:800])
 
     with col_right:
-        st.subheader("Controls + Context")
+        st.subheader("Operational Controls")
         st.checkbox("Enable simulator", key="simulator_enabled")
         st.checkbox("Enable texture", key="texture_enabled")
         st.slider("Texture strength", 0, 3, key="texture_strength")
         st.slider("Texture surprise", 0, 5, key="texture_surprise")
 
-        if st.button("Preview texture", use_container_width=True):
+        if st.button("Inject Texture", use_container_width=True):
             location = ledger.location_current
             site_type = infer_site_type(location)
             location_yaml = load_location_yaml(workspace_root())
@@ -126,11 +126,11 @@ def render() -> None:
     st.markdown("<div class='sticky-actions'>", unsafe_allow_html=True)
     a1, a2, a3, a4, a5 = st.columns(5)
 
-    if a1.button("Generate Draft", use_container_width=True, type="primary"):
+    if a1.button("Draft Scene", use_container_width=True, type="primary"):
         scene_path = current_scene_path()
         if scene_path:
             result = run_action(
-                "Generate draft",
+                "Draft scene",
                 lambda: draft_scene(scene_path, workspace_root(), texture_policy=build_texture_policy()),
                 persist_result="draft_scene",
             )
@@ -139,9 +139,9 @@ def render() -> None:
                 save_scene_text(scene_path, result["text"])
                 add_version("Generated Draft", result["text"])
 
-    if a2.button("Revise", use_container_width=True):
+    if a2.button("Apply Consequences", use_container_width=True):
         text = st.session_state.get("draft_text", "")
-        result = run_action("Revise draft", lambda: revise_draft(text, workspace_root()), persist_result="revise")
+        result = run_action("Apply consequences", lambda: revise_draft(text, workspace_root()), persist_result="revise")
         if result and result.get("text"):
             st.session_state["draft_text"] = result["text"]
             scene_path = current_scene_path()
@@ -149,24 +149,24 @@ def render() -> None:
                 save_scene_text(scene_path, result["text"])
             add_version("Revision", result["text"])
 
-    if a3.button("Save Snapshot", use_container_width=True):
+    if a3.button("Commit to Ledger", use_container_width=True):
         add_version("Manual Snapshot", st.session_state.get("draft_text", ""))
         st.toast("Snapshot saved", icon="✅")
 
-    if a4.button("Lint", use_container_width=True):
+    if a4.button("Forecast Tension", use_container_width=True):
         text = st.session_state.get("draft_text", "")
         banned = load_banned_phrases(workspace_root() / "banned_phrases.yaml")
-        violations = run_action("Run lint", lambda: lint_style(text, banned), persist_result="lint")
+        violations = run_action("Forecast tension", lambda: lint_style(text, banned), persist_result="lint")
         if violations is not None:
             st.session_state["last_result"]["lint"] = [v.model_dump() for v in violations]
             st.info(f"Lint found {len(violations)} issue(s)")
 
-    if a5.button("Simulate", use_container_width=True):
+    if a5.button("Run Simulation", use_container_width=True):
         scene_path = current_scene_path()
         if scene_path:
             cfg = SimulatorConfig()
             result = run_action(
-                "Simulate scene",
+                "Run simulation",
                 lambda: simulate_scene(scene_path, workspace_root(), simulator_config=cfg, texture_policy=build_texture_policy()),
                 persist_result="simulate",
             )
@@ -175,15 +175,15 @@ def render() -> None:
 
     st.markdown("</div>", unsafe_allow_html=True)
 
-    st.markdown("#### Quick actions")
+    st.markdown("#### Procedural Actions")
     q1, q2 = st.columns(2)
-    if q1.button("Draft Summary/Montage", use_container_width=True):
+    if q1.button("Draft Scene Brief", use_container_width=True):
         beats = st.session_state.get("draft_text", "")
         result = run_action("Generate summary", lambda: draft_summary(beats, workspace_root()), persist_result="summary")
         if result and result.get("text"):
             add_version("Summary/Montage", result["text"])
             st.session_state["draft_text"] = f"{st.session_state['draft_text']}\n\n---\n{result['text']}"
-    if q2.button("Save editor to scene", use_container_width=True):
+    if q2.button("Commit Draft to Scene", use_container_width=True):
         scene_path = current_scene_path()
         if scene_path:
             save_scene_text(scene_path, st.session_state.get("draft_text", ""))
