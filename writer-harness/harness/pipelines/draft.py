@@ -247,6 +247,7 @@ def draft_scene(
     use_lore: bool = True,
     use_consequence_engine: bool = True,
     texture_policy: TexturePolicy | None = None,
+    setup_override: dict[str, Any] | None = None,
 ) -> dict:
     """Generate a draft of a scene.
 
@@ -266,6 +267,11 @@ def draft_scene(
     use_consequence_engine:
         If True, loads trajectory state, injects constraints pre-draft, and
         applies post-draft updates (including counterfactual generation).
+    setup_override:
+        Optional dict of scene setup fields (location_current, time_of_day,
+        who_present, scene_goal, tone, constraints) that override both
+        ``state.yaml`` and the per-scene ``.setup.yaml`` file.  Supplied by
+        the UI when the writer has modified setup fields without saving them.
     """
     with open(scene_path, "r", encoding="utf-8", errors="replace") as f:
         scene_content = f.read()
@@ -274,7 +280,20 @@ def draft_scene(
 
     state_path = workspace_root / "state.yaml"
     ledger = load_continuity_ledger(state_path)
-    ledger = _apply_scene_setup_overrides(ledger, _load_scene_setup(scene_path))
+
+    # Build effective setup: file-based per-scene setup, then runtime override.
+    file_setup = _load_scene_setup(scene_path)
+    effective_setup: dict[str, Any] = {**file_setup, **(setup_override or {})}
+    if effective_setup:
+        ledger = _apply_scene_setup_overrides(ledger, effective_setup)
+
+    # Track setup provenance for the prompt contract.
+    if setup_override:
+        _setup_source = "runtime_override"
+    elif file_setup:
+        _setup_source = "per-scene setup file"
+    else:
+        _setup_source = "state.yaml"
 
     rules_path = workspace_root / "style_rules.yaml"
     rules = load_style_rules(rules_path)
@@ -310,13 +329,25 @@ def draft_scene(
         part for part in (corrections_text, memory_notes_text, scene_examples_text) if part
     )
 
+    # ------------------------------------------------------------------ #
+    # Consequence Engine — single canonical load                           #
+    # ------------------------------------------------------------------ #
     trajectory_state = None
     behavior_constraints = None
     regime = ""
     regime_overrides = {}
     if use_consequence_engine:
         trajectory_state = load_trajectory_state(workspace_root)
-        behavior_constraints = compile_behavior_constraints(trajectory_state)
+        trajectory_state, _ = activate_counterfactual_intrusions(trajectory_state)
+        behavior_constraints = compile_behavior_constraints(
+            trajectory_state,
+            scene_context={
+                "scene_id": scene_path.stem,
+                "location_current": ledger.location_current,
+                "seed_text": seed_text,
+                "room_id": ledger.location_current,
+            },
+        )
         regime = trajectory_state.meta_phase.regime
         regime_overrides = trajectory_state.meta_phase.rule_overrides
 
@@ -361,38 +392,8 @@ def draft_scene(
             texture = None
 
     # ------------------------------------------------------------------ #
-    # Consequence Engine: load state + compile behavior constraints        #
+    # Prompt assembly                                                      #
     # ------------------------------------------------------------------ #
-    behavior_constraints = None
-    traj_state = None
-    if use_consequence_engine:
-        traj_state = load_trajectory_state(workspace_root)
-        traj_state, _ = activate_counterfactual_intrusions(traj_state)
-        behavior_constraints = compile_behavior_constraints(traj_state)
-    # Consequence engine (pre-draft constraint injection)                   #
-    # ------------------------------------------------------------------ #
-    behavior_constraints = None
-    trajectory_state = None
-    if use_consequence_engine:
-        trajectory_state = load_trajectory_state(workspace_root)
-        behavior_constraints = compile_behavior_constraints(
-            trajectory_state,
-            scene_context={
-                "scene_id": scene_path.stem,
-                "location_current": ledger.location_current,
-                "seed_text": seed_text,
-                "room_id": ledger.location_current,
-            },
-        )
-
-    # ------------------------------------------------------------------ #
-    # Prompt assembly (texture injected here)                              #
-    # ------------------------------------------------------------------ #
-    behavior_constraints = None
-    if use_consequence_engine:
-        _trajectory = load_trajectory_state(workspace_root)
-        behavior_constraints = compile_behavior_constraints(_trajectory)
-
     system_msg, user_msg = build_draft_prompt(
         ledger, rules, seed_text, lore_snippets,
         world_bible=world_bible,
@@ -504,6 +505,9 @@ def draft_scene(
         "style_violations": style_violations,
         "continuity_violations": continuity_violations,
         "texture": texture,
+        "setup_source": _setup_source,
+        "effective_location": ledger.location_current,
+        "effective_who_present": ledger.who_present,
     }
     if consequence_result is not None:
         result["consequence"] = consequence_result

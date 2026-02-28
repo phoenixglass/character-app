@@ -8,6 +8,7 @@ from harness.pipelines.draft import (
     extract_seed_text,
     _apply_scene_setup_overrides,
 )
+from ui.pages.write import classify_text_payload
 
 
 # ── load_continuity_ledger ──────────────────────────────────────────
@@ -399,3 +400,205 @@ class TestDraftSummary:
         assert "Norwalk, CT" in prompt_sent
         assert "Valdai compound" in prompt_sent
         assert result["draft_text"] == "They drove east."
+
+
+# ── classify_text_payload ────────────────────────────────────────────
+class TestClassifyTextPayload:
+    def test_empty_string_returns_unknown(self):
+        assert classify_text_payload("") == "unknown"
+
+    def test_plain_prose_returns_prose(self):
+        assert classify_text_payload("She opened the door and stepped inside.") == "prose"
+
+    def test_current_state_comment_returns_context_block(self):
+        payload = "<!-- CURRENT STATE\nlocation: Library\n-->\n\n# Scene"
+        assert classify_text_payload(payload) == "context_block"
+
+    def test_yaml_with_scene_setup_keys_returns_setup_yaml(self):
+        payload = "location_current: Pool Antechamber\nwho_present:\n  - Phoenix\n  - Putin\nscene_goal: Watch him swim"
+        assert classify_text_payload(payload) == "setup_yaml"
+
+    def test_yaml_without_setup_keys_is_prose(self):
+        # YAML that parses but has no scene-setup keys
+        payload = "arbitrary_key: some_value\nanother: one"
+        assert classify_text_payload(payload) == "prose"
+
+    def test_multiline_prose_not_confused_with_yaml(self):
+        payload = "She crossed the room.\nHe did not look up.\nThe dossier lay unopened on the desk."
+        assert classify_text_payload(payload) == "prose"
+
+    def test_context_block_case_insensitive(self):
+        payload = "<!-- current state summary -->"
+        assert classify_text_payload(payload) == "context_block"
+
+
+# ── draft_scene with setup_override ─────────────────────────────────
+class TestDraftSceneSetupOverride:
+    def _setup_workspace(self, tmp_path):
+        workspace = tmp_path / "workspace"
+        workspace.mkdir()
+        (workspace / "lore").mkdir()
+        (workspace / "scenes").mkdir()
+        (workspace / "outputs").mkdir()
+
+        state = {
+            "location_current": "Library",
+            "time_of_day": "afternoon",
+            "date_or_day_count": "Day 1",
+            "elapsed_time_since_last_scene": "10 minutes",
+            "who_present": ["Alice"],
+        }
+        with open(workspace / "state.yaml", "w") as f:
+            yaml.dump(state, f)
+
+        rules = {"hard_rules": {}, "soft_preferences": {}}
+        with open(workspace / "style_rules.yaml", "w") as f:
+            yaml.dump(rules, f)
+
+        banned = {"banned_regex": [], "warn_regex": []}
+        with open(workspace / "banned_phrases.yaml", "w") as f:
+            yaml.dump(banned, f)
+
+        scene_path = workspace / "scenes" / "0002_scene.md"
+        scene_path.write_text("# Scene 0002 — Override Test\n\nThe water was cold.")
+        return workspace, scene_path
+
+    @patch("harness.pipelines.draft.get_provider")
+    @patch("harness.config.settings")
+    def test_setup_override_changes_effective_location(self, mock_settings, mock_get_provider, tmp_path):
+        workspace, scene_path = self._setup_workspace(tmp_path)
+
+        mock_settings.workspace_root = workspace
+        mock_settings.max_tokens = 1000
+        mock_settings.provider = "anthropic"
+        mock_settings.anthropic_api_key = "test"
+        mock_settings.openai_api_key = ""
+        mock_settings.model_name = "claude-3"
+
+        mock_provider = MagicMock()
+        mock_provider.generate.return_value = "She stood at the pool edge."
+        mock_get_provider.return_value = mock_provider
+
+        from harness.pipelines.draft import draft_scene
+        result = draft_scene(
+            scene_path,
+            workspace_root=workspace,
+            use_lore=False,
+            setup_override={
+                "location_current": "Pool Antechamber",
+                "time_of_day": "Late morning",
+                "who_present": ["Phoenix", "Putin"],
+                "scene_goal": "Watch him swim",
+            },
+        )
+
+        # Effective location should be overridden
+        assert result["effective_location"] == "Pool Antechamber"
+        assert result["effective_who_present"] == ["Phoenix", "Putin"]
+        assert result["setup_source"] == "runtime_override"
+
+        # The prompt sent to the provider must contain the overridden location
+        call_args = mock_provider.generate.call_args
+        prompt_sent = call_args[0][0]
+        assert "Pool Antechamber" in prompt_sent
+
+    @patch("harness.pipelines.draft.get_provider")
+    @patch("harness.config.settings")
+    def test_per_scene_setup_file_overrides_state_yaml(self, mock_settings, mock_get_provider, tmp_path):
+        workspace, scene_path = self._setup_workspace(tmp_path)
+
+        # Write a per-scene setup file
+        setup_path = scene_path.with_name(f"{scene_path.stem}.setup.yaml")
+        yaml.safe_dump(
+            {
+                "location_current": "Kremlin Office",
+                "who_present": ["Putin"],
+                "scene_goal": "Sign the directive",
+            },
+            setup_path.open("w"),
+        )
+
+        mock_settings.workspace_root = workspace
+        mock_settings.max_tokens = 1000
+        mock_settings.provider = "anthropic"
+        mock_settings.anthropic_api_key = "test"
+        mock_settings.openai_api_key = ""
+        mock_settings.model_name = "claude-3"
+
+        mock_provider = MagicMock()
+        mock_provider.generate.return_value = "He signed without reading it."
+        mock_get_provider.return_value = mock_provider
+
+        from harness.pipelines.draft import draft_scene
+        result = draft_scene(scene_path, workspace_root=workspace, use_lore=False)
+
+        # state.yaml has Library, but setup file says Kremlin Office
+        assert result["effective_location"] == "Kremlin Office"
+        assert result["setup_source"] == "per-scene setup file"
+
+    @patch("harness.pipelines.draft.get_provider")
+    @patch("harness.config.settings")
+    def test_runtime_override_beats_setup_file(self, mock_settings, mock_get_provider, tmp_path):
+        workspace, scene_path = self._setup_workspace(tmp_path)
+
+        # Write a per-scene setup file
+        setup_path = scene_path.with_name(f"{scene_path.stem}.setup.yaml")
+        yaml.safe_dump(
+            {"location_current": "Kremlin Office"},
+            setup_path.open("w"),
+        )
+
+        mock_settings.workspace_root = workspace
+        mock_settings.max_tokens = 1000
+        mock_settings.provider = "anthropic"
+        mock_settings.anthropic_api_key = "test"
+        mock_settings.openai_api_key = ""
+        mock_settings.model_name = "claude-3"
+
+        mock_provider = MagicMock()
+        mock_provider.generate.return_value = "She waited in the pool room."
+        mock_get_provider.return_value = mock_provider
+
+        from harness.pipelines.draft import draft_scene
+        result = draft_scene(
+            scene_path,
+            workspace_root=workspace,
+            use_lore=False,
+            setup_override={"location_current": "Pool Antechamber"},
+        )
+
+        # Runtime override wins over both state.yaml and setup file
+        assert result["effective_location"] == "Pool Antechamber"
+        assert result["setup_source"] == "runtime_override"
+
+
+# ── Setup validation ──────────────────────────────────────────────────
+class TestSetupValidation:
+    def test_missing_location_is_caught(self):
+        from ui.pages.write import _validate_setup_for_draft
+        errs = _validate_setup_for_draft({"location_current": "", "who_present": ["Alice"], "scene_goal": "Find the letter"})
+        assert any("Location" in e for e in errs)
+
+    def test_unknown_location_is_caught(self):
+        from ui.pages.write import _validate_setup_for_draft
+        errs = _validate_setup_for_draft({"location_current": "Unknown", "who_present": ["Alice"], "scene_goal": "Test"})
+        assert any("Location" in e for e in errs)
+
+    def test_empty_present_is_caught(self):
+        from ui.pages.write import _validate_setup_for_draft
+        errs = _validate_setup_for_draft({"location_current": "Library", "who_present": [], "scene_goal": "Test"})
+        assert any("Present" in e for e in errs)
+
+    def test_empty_goal_is_caught(self):
+        from ui.pages.write import _validate_setup_for_draft
+        errs = _validate_setup_for_draft({"location_current": "Library", "who_present": ["Alice"], "scene_goal": ""})
+        assert any("goal" in e.lower() for e in errs)
+
+    def test_valid_setup_returns_no_errors(self):
+        from ui.pages.write import _validate_setup_for_draft
+        errs = _validate_setup_for_draft({
+            "location_current": "Kremlin Office",
+            "who_present": ["Putin", "Phoenix"],
+            "scene_goal": "Sign the directive",
+        })
+        assert errs == []
