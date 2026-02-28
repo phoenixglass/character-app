@@ -24,12 +24,16 @@ UI_DEFAULTS: dict[str, Any] = {
     "texture_strength": 2,
     "texture_surprise": 2,
     "authenticated": False,
+    "developer_mode": False,
 }
 
 NARRATIVE_DEFAULTS: dict[str, Any] = {
     "selected_scene": "",
     "draft_text": "",
+    "draft_text_prose": "",   # canonical prose-only editor binding
     "pending_draft_text": None,
+    "lane_notice": "",         # UI banner: load result, missing prose, etc.
+    "last_prompt_contract": {},  # diagnostics: exact inputs sent to pipeline
     "versions": [],
     "last_result": {},
     "last_pipeline_call": None,
@@ -57,7 +61,10 @@ LEGACY_KEY_TO_BUCKET = {
     "page": ("ui_state", "page"),
     "selected_scene": ("narrative_state", "selected_scene"),
     "draft_text": ("narrative_state", "draft_text"),
+    "draft_text_prose": ("narrative_state", "draft_text_prose"),
     "pending_draft_text": ("narrative_state", "pending_draft_text"),
+    "lane_notice": ("narrative_state", "lane_notice"),
+    "last_prompt_contract": ("narrative_state", "last_prompt_contract"),
     "versions": ("narrative_state", "versions"),
     "last_result": ("narrative_state", "last_result"),
     "last_pipeline_call": ("narrative_state", "last_pipeline_call"),
@@ -83,6 +90,7 @@ LEGACY_KEY_TO_BUCKET = {
     "texture_surprise": ("ui_state", "texture_surprise"),
     "simulator_enabled": ("ui_state", "simulator_enabled"),
     "authenticated": ("ui_state", "authenticated"),
+    "developer_mode": ("ui_state", "developer_mode"),
 }
 
 

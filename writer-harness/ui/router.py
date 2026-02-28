@@ -15,7 +15,7 @@ from ui import theme
 from ui.auth import render_login_gate
 from ui.layout import ensure_session_state
 from ui.pages import export, state, tools, world, write
-from ui.session_state import narrative_value, set_ui_value, session_state_snapshot, ui_value
+from ui.session_state import narrative_value, set_ui_value, set_narrative_value, session_state_snapshot, ui_value
 
 
 # ---------------------------------------------------------------------------
@@ -92,6 +92,7 @@ def _render_context_panel() -> None:
 
 def _render_diagnostics_panel() -> None:
     last_error = narrative_value("last_error", "")
+    developer_mode = ui_value("developer_mode", False)
     # Auto-expand the panel when there's an error so failures are never silent.
     with st.expander("Diagnostics", expanded=bool(last_error)):
         st.caption("Last action")
@@ -100,21 +101,27 @@ def _render_diagnostics_panel() -> None:
         if last_error:
             st.error(last_error)
             traceback_text = narrative_value("last_traceback", "")
-            if traceback_text:
+            if traceback_text and developer_mode:
                 st.code(traceback_text, language="python")
         else:
             st.caption("No errors captured.")
 
-        if st.checkbox("Show session snapshot", key="debug_show_snapshot"):
-            st.caption("Active scene ID")
-            st.write(narrative_value("selected_scene", "(none)"))
-            st.caption("Trajectory phase")
-            last_result = narrative_value("last_result", {})
-            simulate = last_result.get("simulate", {}) if isinstance(last_result, dict) else {}
-            phase = simulate.get("trajectory_phase") if isinstance(simulate, dict) else None
-            st.write(phase or "(unknown)")
-            st.caption("Session state snapshot")
-            st.json(session_state_snapshot())
+        if developer_mode:
+            contract = narrative_value("last_prompt_contract", {})
+            if contract:
+                st.caption("Prompt Contract")
+                st.json(contract)
+
+            if st.checkbox("Show session snapshot", key="debug_show_snapshot"):
+                st.caption("Active scene ID")
+                st.write(narrative_value("selected_scene", "(none)"))
+                st.caption("Trajectory phase")
+                last_result = narrative_value("last_result", {})
+                simulate = last_result.get("simulate", {}) if isinstance(last_result, dict) else {}
+                phase = simulate.get("trajectory_phase") if isinstance(simulate, dict) else None
+                st.write(phase or "(unknown)")
+                st.caption("Session state snapshot")
+                st.json(session_state_snapshot())
 
 
 # ---------------------------------------------------------------------------
@@ -137,6 +144,14 @@ def render_app() -> None:
         provider = st.session_state.get("provider", "openai")
         model = st.session_state.get("model_name", "default")
         st.caption(f"Provider: {provider} · Model: {model}")
+        st.divider()
+        dev_mode = st.toggle(
+            "Developer Mode",
+            value=ui_value("developer_mode", False),
+            key="sidebar_developer_mode",
+            help="Shows prompt contract diagnostics, raw YAML panes, and error tracebacks.",
+        )
+        set_ui_value("developer_mode", dev_mode)
 
     # 3. Two-column main layout: content (wide) + context strip (narrow).
     main_col, ctx_col = st.columns([4, 1], gap="large")

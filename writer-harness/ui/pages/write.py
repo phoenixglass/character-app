@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import streamlit as st
 import yaml
@@ -28,7 +29,7 @@ from ui.layout import (
     scene_setup_path,
     workspace_root,
 )
-from ui.session_state import narrative_value, set_narrative_value, ui_value
+from ui.session_state import narrative_value, set_narrative_value, set_ui_value, ui_value
 
 SCENE_SETUP_HINT_KEYS = {
     "date_or_day_count",
@@ -52,17 +53,54 @@ TIME_OF_DAY_OPTIONS = [
     "Late evening",
     "Night",
     "Late night",
-    "Dawn",
+    "Pre-dawn",
 ]
 
+# ── Lane constants ────────────────────────────────────────────────────────────
+_LANE_NO_PROSE = "No prose draft yet. Setup/context loaded without changing your draft."
+_LANE_YAML_ROUTED = "File contained setup data (not prose). Editor unchanged; setup populated."
+_LANE_CONTEXT_ROUTED = "File contained a state comment block. Context updated; editor unchanged."
 
-def _sync_editor_to_narrative() -> None:
-    set_narrative_value("draft_text", st.session_state.get("draft_text", ""))
+
+# ── Text-payload classifier ───────────────────────────────────────────────────
+
+def classify_text_payload(text: str) -> str:
+    """Classify a text payload into one of four lanes.
+
+    Returns
+    -------
+    "prose"        — regular narrative text; goes into the draft editor.
+    "setup_yaml"   — YAML dict with scene-setup keys; routes to scene_setup lane.
+    "context_block"— HTML comment block containing ``CURRENT STATE``; routes to context lane.
+    "unknown"      — could not be classified; caller decides.
+    """
+    stripped = text.strip()
+    if not stripped:
+        return "unknown"
+    if stripped.startswith("<!--") and "CURRENT STATE" in stripped.upper():
+        return "context_block"
+    try:
+        parsed = yaml.safe_load(stripped)
+    except yaml.YAMLError:
+        parsed = None
+    if isinstance(parsed, dict) and set(parsed).intersection(SCENE_SETUP_HINT_KEYS):
+        return "setup_yaml"
+    return "prose"
 
 
-def _sync_scene_setup_yaml() -> None:
-    set_narrative_value("scene_setup_yaml", st.session_state.get("scene_setup_yaml", ""))
+# ── Legacy alias kept for internal callers (maps to new classifier) ───────────
 
+def _classify_loaded_content(payload: str) -> str:
+    """Internal wrapper used by save/load helpers (maps legacy labels)."""
+    kind = classify_text_payload(payload)
+    if kind == "setup_yaml":
+        return "setup"
+    if kind == "context_block":
+        return "context"
+    return "prose"
+
+
+# ── Setup helpers ─────────────────────────────────────────────────────────────
 
 def _as_setup_dict(payload: str) -> dict | None:
     try:
@@ -79,14 +117,6 @@ def _as_setup_dict(payload: str) -> dict | None:
 def _looks_like_context_comment(payload: str) -> bool:
     stripped = payload.lstrip()
     return stripped.startswith("<!--") and "CURRENT STATE" in stripped.upper()
-
-
-def _classify_loaded_content(payload: str) -> str:
-    if _as_setup_dict(payload) is not None:
-        return "setup"
-    if _looks_like_context_comment(payload):
-        return "context"
-    return "prose"
 
 
 def _setup_yaml_from_dict(scene_setup: dict) -> str:
@@ -136,6 +166,69 @@ def _ingest_non_prose(payload: str, kind: str) -> None:
         set_narrative_value("loaded_context_note", note)
         set_narrative_value("context_cards", {"Current Context": note[:1200]})
 
+
+# ── Setup validation ──────────────────────────────────────────────────────────
+
+def _validate_setup_for_draft(setup: dict) -> list[str]:
+    """Return list of human-readable error messages for missing/invalid setup fields."""
+    errors: list[str] = []
+    location = str(setup.get("location_current", "")).strip()
+    if not location or location.lower() in ("unknown", "not set", ""):
+        errors.append("Location is missing or set to 'Unknown'. Set a real location before drafting.")
+    who = setup.get("who_present", [])
+    if not isinstance(who, list):
+        who = []
+    if not any(str(w).strip() for w in who):
+        errors.append("'Present' is empty. Add at least one character before drafting.")
+    goal = str(setup.get("scene_goal", "")).strip()
+    if not goal:
+        errors.append("Scene goal is empty. Set a goal so the model knows what to accomplish.")
+    return errors
+
+
+# ── Prompt contract ───────────────────────────────────────────────────────────
+
+def _build_prompt_contract(
+    action: str,
+    scene_id: str,
+    scene_path: Path | None,
+    setup: dict,
+    lore_ids: list[str] | None = None,
+    voice_ids: list[str] | None = None,
+    draft_source: str = "unknown",
+    setup_source: str = "runtime_override",
+) -> dict[str, Any]:
+    """Build and store the prompt contract for a pipeline call."""
+    contract: dict[str, Any] = {
+        "action": action,
+        "scene_id": scene_id,
+        "scene_path": str(scene_path) if scene_path else None,
+        "setup": {
+            "location": setup.get("location_current", ""),
+            "time": setup.get("time_of_day", ""),
+            "present": setup.get("who_present", []),
+            "goal": setup.get("scene_goal", ""),
+        },
+        "toggles": {
+            "simulator": narrative_value("qs_enabled", True),
+            "atmosphere": bool(st.session_state.get("texture_enabled", True)),
+            "detail_level": int(st.session_state.get("texture_strength", 2)),
+            "randomness": int(st.session_state.get("texture_surprise", 2)),
+        },
+        "retrieval": {
+            "lore_ids": lore_ids or [],
+            "voice_ids": voice_ids or [],
+        },
+        "sources": {
+            "setup_source": setup_source,
+            "draft_source": draft_source,
+        },
+    }
+    set_narrative_value("last_prompt_contract", contract)
+    return contract
+
+
+# ── Location options ──────────────────────────────────────────────────────────
 
 def _load_locations_from_world() -> list[str]:
     locations_path = workspace_root() / "world" / "locations.yaml"
@@ -211,6 +304,8 @@ def _location_options() -> list[str]:
     return options
 
 
+# ── Scene load/save ───────────────────────────────────────────────────────────
+
 def _load_selected_scene() -> None:
     path = current_scene_path()
     if not path:
@@ -219,21 +314,29 @@ def _load_selected_scene() -> None:
     setup = load_scene_setup(path)
     if setup:
         _set_scene_setup(setup)
+        setup_source = "per-scene setup file"
     else:
         _set_scene_setup(_default_setup_from_ledger())
+        setup_source = "state.yaml"
 
     loaded_text = load_scene_text(path)
     kind = _classify_loaded_content(loaded_text)
     set_narrative_value("loaded_scene_kind", kind)
 
     if kind == "prose":
+        # Keep draft_text and draft_text_prose in sync
         set_narrative_value("draft_text", loaded_text)
+        set_narrative_value("draft_text_prose", loaded_text)
         set_narrative_value("context_cards", _normalize_setup(narrative_value("scene_setup", {})))
-        set_narrative_value("load_scene_feedback", {"setup": True, "context": True, "prose": True})
+        set_narrative_value("lane_notice", "")
+        set_narrative_value("load_scene_feedback", {"setup": True, "context": True, "prose": True, "setup_source": setup_source})
         return
 
     _ingest_non_prose(loaded_text, kind)
-    set_narrative_value("load_scene_feedback", {"setup": True, "context": True, "prose": False})
+    # Do NOT overwrite the editor for non-prose content.
+    lane_msg = _LANE_YAML_ROUTED if kind == "setup" else _LANE_CONTEXT_ROUTED
+    set_narrative_value("lane_notice", lane_msg)
+    set_narrative_value("load_scene_feedback", {"setup": True, "context": True, "prose": False, "setup_source": setup_source})
 
 
 def _result_text(result: dict | None) -> str:
@@ -247,6 +350,7 @@ def _apply_pending_draft_text_update() -> None:
     if pending is not None:
         set_narrative_value("pending_draft_text", None)
         set_narrative_value("draft_text", pending)
+        set_narrative_value("draft_text_prose", pending)
 
 
 def _queue_draft_text_update(text: str) -> None:
@@ -265,6 +369,18 @@ def _save_draft(scene_path: Path, text: str) -> None:
     st.toast("Draft saved", icon="✅")
 
 
+def _sync_editor_to_narrative() -> None:
+    val = st.session_state.get("draft_text", "")
+    set_narrative_value("draft_text", val)
+    set_narrative_value("draft_text_prose", val)
+
+
+def _sync_scene_setup_yaml() -> None:
+    set_narrative_value("scene_setup_yaml", st.session_state.get("scene_setup_yaml", ""))
+
+
+# ── Context card renderer ─────────────────────────────────────────────────────
+
 def _render_context_card(label: str, value: str) -> None:
     st.markdown(
         f"""
@@ -277,16 +393,22 @@ def _render_context_card(label: str, value: str) -> None:
     )
 
 
+# ── Main render ───────────────────────────────────────────────────────────────
+
 def render() -> None:
     _apply_pending_draft_text_update()
+
+    dev_mode = ui_value("developer_mode", False)
+
     with st.expander("How to use the Writing Surface"):
         st.markdown(
             """
 1. Select a scene on the left.
-2. Click Load Scene.
-3. Edit or write prose in the center.
-4. Adjust controls on the right.
-5. Use Draft Scene to generate.
+2. Click **Load Scene** to populate the editor and setup fields.
+3. Fill in Location, Time, Present, and Goal — required before drafting.
+4. Write or edit prose in the center editor.
+5. Click **Draft Scene** to generate. Missing setup = hard stop with a clear message.
+6. Use **Save Setup** to persist setup per scene. Use **Save Draft** to persist prose.
 """
         )
 
@@ -306,14 +428,19 @@ def render() -> None:
             current_selection = narrative_value("selected_scene", "")
             if current_selection not in scene_names:
                 current_selection = scene_names[0]
-            selected = st.selectbox("Scenes", options=scene_names, index=scene_names.index(current_selection), key="write_scene_selector")
+            selected = st.selectbox(
+                "Scenes",
+                options=scene_names,
+                index=scene_names.index(current_selection),
+                key="write_scene_selector",
+            )
             set_narrative_value("selected_scene", selected)
 
         if selected and st.button(
             "Load scene",
             use_container_width=True,
             key="write_load_scene",
-            help="Load this scene's setup and prose into the editor.",
+            help="Load this scene's setup and prose into the editor. If the file contains setup YAML or a state comment, it is routed to the appropriate lane — the prose editor is only updated when actual prose is found.",
         ):
             _load_selected_scene()
 
@@ -321,14 +448,17 @@ def render() -> None:
         if isinstance(load_feedback, dict) and load_feedback:
             st.success("Scene loaded")
             st.caption("Loaded components:")
-            st.caption(f"- Setup {'✓' if load_feedback.get('setup') else '✗'}")
+            st.caption(f"- Setup ({'✓' if load_feedback.get('setup') else '✗'}, source: {load_feedback.get('setup_source', '?')})")
             st.caption(f"- Context {'✓' if load_feedback.get('context') else '✗'}")
             prose_status = "✓ (inserted into Draft editor)" if load_feedback.get("prose") else "✗ (none found)"
             st.caption(f"- Prose {prose_status}")
             if not load_feedback.get("prose"):
-                st.info(
-                    "This scene doesn’t have prose yet. You can start writing here or click Draft Scene to generate one."
-                )
+                st.info(_LANE_NO_PROSE)
+
+        # Lane notice banner (set after any load that doesn't put prose in editor)
+        lane_notice = narrative_value("lane_notice", "")
+        if lane_notice:
+            st.info(lane_notice)
 
         new_name = st.text_input("New scene name", key="write_new_scene_name")
         c1, c2 = st.columns(2)
@@ -341,7 +471,9 @@ def render() -> None:
             path = create_scene(new_name)
             set_narrative_value("selected_scene", path.name)
             set_narrative_value("draft_text", "")
+            set_narrative_value("draft_text_prose", "")
             set_narrative_value("loaded_scene_kind", "prose")
+            set_narrative_value("lane_notice", "")
             _set_scene_setup(_default_setup_from_ledger())
             st.toast("Scene created", icon="✅")
             st.rerun()
@@ -384,11 +516,13 @@ def render() -> None:
             st.rerun()
 
     with col_main:
-        st.subheader("Draft", help="Write your scene prose here.")
-        st.caption("Scene Setup — saved per scene. Use Save Setup to persist.")
+        st.subheader("Draft", help="Write your scene prose here. This editor shows prose only — setup and context are in separate lanes.")
+        st.caption("Scene Setup — saved per scene. Fill in all fields before drafting.")
 
         setup = _normalize_setup(narrative_value("scene_setup", {}) or _default_setup_from_ledger())
         r1, r2, r3, r4 = st.columns(4)
+
+        # ── Location ──────────────────────────────────────────────────────────
         location_options = _location_options()
         current_location = str(setup.get("location_current", "")).strip()
         location_choice = current_location if current_location in location_options else "Custom"
@@ -399,11 +533,17 @@ def render() -> None:
             options=location_options,
             index=location_options.index(location_choice),
             key="write_location_select",
-            help="Where the scene happens",
+            help="Where the scene happens. Required before drafting.",
         )
-        custom_location = r1.text_input("Custom location", value=current_location if location_choice == "Custom" else "", key="write_location_custom")
+        custom_location = r1.text_input(
+            "Custom location",
+            value=current_location if location_choice == "Custom" else "",
+            key="write_location_custom",
+            placeholder="Type a location…",
+        )
         setup["location_current"] = selected_location if selected_location != "Custom" else custom_location.strip()
 
+        # ── Time ──────────────────────────────────────────────────────────────
         current_time = str(setup.get("time_of_day", "")).strip()
         time_options = [*TIME_OF_DAY_OPTIONS, "Custom"]
         time_choice = current_time if current_time in time_options else "Custom"
@@ -412,41 +552,58 @@ def render() -> None:
             options=time_options,
             index=time_options.index(time_choice),
             key="write_time_select",
-            help="Time of day",
+            help="Time of day for the scene.",
         )
-        custom_time = r2.text_input("Custom time", value=current_time if time_choice == "Custom" else "", key="write_time_custom")
+        custom_time = r2.text_input(
+            "Custom time",
+            value=current_time if time_choice == "Custom" else "",
+            key="write_time_custom",
+            placeholder="e.g. mid-morning",
+        )
         setup["time_of_day"] = selected_time if selected_time != "Custom" else custom_time.strip()
 
+        # ── Present ───────────────────────────────────────────────────────────
         setup["who_present"] = [
             name.strip()
             for name in r3.text_input(
                 "Present",
                 value=", ".join(setup.get("who_present", [])),
                 key="write_present",
-                help="Characters in the scene",
+                help="Comma-separated list of characters in the scene. Required before drafting.",
+                placeholder="e.g. Phoenix, Putin",
             ).split(",")
             if name.strip()
         ]
+
+        # ── Goal ──────────────────────────────────────────────────────────────
         setup["scene_goal"] = r4.text_input(
             "Goal",
             value=str(setup.get("scene_goal", "")),
             key="write_goal",
-            help="What the scene needs to accomplish",
+            help="What this scene needs to accomplish. Required before drafting.",
+            placeholder="e.g. Phoenix confronts him about the letter",
         )
+
+        # ── Tone & Constraints ────────────────────────────────────────────────
         setup["tone"] = st.text_input(
             "Tone",
             value=str(setup.get("tone", "")),
             key="write_tone",
             help="The intended emotional or stylistic tone for this draft.",
+            placeholder="e.g. restrained, observational",
         )
         setup["constraints"] = st.text_area(
             "Constraints",
             value=str(setup.get("constraints", "")),
             key="write_constraints",
             help="Any must-follow constraints for this draft.",
+            placeholder="e.g. No dialogue in the first paragraph",
         )
+
+        # Sync setup back to session state immediately after every widget render.
         _set_scene_setup(setup)
 
+        # ── Draft editor ──────────────────────────────────────────────────────
         st.text_area(
             "Draft",
             key="draft_text",
@@ -455,16 +612,20 @@ def render() -> None:
             help="Write prose only. Setup and context are shown in separate panels.",
         )
 
+        # ── Scene Setup expander (Developer Mode shows raw YAML) ──────────────
         with st.expander("Scene Setup", expanded=False):
-            st.caption("Structured setup for this scene. Optional to edit directly.")
-            st.text_area("Scene Setup", key="scene_setup_yaml", height=220, on_change=_sync_scene_setup_yaml)
-            if st.button("Apply setup edits", key="write_apply_setup_yaml"):
-                parsed = _as_setup_dict(narrative_value("scene_setup_yaml", ""))
-                if parsed is None:
-                    st.warning("Could not parse setup. Please use scene setup keys and valid structured format.")
-                else:
-                    _set_scene_setup(parsed)
-                    st.toast("Setup updated", icon="✅")
+            st.caption("Structured setup for this scene. Edit the fields above, or paste YAML here in Developer Mode.")
+            if dev_mode:
+                st.text_area("Scene Setup YAML", key="scene_setup_yaml", height=220, on_change=_sync_scene_setup_yaml)
+                if st.button("Apply setup edits", key="write_apply_setup_yaml"):
+                    parsed = _as_setup_dict(narrative_value("scene_setup_yaml", ""))
+                    if parsed is None:
+                        st.warning("Could not parse setup. Please use scene setup keys and valid structured format.")
+                    else:
+                        _set_scene_setup(parsed)
+                        st.toast("Setup updated", icon="✅")
+            else:
+                st.caption("Enable Developer Mode (sidebar) to edit YAML directly.")
 
             selected_path = current_scene_path()
             if selected_path and narrative_value("loaded_scene_kind") == "setup":
@@ -488,13 +649,18 @@ def render() -> None:
 
     with col_right:
         st.subheader("Writing Controls", help="Writing actions and tools.")
-        st.checkbox("Writing Simulator", key="qs_enabled", help="Toggle simulator planning and judging before final output.")
-        st.selectbox("Mode", ["FAST", "STANDARD", "HARDCORE"], key="qs_mode", help="Choose generation intensity and strictness level.")
-        st.checkbox("Atmosphere", key="texture_enabled", help="Add environmental detail suggestions to generated prose.")
-        st.slider("Detail level", 0, 3, key="texture_strength")
-        st.slider("Randomness", 0, 5, key="texture_surprise")
+        st.checkbox("Writing Simulator", key="qs_enabled", help="Enables scene planning and quality judging before generating the final draft.")
+        st.selectbox("Mode", ["FAST", "STANDARD", "HARDCORE"], key="qs_mode", help="FAST: single pass. STANDARD: plan + judge + optional rewrite. HARDCORE: always rewrites.")
+        st.checkbox("Atmosphere", key="texture_enabled", help="Adds environmental detail suggestions (sounds, lighting, objects) to generated prose.")
+        st.slider("Detail level", 0, 3, key="texture_strength", help="How many atmospheric details to inject (0 = off).")
+        st.slider("Randomness", 0, 5, key="texture_surprise", help="How many unusual/unexpected details to include.")
 
-        if st.button("Preview atmosphere notes", use_container_width=True, key="write_inject_texture"):
+        if st.button(
+            "Preview atmosphere notes",
+            use_container_width=True,
+            key="write_inject_texture",
+            help="Generate atmosphere notes for the current location without drafting.",
+        ):
             ledger = load_continuity_ledger(workspace_root() / "state.yaml")
             location = setup.get("location_current") or ledger.location_current
             location_yaml = load_location_yaml(str(location), workspace_root())
@@ -518,8 +684,13 @@ def render() -> None:
                 st.write({"judge": narrative_value("qs_last_judge")})
             if narrative_value("qs_last_bundle"):
                 st.write({"applied_constraints": narrative_value("qs_last_bundle")})
+            if dev_mode:
+                contract = narrative_value("last_prompt_contract", {})
+                if contract:
+                    st.caption("Prompt Contract (Developer Mode)")
+                    st.json(contract)
 
-        st.subheader("Context", help="Story facts currently in play for consistency.")
+        st.subheader("Context", help="Story facts currently in play for consistency. Read-only — edit via Scene Setup fields above.")
         context_data = narrative_value("context_cards", {}) or _normalize_setup(narrative_value("scene_setup", {}))
         if isinstance(context_data, dict) and all(k in context_data for k in ["location_current", "time_of_day", "who_present", "scene_goal"]):
             _render_context_card("Location", str(context_data.get("location_current", "—")))
@@ -532,6 +703,7 @@ def render() -> None:
             for label, value in context_data.items() if isinstance(context_data, dict) else []:
                 _render_context_card(str(label), str(value))
 
+    # ── Action bar ────────────────────────────────────────────────────────────
     a1, a2, a3, a4, a5 = st.columns(5)
 
     if a1.button(
@@ -539,27 +711,63 @@ def render() -> None:
         use_container_width=True,
         type="primary",
         key="write_action_gold",
-        help="Generate a full draft for the selected scene using current setup and controls.",
+        help="Generate a full draft using the current Scene Setup. All required fields (Location, Present, Goal) must be filled in.",
     ):
         scene_path = current_scene_path()
-        if scene_path:
-            mode = str(narrative_value("qs_mode", "STANDARD") or "STANDARD")
-            result = run_action("Draft (Gold)", lambda: produce_gold(scene_path, workspace_root(), mode=mode), persist_result="draft_gold")
-            drafted_text = _result_text(result)
-            if isinstance(result, dict):
-                set_narrative_value("qs_last_plan", result.get("plan", {}))
-                set_narrative_value("qs_last_judge", result.get("judge", {}))
-                set_narrative_value("qs_last_rewrite", result.get("rewrite", {}))
-                set_narrative_value("qs_last_bundle", result.get("bundle", {}))
-                bundle = result.get("bundle", {}) if isinstance(result.get("bundle", {}), dict) else {}
-                set_narrative_value("voice_bank_hits", bundle.get("voice_hits", []))
-                set_narrative_value("canon_hits", bundle.get("canon_hits", []))
-                set_narrative_value("required_misread", bundle.get("required_misread"))
-            if drafted_text:
-                _save_draft(scene_path, drafted_text)
-                if _classify_loaded_content(drafted_text) == "prose":
-                    add_version("Gold Draft", drafted_text)
-                    _queue_draft_text_update(drafted_text)
+        if not scene_path:
+            st.error("No scene selected. Select a scene from the list and click Load Scene first.")
+        else:
+            # ── Hard setup validation ──────────────────────────────────────
+            current_setup = _normalize_setup(narrative_value("scene_setup", {}))
+            validation_errors = _validate_setup_for_draft(current_setup)
+            if validation_errors:
+                for err in validation_errors:
+                    st.error(f"Setup required: {err}")
+                st.toast("Draft aborted — fix setup first.", icon="🚫")
+            else:
+                # ── Build prompt contract ──────────────────────────────────
+                _build_prompt_contract(
+                    action="Draft (Gold)",
+                    scene_id=scene_path.stem,
+                    scene_path=scene_path,
+                    setup=current_setup,
+                    setup_source="runtime_override",
+                    draft_source="pipeline output",
+                )
+
+                mode = str(narrative_value("qs_mode", "STANDARD") or "STANDARD")
+                result = run_action(
+                    "Draft (Gold)",
+                    lambda: produce_gold(
+                        scene_path,
+                        workspace_root(),
+                        mode=mode,
+                        setup_override=current_setup,
+                    ),
+                    persist_result="draft_gold",
+                )
+                drafted_text = _result_text(result)
+                if isinstance(result, dict):
+                    set_narrative_value("qs_last_plan", result.get("plan", {}))
+                    set_narrative_value("qs_last_judge", result.get("judge", {}))
+                    set_narrative_value("qs_last_rewrite", result.get("rewrite", {}))
+                    set_narrative_value("qs_last_bundle", result.get("bundle", {}))
+                    bundle = result.get("bundle", {}) if isinstance(result.get("bundle", {}), dict) else {}
+                    set_narrative_value("voice_bank_hits", bundle.get("voice_hits", []))
+                    set_narrative_value("canon_hits", bundle.get("canon_hits", []))
+                    set_narrative_value("required_misread", bundle.get("required_misread"))
+                    # Update contract with setup_source from pipeline result
+                    contract = narrative_value("last_prompt_contract", {})
+                    if isinstance(contract, dict):
+                        contract["sources"]["setup_source"] = bundle.get("setup_source", "runtime_override")
+                        set_narrative_value("last_prompt_contract", contract)
+                if drafted_text:
+                    _save_draft(scene_path, drafted_text)
+                    if _classify_loaded_content(drafted_text) == "prose":
+                        add_version("Gold Draft", drafted_text)
+                        _queue_draft_text_update(drafted_text)
+                elif result is not None:
+                    st.error("Draft Scene returned no text. Check Diagnostics for details.")
 
     if a2.button(
         "Apply Consequences",
@@ -578,11 +786,11 @@ def render() -> None:
                 add_version("Revision", revised_text)
                 _queue_draft_text_update(revised_text)
 
-    if a3.button("Save Snapshot", use_container_width=True, key="write_action_commit_ledger"):
+    if a3.button("Save Snapshot", use_container_width=True, key="write_action_commit_ledger", help="Save the current draft text as a named version snapshot."):
         add_version("Manual Snapshot", narrative_value("draft_text", ""))
         st.toast("Snapshot saved", icon="✅")
 
-    if a4.button("Lint Draft", use_container_width=True, key="write_action_lint"):
+    if a4.button("Lint Draft", use_container_width=True, key="write_action_lint", help="Check the draft for style violations and clichés."):
         text = narrative_value("draft_text", "")
         banned = load_banned_phrases(workspace_root() / "banned_phrases.yaml")
         violations = run_action("Lint draft", lambda: lint_style(text, banned), persist_result="lint")
@@ -590,7 +798,7 @@ def render() -> None:
             st.session_state["last_result"]["lint"] = [v.model_dump() for v in violations]
             st.info(f"Lint found {len(violations)} issue(s)")
 
-    if a5.button("Run Simulation", use_container_width=True, key="write_action_sim"):
+    if a5.button("Run Simulation", use_container_width=True, key="write_action_sim", help="Run the consequence simulation pipeline on the selected scene."):
         scene_path = current_scene_path()
         if scene_path:
             cfg = SimulatorConfig()
@@ -603,18 +811,23 @@ def render() -> None:
                 st.success("Simulation completed")
 
     q1, q2, q3 = st.columns(3)
-    if q1.button("Draft Scene Brief", use_container_width=True, key="write_action_summary"):
+    if q1.button("Draft Scene Brief", use_container_width=True, key="write_action_summary", help="Generate a compressed summary/montage from the current draft text as beat notes."):
         beats = narrative_value("draft_text", "")
         result = run_action("Generate summary", lambda: draft_summary(beats, workspace_root()), persist_result="summary")
         summary_text = _result_text(result)
         if summary_text and _classify_loaded_content(summary_text) == "prose":
             add_version("Summary/Montage", summary_text)
             _queue_draft_text_update(f"{narrative_value('draft_text', '')}\n\n---\n{summary_text}")
-    if q2.button("Save Draft", use_container_width=True, key="write_action_commit_scene"):
+    if q2.button("Save Draft", use_container_width=True, key="write_action_commit_scene", help="Save the current prose from the editor to the scene file."):
         scene_path = current_scene_path()
         if scene_path:
             _save_draft(scene_path, narrative_value("draft_text", ""))
-    if q3.button("Save Setup", use_container_width=True, key="write_save_setup"):
+    if q3.button(
+        "Save Setup",
+        use_container_width=True,
+        key="write_save_setup",
+        help="Save the current Location/Time/Present/Goal fields to a per-scene setup file. This persists independently of the prose draft.",
+    ):
         scene_path = current_scene_path()
         if scene_path:
             save_scene_setup(scene_path, _normalize_setup(narrative_value("scene_setup", {})))

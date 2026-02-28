@@ -8,7 +8,13 @@ import yaml
 from harness.consequence import compile_behavior_constraints, load_trajectory_state
 from harness.lint.rules import load_banned_phrases
 from harness.lint.style import lint_style
-from harness.pipelines.draft import draft_scene, extract_seed_text, load_continuity_ledger
+from harness.pipelines.draft import (
+    draft_scene,
+    extract_seed_text,
+    load_continuity_ledger,
+    _apply_scene_setup_overrides,
+    _load_scene_setup,
+)
 from harness.pipelines.revise import revise_draft
 from harness.quality.models import JudgeReport, PlanSchema, RequiredMisread, VoiceHit
 from harness.scene_texture import infer_site_type
@@ -213,7 +219,13 @@ def _rewrite_text(text: str, judge: JudgeReport, required_misread: RequiredMisre
     return rewritten
 
 
-def produce_gold(scene_path: Path, workspace_root: Path, *, mode: str = "STANDARD") -> dict:
+def produce_gold(
+    scene_path: Path,
+    workspace_root: Path,
+    *,
+    mode: str = "STANDARD",
+    setup_override: dict[str, Any] | None = None,
+) -> dict:
     """
     Orchestrates:
       - load setup/context/trajectory
@@ -223,9 +235,30 @@ def produce_gold(scene_path: Path, workspace_root: Path, *, mode: str = "STANDAR
       - judge
       - rewrite (optional single pass)
     Returns dict with keys: text, plan, judge, rewrite, bundle
+
+    Parameters
+    ----------
+    setup_override:
+        Optional runtime scene setup (location_current, time_of_day, who_present,
+        scene_goal, tone, constraints) supplied by the UI.  Takes precedence over
+        both ``state.yaml`` and the per-scene ``.setup.yaml`` file for both
+        planning/judging AND draft generation.
     """
     scene_seed = extract_seed_text(scene_path.read_text(encoding="utf-8", errors="replace"))
+
+    # Apply effective setup: file-based then runtime override.
     ledger = load_continuity_ledger(workspace_root / "state.yaml")
+    file_setup = _load_scene_setup(scene_path)
+    effective_setup: dict[str, Any] = {**file_setup, **(setup_override or {})}
+    if effective_setup:
+        ledger = _apply_scene_setup_overrides(ledger, effective_setup)
+
+    setup_source = (
+        "runtime_override" if setup_override else
+        "per-scene setup file" if file_setup else
+        "state.yaml"
+    )
+
     trajectory = load_trajectory_state(workspace_root)
     behavior = compile_behavior_constraints(
         trajectory,
@@ -246,7 +279,11 @@ def produce_gold(scene_path: Path, workspace_root: Path, *, mode: str = "STANDAR
     canon_hits = _retrieve_canon_hits(query, workspace_root)
 
     plan = _build_plan(scene_seed, behavior.required_beats, trajectory)
-    draft_result = draft_scene(scene_path, workspace_root=workspace_root)
+    draft_result = draft_scene(
+        scene_path,
+        workspace_root=workspace_root,
+        setup_override=effective_setup or None,
+    )
     draft_text = str(draft_result.get("draft_text") or "")
 
     judge = _judge_text(draft_text, plan, required_misread, workspace_root, ledger.location_current)
@@ -279,6 +316,7 @@ def produce_gold(scene_path: Path, workspace_root: Path, *, mode: str = "STANDAR
         "voice_hits": [hit.model_dump() for hit in voice_hits],
         "canon_hits": canon_hits,
         "texture_profile": texture_profile,
+        "setup_source": setup_source,
     }
 
     return {
