@@ -190,6 +190,56 @@ def extract_seed_text(scene_content: str) -> str:
     return '\n'.join(lines[seed_start:]).strip()
 
 
+def _load_scene_setup(scene_path: Path) -> dict[str, Any]:
+    """Load optional per-scene setup overrides from ``*.setup.yaml``."""
+    setup_path = scene_path.with_name(f"{scene_path.stem}.setup.yaml")
+    if not setup_path.exists():
+        return {}
+    try:
+        with open(setup_path, "r", encoding="utf-8", errors="replace") as f:
+            data = yaml.safe_load(f) or {}
+    except yaml.YAMLError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _apply_scene_setup_overrides(ledger: ContinuityLedger, setup: dict[str, Any]) -> ContinuityLedger:
+    """Return a copy of ``ledger`` with scene setup values applied when provided."""
+    if not setup:
+        return ledger
+
+    updates: dict[str, Any] = {}
+    for field in ("location_current", "time_of_day", "date_or_day_count", "scene_goal"):
+        value = setup.get(field)
+        if isinstance(value, str) and value.strip():
+            updates[field] = value.strip()
+
+    who_present = setup.get("who_present")
+    if isinstance(who_present, str):
+        parsed = [name.strip() for name in who_present.split(",") if name.strip()]
+        updates["who_present"] = parsed
+    elif isinstance(who_present, list):
+        parsed = [str(name).strip() for name in who_present if str(name).strip()]
+        updates["who_present"] = parsed
+
+    tone = setup.get("tone")
+    if isinstance(tone, str) and tone.strip():
+        updates["tone_profile"] = tone.strip()
+
+    constraints = setup.get("constraints")
+    if isinstance(constraints, str) and constraints.strip():
+        base = ledger.physical_constraints if isinstance(ledger.physical_constraints, dict) else {}
+        updates["physical_constraints"] = {
+            **base,
+            "scene_setup_constraints": constraints.strip(),
+        }
+
+    if not updates:
+        return ledger
+
+    return ledger.model_copy(update=updates)
+
+
 def draft_scene(
     scene_path: Path,
     workspace_root: Path = _cfg.settings.workspace_root,
@@ -224,6 +274,7 @@ def draft_scene(
 
     state_path = workspace_root / "state.yaml"
     ledger = load_continuity_ledger(state_path)
+    ledger = _apply_scene_setup_overrides(ledger, _load_scene_setup(scene_path))
 
     rules_path = workspace_root / "style_rules.yaml"
     rules = load_style_rules(rules_path)
