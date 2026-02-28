@@ -3,7 +3,11 @@ import pytest
 import yaml
 from pathlib import Path
 from unittest.mock import patch, MagicMock
-from harness.pipelines.draft import load_continuity_ledger, extract_seed_text
+from harness.pipelines.draft import (
+    load_continuity_ledger,
+    extract_seed_text,
+    _apply_scene_setup_overrides,
+)
 
 
 # ── load_continuity_ledger ──────────────────────────────────────────
@@ -105,6 +109,67 @@ class TestExtractSeedText:
         content = "# Scene 0001 — Title\n"
         seed = extract_seed_text(content)
         assert seed == ""
+
+
+class TestSceneSetupOverrides:
+    def test_scene_setup_overrides_location_cast_and_tone(self, tmp_path):
+        state_path = tmp_path / "state.yaml"
+        state_path.write_text(
+            yaml.safe_dump(
+                {
+                    "location_current": "Office",
+                    "time_of_day": "afternoon",
+                    "date_or_day_count": "Day 8",
+                    "elapsed_time_since_last_scene": "20 minutes",
+                    "who_present": ["Phoenix"],
+                    "scene_goal": "Talk",
+                    "tone_profile": "neutral",
+                }
+            )
+        )
+        ledger = load_continuity_ledger(state_path)
+
+        setup = {
+            "location_current": "Pool Antechamber",
+            "time_of_day": "Late morning",
+            "who_present": ["Putin", "Phoenix"],
+            "scene_goal": "Phoenix wants to watch him swim",
+            "tone": "restrained and flirty",
+        }
+
+        overridden = _apply_scene_setup_overrides(ledger, setup)
+
+        assert overridden.location_current == "Pool Antechamber"
+        assert overridden.time_of_day == "Late morning"
+        assert overridden.who_present == ["Putin", "Phoenix"]
+        assert overridden.scene_goal == "Phoenix wants to watch him swim"
+        assert overridden.tone_profile == "restrained and flirty"
+
+    def test_scene_setup_constraints_merge_into_physical_constraints(self, tmp_path):
+        state_path = tmp_path / "state.yaml"
+        state_path.write_text(
+            yaml.safe_dump(
+                {
+                    "location_current": "Pool",
+                    "time_of_day": "morning",
+                    "date_or_day_count": "Day 3",
+                    "elapsed_time_since_last_scene": "5 minutes",
+                    "who_present": ["Phoenix"],
+                    "physical_constraints": {"restraint_type": "wrist cuffs"},
+                }
+            )
+        )
+        ledger = load_continuity_ledger(state_path)
+
+        overridden = _apply_scene_setup_overrides(
+            ledger,
+            {"constraints": "Keep him restrained while she teases."},
+        )
+
+        assert overridden.physical_constraints == {
+            "restraint_type": "wrist cuffs",
+            "scene_setup_constraints": "Keep him restrained while she teases.",
+        }
 
 
 # ── draft_scene (integration with mocks) ────────────────────────────
