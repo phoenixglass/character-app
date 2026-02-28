@@ -14,6 +14,7 @@ from harness.pipelines.revise import revise_draft
 from harness.pipelines.simulate import simulate_scene
 from harness.pipelines.quality import produce_gold
 from harness.scene_texture import generate_scene_texture, infer_site_type, load_location_yaml
+from ui.artifacts import sanitize_prose
 from ui.layout import (
     add_version,
     build_texture_policy,
@@ -674,7 +675,19 @@ def render() -> None:
                 policy=build_texture_policy(),
             )
             st.caption(f"Atmosphere profile: {site_type}")
-            st.write(texture)
+            # Render texture cleanly — avoid dumping raw dicts/lists as blobs
+            if isinstance(texture, str):
+                st.markdown(texture)
+            elif isinstance(texture, dict):
+                for _tex_key, _tex_val in texture.items():
+                    if _tex_val:
+                        st.caption(str(_tex_key).replace("_", " ").title())
+                        if isinstance(_tex_val, (dict, list)):
+                            st.json(_tex_val)
+                        else:
+                            st.write(str(_tex_val))
+            elif texture is not None:
+                st.write(str(texture))
 
         with st.expander("Show reasoning", expanded=False):
             st.caption(f"Loaded lane: {narrative_value('loaded_scene_kind', 'unknown')}")
@@ -817,7 +830,9 @@ def render() -> None:
         summary_text = _result_text(result)
         if summary_text and _classify_loaded_content(summary_text) == "prose":
             add_version("Summary/Montage", summary_text)
-            _queue_draft_text_update(f"{narrative_value('draft_text', '')}\n\n---\n{summary_text}")
+            # Sanitize before appending to prevent YAML/comment blobs in editor
+            clean_summary = sanitize_prose(summary_text)
+            _queue_draft_text_update(f"{narrative_value('draft_text', '')}\n\n---\n{clean_summary}")
     if q2.button("Save Draft", use_container_width=True, key="write_action_commit_scene", help="Save the current prose from the editor to the scene file."):
         scene_path = current_scene_path()
         if scene_path:
