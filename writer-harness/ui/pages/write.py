@@ -171,6 +171,22 @@ def _load_locations_from_world() -> list[str]:
     return deduped
 
 
+def _load_locations_from_lore_directory() -> list[str]:
+    locations_dir = workspace_root() / "lore" / "locations"
+    if not locations_dir.exists():
+        return []
+
+    locations: list[str] = []
+    for path in sorted(locations_dir.glob("*.txt")):
+        candidate = path.stem.replace("_", " ").replace("-", " ").strip()
+        if not candidate:
+            continue
+        normalized = " ".join(word.capitalize() for word in candidate.split())
+        if normalized not in locations:
+            locations.append(normalized)
+    return locations
+
+
 def _locations_from_existing_scenes() -> list[str]:
     locations: list[str] = []
     for path in list_scenes():
@@ -184,7 +200,12 @@ def _locations_from_existing_scenes() -> list[str]:
 
 
 def _location_options() -> list[str]:
-    options = _load_locations_from_world() or _locations_from_existing_scenes() or DEFAULT_LOCATION_OPTIONS
+    options = (
+        _load_locations_from_world()
+        or _load_locations_from_lore_directory()
+        or _locations_from_existing_scenes()
+        or DEFAULT_LOCATION_OPTIONS
+    )
     if "Custom" not in options:
         options = [*options, "Custom"]
     return options
@@ -411,6 +432,18 @@ def render() -> None:
             value=str(setup.get("scene_goal", "")),
             key="write_goal",
             help="What the scene needs to accomplish",
+        )
+        setup["tone"] = st.text_input(
+            "Tone",
+            value=str(setup.get("tone", "")),
+            key="write_tone",
+            help="The intended emotional or stylistic tone for this draft.",
+        )
+        setup["constraints"] = st.text_area(
+            "Constraints",
+            value=str(setup.get("constraints", "")),
+            key="write_constraints",
+            help="Any must-follow constraints for this draft.",
         )
         _set_scene_setup(setup)
 
