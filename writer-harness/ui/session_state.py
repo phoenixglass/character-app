@@ -103,6 +103,12 @@ def _default_workspace() -> str:
 def init_session_state() -> None:
     st.session_state.setdefault("workspace_root", _default_workspace())
 
+    # Artifact bus — top-level keys, not nested in narrative_state to avoid
+    # sync confusion.  _ensure_artifact_store() in ui.artifacts calls these
+    # same setdefaults, so they are safe to call multiple times.
+    st.session_state.setdefault("artifacts", {})
+    st.session_state.setdefault("artifact_index", [])
+
     ui_state = st.session_state.setdefault("ui_state", deepcopy(UI_DEFAULTS))
     narrative_state = st.session_state.setdefault("narrative_state", deepcopy(NARRATIVE_DEFAULTS))
 

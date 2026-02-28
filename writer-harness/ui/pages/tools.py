@@ -50,6 +50,38 @@ def _apply_runtime_config(provider: str, openai_key: str, anthropic_key: str) ->
     harness_config.settings.anthropic_api_key = anthropic_key
 
 
+_SEVERITY_ICON = {"error": "🔴", "warning": "🟡", "info": "🔵"}
+
+
+def _render_violations(violations: list, label: str) -> None:
+    """Render lint violations as a clean, readable list (no raw dict blobs)."""
+    count = len(violations)
+    if count == 0:
+        st.success(f"No {label} violations found.")
+        return
+    errors = sum(1 for v in violations if getattr(v, "severity", None) == "error" or (isinstance(v, dict) and v.get("severity") == "error"))
+    warnings = count - errors
+    st.warning(f"{count} {label} violation(s): {errors} error(s), {warnings} warning(s)")
+    with st.expander(f"View {label} violations", expanded=count <= 10):
+        for v in violations:
+            if hasattr(v, "model_dump"):
+                d = v.model_dump()
+            elif isinstance(v, dict):
+                d = v
+            else:
+                st.caption(f"• {v}")
+                continue
+            sev = d.get("severity", "info")
+            icon = _SEVERITY_ICON.get(sev, "•")
+            line_ref = f" (line {d['line_number']})" if d.get("line_number") else ""
+            msg = d.get("message", "")
+            ctx = d.get("context", "")
+            st.caption(f"{icon} {msg}{line_ref}")
+            if ctx:
+                st.code(ctx, language=None)
+    st.caption("Full results saved — see **Output** page for details.")
+
+
 def render(mode: str = "all") -> None:
     st.subheader("Tools")
     scene_path = current_scene_path()
@@ -66,14 +98,14 @@ def render(mode: str = "all") -> None:
                 banned = load_banned_phrases(workspace_root() / "banned_phrases.yaml")
                 violations = run_action("Style lint", lambda: lint_style(text, banned), persist_result="tool_style_lint")
                 if violations is not None:
-                    st.write([v.model_dump() for v in violations])
+                    _render_violations(violations, "style")
 
             if st.button("Run continuity lint", use_container_width=True, key="tools_run_continuity_lint", help="Check the current draft for continuity errors — characters who shouldn't be present, wrong location references, timeline inconsistencies, etc."):
                 text = st.session_state.get("draft_text", "")
                 ledger = load_continuity_ledger(workspace_root() / "state.yaml")
                 violations = run_action("Continuity lint", lambda: lint_continuity(text, ledger), persist_result="tool_continuity_lint")
                 if violations is not None:
-                    st.write([v.model_dump() for v in violations])
+                    _render_violations(violations, "continuity")
         else:
             st.info("Texture page contains lint and texture-oriented checks.")
 
@@ -85,7 +117,7 @@ def render(mode: str = "all") -> None:
                     cfg = SimulatorConfig()
                     result = run_action("Simulator", lambda: simulate_scene(scene_path, workspace_root(), simulator_config=cfg), persist_result="tool_sim")
                     if result:
-                        st.json(result)
+                        st.success("Simulation complete — results saved to Output page.")
                 else:
                     st.warning("Select a scene on WRITE page first.")
         else:

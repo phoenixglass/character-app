@@ -11,6 +11,19 @@ import yaml
 from harness.models import TexturePolicy
 from ui.session_state import init_session_state, set_narrative_value, sync_legacy_aliases
 
+# Mapping from persist_result key → artifact kind
+_PERSIST_TO_KIND: dict[str, str] = {
+    "draft_gold": "draft",
+    "revise": "revision",
+    "summary": "summary",
+    "lint": "lint",
+    "simulate": "simulation",
+    "tool_style_lint": "lint",
+    "tool_continuity_lint": "lint",
+    "tool_sim": "simulation",
+    "texture_preview": "texture_preview",
+}
+
 
 def workspace_root() -> Path:
     return Path(st.session_state["workspace_root"])
@@ -98,6 +111,9 @@ def run_action(label: str, fn: Callable[[], dict | str | None], *, persist_resul
         set_narrative_value("last_error", "")
         set_narrative_value("last_traceback", "")
         sync_legacy_aliases()
+        # Register artifact for every successful action result
+        if result is not None:
+            _register_artifact(label, persist_result, result)
         return result
     except Exception as exc:  # noqa: BLE001
         set_narrative_value("last_error", str(exc))
@@ -105,6 +121,29 @@ def run_action(label: str, fn: Callable[[], dict | str | None], *, persist_resul
         st.toast(f"{label} failed", icon="❌")
         st.error(f"{label} failed: {exc}")
         return None
+
+
+def _register_artifact(label: str, persist_result: str, result: object) -> None:
+    """Normalize result into lanes and write to the central artifact store."""
+    try:
+        from ui.artifacts import add_artifact, normalize_result_to_lanes  # noqa: PLC0415
+
+        lanes = normalize_result_to_lanes(result)
+        scene_id = (
+            st.session_state.get("narrative_state", {}).get("selected_scene")
+            or st.session_state.get("selected_scene")
+            or None
+        )
+        page = (
+            st.session_state.get("ui_state", {}).get("page")
+            or st.session_state.get("page")
+            or "WRITE"
+        )
+        kind = _PERSIST_TO_KIND.get(persist_result, "other")
+        add_artifact(kind=kind, title=label, scene_id=scene_id, page=page, lanes=lanes)
+    except Exception:  # noqa: BLE001
+        # Artifact registration must never crash the main action flow.
+        pass
 
 
 def add_version(label: str, text: str) -> None:
