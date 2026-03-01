@@ -29,3 +29,26 @@ def test_load_locations_from_lore_directory(tmp_path, monkeypatch):
         "Novo Ogaryovo",
         "The Inner Office Kremlin",
     ]
+
+
+
+def test_on_scene_selector_change_loads_selected_scene(monkeypatch):
+    from ui.pages import write
+
+    called = {"loaded": False}
+    session = {
+        "write_scene_selector": "scene_02.md",
+        "ui_state": {},
+        "narrative_state": {},
+    }
+    monkeypatch.setattr(write.st, "session_state", session)
+
+    def _fake_load():
+        called["loaded"] = True
+
+    monkeypatch.setattr(write, "_load_selected_scene", _fake_load)
+
+    write._on_scene_selector_change()
+
+    assert session["narrative_state"]["selected_scene"] == "scene_02.md"
+    assert called["loaded"] is True

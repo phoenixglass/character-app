@@ -29,3 +29,24 @@ def test_save_and_load_scene_setup(tmp_path: Path):
     save_scene_setup(scene_path, {"location_current": "Atrium", "who_present": ["A"]})
 
     assert load_scene_setup(scene_path) == {"location_current": "Atrium", "who_present": ["A"]}
+
+
+
+def test_save_and_load_ui_state_round_trip(tmp_path: Path, monkeypatch):
+    from ui import layout
+
+    session = {
+        "ui_state": {"page": "WRITE", "auto_save_drafts": True},
+        "narrative_state": {"selected_scene": "scene_a.md", "draft_text": "Draft text"},
+    }
+    monkeypatch.setattr(layout.st, "session_state", session)
+
+    target = tmp_path / "state.yaml"
+    written = layout.save_ui_state(target)
+    assert written == target
+
+    session["ui_state"] = {}
+    session["narrative_state"] = {}
+    assert layout.load_ui_state(target) is True
+    assert session["ui_state"]["page"] == "WRITE"
+    assert session["narrative_state"]["selected_scene"] == "scene_a.md"

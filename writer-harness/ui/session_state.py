@@ -25,6 +25,7 @@ UI_DEFAULTS: dict[str, Any] = {
     "texture_surprise": 2,
     "authenticated": False,
     "developer_mode": False,
+    "auto_save_drafts": True,
 }
 
 NARRATIVE_DEFAULTS: dict[str, Any] = {
