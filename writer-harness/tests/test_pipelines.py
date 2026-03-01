@@ -7,7 +7,11 @@ from harness.pipelines.draft import (
     load_continuity_ledger,
     extract_seed_text,
     _apply_scene_setup_overrides,
+    _control_field_applies,
+    _find_control_field_banned_hits,
+    _planned_delta_achieved,
 )
+from harness.models import ContinuityLedger
 from ui.pages.write import classify_text_payload
 
 
@@ -171,6 +175,39 @@ class TestSceneSetupOverrides:
             "restraint_type": "wrist cuffs",
             "scene_setup_constraints": "Keep him restrained while she teases.",
         }
+
+
+class TestControlFieldTripwireHelpers:
+    def _ledger(self, **updates):
+        base = ContinuityLedger(
+            location_current="Room",
+            time_of_day="night",
+            date_or_day_count="Day 1",
+            elapsed_time_since_last_scene="10 minutes",
+            who_present=["Putin", "Phoenix"],
+        )
+        return base.model_copy(update=updates)
+
+    def test_control_field_applies_when_putin_present(self):
+        assert _control_field_applies(self._ledger()) is True
+
+    def test_control_field_exempts_memory(self):
+        assert _control_field_applies(self._ledger(memory_flag=True)) is False
+
+    def test_tripwire_detects_banned_tokens_case_insensitive(self):
+        hits = _find_control_field_banned_hits(
+            "A Flickering bulb over a Desk.",
+            self._ledger(),
+        )
+        assert "flickering" in hits
+        assert "desk" in hits
+
+    def test_planned_delta_must_appear_in_final_tail(self):
+        text = (
+            "Start. Middle section with no shift. End: she paused, then shifted control."
+        )
+        assert _planned_delta_achieved(text, "control shifted") is True
+        assert _planned_delta_achieved(text, "knowledge transfer complete") is False
 
 
 # ── draft_scene (integration with mocks) ────────────────────────────

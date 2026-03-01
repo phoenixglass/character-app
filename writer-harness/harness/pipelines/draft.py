@@ -49,6 +49,41 @@ from harness.consequence import (
 )
 
 
+def _control_field_applies(ledger: ContinuityLedger) -> bool:
+    control = ledger.control_field
+    if not control.enabled:
+        return False
+    present = {name.lower() for name in ledger.who_present}
+    control_present = any(name.lower() in present for name in control.high_control_characters)
+    if not control_present:
+        return False
+    if not control.exception_if_memory:
+        return True
+    if ledger.memory_flag:
+        return False
+    if "memory" in (ledger.tone_profile or "").lower():
+        return False
+    day_count = (ledger.date_or_day_count or "").lower()
+    return not any(token in day_count for token in ("memory", "flashback", "past"))
+
+
+def _find_control_field_banned_hits(text: str, ledger: ContinuityLedger) -> list[str]:
+    terms = ledger.control_field.motel_token_ban + ledger.control_field.generic_office_ban
+    lower = text.lower()
+    return [term for term in terms if term.lower() in lower]
+
+
+def _planned_delta_achieved(text: str, planned_delta: str) -> bool:
+    if not planned_delta.strip():
+        return True
+    tail_chars = max(int(len(text) * 0.2), 1)
+    tail = text[-tail_chars:].lower()
+    keywords = [w.lower() for w in re.findall(r"[A-Za-z]{4,}", planned_delta)]
+    if not keywords:
+        return True
+    return any(word in tail for word in keywords)
+
+
 def _load_recent_scene_context(
     workspace_root: Path,
     limit: int = 3,
@@ -470,7 +505,47 @@ def draft_scene(
             style_violations = lint_style(draft_text, banned, scene_location=ledger.location_current)
             continuity_violations = lint_continuity(draft_text, ledger)
 
-        # Persist texture to memory on success
+    # ------------------------------------------------------------------ #
+    # Control Field tripwire + auto-rewrite                              #
+    # ------------------------------------------------------------------ #
+    if _control_field_applies(ledger):
+        banned_hits = _find_control_field_banned_hits(draft_text, ledger)
+        planned_delta_failed = not _planned_delta_achieved(draft_text, ledger.planned_delta)
+        if banned_hits or planned_delta_failed:
+            control_msgs: list[str] = []
+            if banned_hits:
+                control_msgs.append(
+                    "Control Field tripwire hit banned tokens/items: "
+                    + ", ".join(sorted(set(banned_hits)))
+                )
+                control_msgs.append(
+                    "Remove motel/noir/office filler; re-render environment using Control Field cues; "
+                    "maintain continuity; implement planned_delta."
+                )
+            if planned_delta_failed:
+                control_msgs.append(
+                    "planned_delta not visibly achieved in final 20% of text; make the change explicit by scene end."
+                )
+
+            rev_system, rev_user = build_revise_prompt(
+                draft_text,
+                [*control_msgs],
+                [v.message for v in continuity_violations],
+                ledger,
+                rules,
+                world_bible=world_bible,
+            )
+            draft_text = provider.generate(
+                rev_user,
+                max_tokens=_cfg.settings.max_tokens,
+                system=rev_system,
+                temperature=0.55,
+            )
+            style_violations = lint_style(draft_text, banned, scene_location=ledger.location_current)
+            continuity_violations = lint_continuity(draft_text, ledger)
+
+    # Persist texture to memory on success
+    if texture is not None and texture_policy.texture_strength > 0:
         mem = TextureMemory(workspace_root)
         mem.record_texture(texture, scene_path.stem)
         mem.save()
