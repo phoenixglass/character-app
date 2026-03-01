@@ -169,6 +169,21 @@ class TestBuildDraftPrompt:
         system, user = build_draft_prompt(_ledger(), _rules(), "seed")
         assert "HARD RULES" in system
 
+    def test_control_field_block_injected_when_putin_present(self):
+        ledger = _ledger().model_copy(update={"who_present": ["Putin", "Phoenix"]})
+        system, user = build_draft_prompt(ledger, _rules(), "seed")
+        combined = f"{system}\n\n{user}"
+        assert "CONTROL FIELD RULE (HARD)" in combined
+        assert "Planner MUST add to location_ecology.banned_generic_items" in combined
+
+    def test_control_field_block_not_injected_for_memory_scene(self):
+        ledger = _ledger().model_copy(
+            update={"who_present": ["Putin", "Phoenix"], "memory_flag": True}
+        )
+        system, user = build_draft_prompt(ledger, _rules(), "seed")
+        combined = f"{system}\n\n{user}"
+        assert "CONTROL FIELD RULE (HARD)" not in combined
+
     def test_texture_instructions_disallow_front_loaded_list_behavior(self):
         from harness.models import SceneTexture, TexturePolicy
 

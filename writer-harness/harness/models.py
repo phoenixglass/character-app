@@ -4,6 +4,29 @@ from datetime import datetime
 from dataclasses import dataclass, field as dc_field
 
 
+class ControlField(BaseModel):
+    """Global atmosphere controls when a high-control figure is present."""
+
+    enabled: bool = True
+    mode: str = "full"
+    exception_if_memory: bool = True
+    high_control_characters: List[str] = Field(default_factory=lambda: ["Putin"])
+    motel_token_ban: List[str] = Field(default_factory=lambda: [
+        "flicker", "flickering", "crooked", "yellowish", "dingy", "shabby", "worn",
+        "coiled cord", "telephone cord", "paper cup", "waiting area", "stale",
+        "remnant", "uninviting", "grimy", "peeling",
+    ])
+    generic_office_ban: List[str] = Field(default_factory=lambda: [
+        "desk", "keyboard", "ballpoint pen", "cubicle", "printer", "office phone",
+    ])
+    world_signature_cues: List[str] = Field(default_factory=lambda: [
+        "cleared sightlines", "absence of clutter", "quiet that feels managed",
+        "precision maintenance", "soft-close doors", "indirect surveillance cues",
+        "staff logistics implied (fresh towels aligned, no stray objects)",
+        "time pressure without visible chaos", "behavioral restraint in others",
+    ])
+
+
 class ContinuityLedger(BaseModel):
     """The persistent story state."""
     location_current: str
@@ -23,6 +46,7 @@ class ContinuityLedger(BaseModel):
     strategic_goal: str = ""
     scene_objective: str = ""
     tone_profile: str = ""
+    memory_flag: bool = False
     scene_mode: str = "new_scene"
     power_dynamics: str = "ambiguous"
     proximity_level: int = 0
@@ -32,6 +56,8 @@ class ContinuityLedger(BaseModel):
     last_known_locations: Optional[Dict[str, str]] = None
     unresolved_objects: List[str] = Field(default_factory=list)
     open_threads: List[str] = Field(default_factory=list)
+    planned_delta: str = ""
+    control_field: ControlField = Field(default_factory=ControlField)
 
 
 class StyleRules(BaseModel):

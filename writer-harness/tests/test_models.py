@@ -50,6 +50,10 @@ class TestContinuityLedger:
         assert ledger.scene_goal == ""
         assert ledger.tone_profile == ""
         assert ledger.physical_constraints is None
+        assert ledger.memory_flag is False
+        assert ledger.planned_delta == ""
+        assert ledger.control_field.enabled is True
+        assert "Putin" in ledger.control_field.high_control_characters
 
     def test_serialization_roundtrip(self):
         ledger = ContinuityLedger(

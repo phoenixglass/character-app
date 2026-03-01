@@ -59,6 +59,47 @@ def _is_intimacy_scene(ledger: ContinuityLedger, seed_text: str) -> bool:
     return any(m in text for m in markers)
 
 
+def _is_memory_scene(ledger: ContinuityLedger) -> bool:
+    """True when this scene should be treated as a past-memory exception."""
+    if getattr(ledger, "memory_flag", False):
+        return True
+    if "memory" in (ledger.tone_profile or "").lower():
+        return True
+    day_count = (ledger.date_or_day_count or "").lower()
+    return any(marker in day_count for marker in ("memory", "flashback", "past"))
+
+
+def _control_field_applies(ledger: ContinuityLedger) -> bool:
+    """True when a high-control figure is present and memory exception does not apply."""
+    control = ledger.control_field
+    if not control.enabled:
+        return False
+    present = {name.lower() for name in ledger.who_present}
+    control_present = any(name.lower() in present for name in control.high_control_characters)
+    if not control_present:
+        return False
+    if control.exception_if_memory and _is_memory_scene(ledger):
+        return False
+    return True
+
+
+def _control_field_block(ledger: ContinuityLedger) -> str:
+    """Verbatim control-field block with configured token/cue lists."""
+    control = ledger.control_field
+    bans = control.motel_token_ban + control.generic_office_ban
+    return (
+        "“CONTROL FIELD RULE (HARD):\n"
+        "This scene occurs inside the ‘control field’ of a high-control figure (Putin). Wherever he is, "
+        "the environment must read as maintained, cleared, and managed—regardless of the physical location.\n"
+        "Generate tension via control, surveillance logic, precision, silence, timed interruptions, and "
+        "behavioral restraint in others—not via neglect, decay, or motel/noir clichés.\n"
+        f"BAN these tokens/ideas unless explicitly justified as intentional disguise/trap: {bans}.\n"
+        f"Prefer these cues: {control.world_signature_cues}.\n"
+        "If any detail implies neglect (crooked frames, flickering lights, random cords/trash), REMOVE it "
+        "or explicitly justify it as intentional.”"
+    )
+
+
 class PromptBuilder:
     """Assembles prompts with clearly delineated sections."""
 
@@ -328,6 +369,9 @@ def build_draft_prompt(
     texture_policy: Optional[TexturePolicy] = None,
 ) -> str:
     """Build a prompt for the draft pass."""
+    control_field_active = _control_field_applies(ledger)
+    control_field_block = _control_field_block(ledger) if control_field_active else ""
+
     # Build texture instructions block for system message
     texture_system_block = ""
     if texture is not None and texture_policy is not None and texture_policy.texture_strength > 0:
@@ -484,6 +528,7 @@ Putin looks past him, already finished with the conversation.
 'She won't.'"
 RIGHT because: one-line paragraphs for rhythm; white space between every beat; clipped dialogue fragments not full sentences; psychology through physical behavior ("He doesn't wipe it", "He turns before the thought finishes", "Picks up the pen. Doesn't write."); no atmospheric filler; sentence fragments for interiority ("Connecticut. Suburbs. Strip malls."); character revealed through action ("He waits. That's why he's still alive."); attribution only when needed."""
         + texture_system_block
+        + (f"\n\n{control_field_block}" if control_field_active else "")
     )
 
     builder.add_continuity_ledger(ledger)
@@ -547,6 +592,12 @@ REQUIREMENTS:
 - PARAGRAPH FORMAT (CRITICAL): 1–3 sentences max. Mostly 1–2. Blank line between EVERY paragraph. Each dialogue exchange on its own line. Each new action on its own line. The output should be visually airy with lots of white space, NOT a wall of text.
 - Do NOT pad with description. Jump to the next action.
 - Russian characters always use Да/Нет, never Yes/No. Occasional Russian phrases.
+
+CONTROL FIELD ENFORCEMENT:
+- Planner MUST add to location_ecology.banned_generic_items the motel_token_ban + generic_office_ban when Control Field applies.
+- Planner MUST set planned_delta to a concrete change in risk/control/knowledge/proximity.
+- Writer MUST not output any banned tokens/items.
+- Writer MUST show “managed world” cues (at least 2) and implement planned_delta clearly by the end.
 
 {_build_texture_task_block(texture)}
 {intimacy_block}
@@ -645,6 +696,9 @@ def build_revise_prompt(
     corrections: str = "",
 ) -> str:
     """Build a prompt for the revise pass."""
+    control_field_active = _control_field_applies(ledger)
+    control_field_block = _control_field_block(ledger) if control_field_active else ""
+
     builder = PromptBuilder()
     builder.add_system(
         """You are a revision assistant. Your job is to rewrite prose to fix violations while preserving scene intent.
@@ -659,6 +713,7 @@ CRITICAL:
 - Do NOT step outside the scene to explain, comment, or summarize.
 - Do NOT insert backstory or historical exposition.
 - Output prose only."""
+        + (f"\n\n{control_field_block}" if control_field_active else "")
     )
     builder.add_continuity_ledger(ledger)
     builder.add_style_rules(rules)
