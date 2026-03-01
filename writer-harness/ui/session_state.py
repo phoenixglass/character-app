@@ -54,6 +54,10 @@ NARRATIVE_DEFAULTS: dict[str, Any] = {
     "voice_bank_hits": [],
     "canon_hits": [],
     "required_misread": None,
+    "tension_protocol_enabled": True,
+    "tension_llm_lint_enabled": False,
+    "tension_last_intent": {},
+    "tension_last_lint": {},
 }
 
 
@@ -85,6 +89,10 @@ LEGACY_KEY_TO_BUCKET = {
     "voice_bank_hits": ("narrative_state", "voice_bank_hits"),
     "canon_hits": ("narrative_state", "canon_hits"),
     "required_misread": ("narrative_state", "required_misread"),
+    "tension_protocol_enabled": ("narrative_state", "tension_protocol_enabled"),
+    "tension_llm_lint_enabled": ("narrative_state", "tension_llm_lint_enabled"),
+    "tension_last_intent": ("narrative_state", "tension_last_intent"),
+    "tension_last_lint": ("narrative_state", "tension_last_lint"),
     "texture_enabled": ("ui_state", "texture_enabled"),
     "texture_strength": ("ui_state", "texture_strength"),
     "texture_surprise": ("ui_state", "texture_surprise"),

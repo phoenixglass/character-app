@@ -214,6 +214,8 @@ def _build_prompt_contract(
             "atmosphere": bool(st.session_state.get("texture_enabled", True)),
             "detail_level": int(st.session_state.get("texture_strength", 2)),
             "randomness": int(st.session_state.get("texture_surprise", 2)),
+            "tension_protocol": bool(narrative_value("tension_protocol_enabled", True)),
+            "tension_llm_lint": bool(narrative_value("tension_llm_lint_enabled", False)),
         },
         "retrieval": {
             "lore_ids": lore_ids or [],
@@ -654,6 +656,17 @@ def render() -> None:
         st.checkbox("Atmosphere", key="texture_enabled", help="Adds environmental detail suggestions (sounds, lighting, objects) to generated prose.")
         st.slider("Detail level", 0, 3, key="texture_strength", help="How many atmospheric details to inject (0 = off).")
         st.slider("Randomness", 0, 5, key="texture_surprise", help="How many unusual/unexpected details to include.")
+        st.checkbox(
+            "Tension Protocol",
+            key="tension_protocol_enabled",
+            help="Scene Tension Protocol: plans wants/obstacles/delta before writing, then lints for filler and missing scene change. Default ON.",
+        )
+        if dev_mode:
+            st.checkbox(
+                "LLM Lint (Tension)",
+                key="tension_llm_lint_enabled",
+                help="Use an additional LLM call to validate tension protocol compliance. Slower but stronger.",
+            )
 
         if st.button(
             "Preview atmosphere notes",
@@ -689,6 +702,52 @@ def render() -> None:
                 if contract:
                     st.caption("Prompt Contract (Developer Mode)")
                     st.json(contract)
+
+        with st.expander("Tension Protocol", expanded=False):
+            tension_intent = narrative_value("tension_last_intent", {})
+            tension_lint = narrative_value("tension_last_lint", {})
+            if tension_intent:
+                st.caption("Planner Output")
+                _wants = tension_intent.get("wants_5min", {})
+                _obstacles = tension_intent.get("obstacles", {})
+                if _wants:
+                    st.markdown("**Wants (5 min):**")
+                    for _char, _want in _wants.items():
+                        st.markdown(f"- {_char}: {_want}")
+                if _obstacles:
+                    st.markdown("**Obstacles:**")
+                    for _char, _obs in _obstacles.items():
+                        st.markdown(f"- {_char}: {_obs}")
+                if tension_intent.get("exposure_risk"):
+                    st.markdown(f"**Exposure risk:** {tension_intent['exposure_risk']}")
+                if tension_intent.get("interruption_vector"):
+                    st.markdown(f"**Interruption vector:** {tension_intent['interruption_vector']}")
+                if tension_intent.get("power_axis"):
+                    st.markdown(f"**Power axis:** {tension_intent['power_axis']}")
+                if tension_intent.get("planned_delta"):
+                    st.markdown(f"**Planned delta:** {tension_intent['planned_delta']}")
+                if tension_intent.get("tension_beats"):
+                    st.markdown("**Tension beats:**")
+                    for _b in tension_intent["tension_beats"]:
+                        st.markdown(f"- {_b}")
+                if dev_mode:
+                    st.json(tension_intent)
+            else:
+                st.caption("No tension planner output yet. Run Draft Scene with Tension Protocol enabled.")
+            if tension_lint:
+                st.caption("Lint Results")
+                _passed = tension_lint.get("passed", False)
+                st.markdown(f"**Passed:** {'Yes' if _passed else 'No'}")
+                st.markdown(f"**Delta achieved:** {'Yes' if tension_lint.get('delta_achieved') else 'No'}")
+                st.markdown(f"**Dialogue vector OK:** {'Yes' if tension_lint.get('dialogue_vector_ok') else 'No'}")
+                if tension_lint.get("generic_detail_violations"):
+                    st.markdown("**Generic filler violations:**")
+                    for _v in tension_lint["generic_detail_violations"]:
+                        st.markdown(f"- {_v}")
+                if tension_lint.get("notes"):
+                    st.markdown("**Notes:**")
+                    for _n in tension_lint["notes"]:
+                        st.markdown(f"- {_n}")
 
         st.subheader("Context", help="Story facts currently in play for consistency. Read-only — edit via Scene Setup fields above.")
         context_data = narrative_value("context_cards", {}) or _normalize_setup(narrative_value("scene_setup", {}))
@@ -736,6 +795,8 @@ def render() -> None:
                 )
 
                 mode = str(narrative_value("qs_mode", "STANDARD") or "STANDARD")
+                _tension_on = bool(narrative_value("tension_protocol_enabled", True))
+                _tension_llm = bool(narrative_value("tension_llm_lint_enabled", False))
                 result = run_action(
                     "Draft (Gold)",
                     lambda: produce_gold(
@@ -743,6 +804,8 @@ def render() -> None:
                         workspace_root(),
                         mode=mode,
                         setup_override=current_setup,
+                        use_tension_protocol=_tension_on,
+                        use_llm_lint=_tension_llm,
                     ),
                     persist_result="draft_gold",
                 )
@@ -756,6 +819,8 @@ def render() -> None:
                     set_narrative_value("voice_bank_hits", bundle.get("voice_hits", []))
                     set_narrative_value("canon_hits", bundle.get("canon_hits", []))
                     set_narrative_value("required_misread", bundle.get("required_misread"))
+                    set_narrative_value("tension_last_intent", bundle.get("scene_intent", {}))
+                    set_narrative_value("tension_last_lint", bundle.get("tension_lint", {}))
                     # Update contract with setup_source from pipeline result
                     contract = narrative_value("last_prompt_contract", {})
                     if isinstance(contract, dict):

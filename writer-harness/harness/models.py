@@ -73,6 +73,47 @@ class SceneTexture:
     provenance: Dict[str, Any] = dc_field(default_factory=dict)
 
 
+# ---------------------------------------------------------------------------
+# Scene Tension Protocol — data structures
+# ---------------------------------------------------------------------------
+
+@dataclass
+class LocationEcology:
+    """Ecology rules for a scene location."""
+    allowed_sensory_cues: List[str] = dc_field(default_factory=list)
+    banned_generic_items: List[str] = dc_field(default_factory=lambda: [
+        "desk", "pen", "keyboard", "office phone", "paper cup", "waiting room",
+    ])
+    must_include_physics: List[str] = dc_field(default_factory=list)
+
+
+@dataclass
+class SceneIntent:
+    """Structured planner output for a scene."""
+    wants_5min: Dict[str, str] = dc_field(default_factory=dict)
+    obstacles: Dict[str, str] = dc_field(default_factory=dict)
+    exposure_risk: str = ""
+    interruption_vector: str = ""
+    power_axis: str = ""
+    planned_delta: str = ""
+    location_ecology: LocationEcology = dc_field(default_factory=LocationEcology)
+    tension_beats: List[str] = dc_field(default_factory=list)
+    dialogue_subtext_rules: List[str] = dc_field(default_factory=lambda: [
+        "Dialogue probes/conceals/tests; no neutral small talk",
+        "Emotion shown via tactical behavior",
+    ])
+
+
+@dataclass
+class SceneQualityChecks:
+    """Post-generation quality signals for the tension protocol."""
+    delta_achieved: bool = False
+    generic_detail_violations: List[str] = dc_field(default_factory=list)
+    dialogue_vector_ok: bool = False
+    passed: bool = False
+    notes: List[str] = dc_field(default_factory=list)
+
+
 @dataclass
 class TexturePolicy:
     """Controls how the Imagination Layer generates and enforces scene texture."""

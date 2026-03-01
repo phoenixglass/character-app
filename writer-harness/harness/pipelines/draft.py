@@ -248,6 +248,8 @@ def draft_scene(
     use_consequence_engine: bool = True,
     texture_policy: TexturePolicy | None = None,
     setup_override: dict[str, Any] | None = None,
+    use_tension_protocol: bool = True,
+    use_llm_lint: bool = False,
 ) -> dict:
     """Generate a draft of a scene.
 
@@ -272,6 +274,13 @@ def draft_scene(
         who_present, scene_goal, tone, constraints) that override both
         ``state.yaml`` and the per-scene ``.setup.yaml`` file.  Supplied by
         the UI when the writer has modified setup fields without saving them.
+    use_tension_protocol:
+        If True, runs the Scene Tension Protocol: planner (LLM call #1),
+        tension-aware writer prompt, and post-generation heuristic lint
+        with optional auto-rewrite.
+    use_llm_lint:
+        If True and ``use_tension_protocol`` is True, also runs an LLM-based
+        lint pass after the heuristic lint.
     """
     with open(scene_path, "r", encoding="utf-8", errors="replace") as f:
         scene_content = f.read()
@@ -392,6 +401,41 @@ def draft_scene(
             texture = None
 
     # ------------------------------------------------------------------ #
+    # Scene Tension Protocol — Planner (LLM Call #1)                       #
+    # ------------------------------------------------------------------ #
+    _cfg.settings.validate_provider()
+    provider = get_provider(
+        _cfg.settings.provider,
+        _cfg.settings.anthropic_api_key or _cfg.settings.openai_api_key,
+        _cfg.settings.model_name,
+    )
+
+    scene_intent = None
+    if use_tension_protocol:
+        from harness.tension.planner import plan_scene
+        # Build constraints text from setup + physical_constraints
+        _constraints_parts = []
+        if effective_setup.get("constraints"):
+            _constraints_parts.append(str(effective_setup["constraints"]))
+        if ledger.physical_constraints and isinstance(ledger.physical_constraints, dict):
+            for _k, _v in ledger.physical_constraints.items():
+                _constraints_parts.append(f"{_k}: {_v}")
+        _constraints_text = "; ".join(_constraints_parts) if _constraints_parts else ""
+
+        # Build continuity notes from recent scene snippets
+        _continuity_text = "\n".join(
+            snippet[:300] for snippet in recent_scene_snippets
+        )[:600]
+
+        scene_intent = plan_scene(
+            ledger,
+            provider,
+            ecology_hint=effective_setup.get("location_current", ledger.location_current),
+            constraints=_constraints_text,
+            continuity_notes=_continuity_text,
+        )
+
+    # ------------------------------------------------------------------ #
     # Prompt assembly                                                      #
     # ------------------------------------------------------------------ #
     system_msg, user_msg = build_draft_prompt(
@@ -403,13 +447,7 @@ def draft_scene(
         regime_overrides=regime_overrides,
         texture=texture,
         texture_policy=texture_policy,
-    )
-
-    _cfg.settings.validate_provider()
-    provider = get_provider(
-        _cfg.settings.provider,
-        _cfg.settings.anthropic_api_key or _cfg.settings.openai_api_key,
-        _cfg.settings.model_name,
+        scene_intent=scene_intent,
     )
     draft_text = provider.generate(
         user_msg, max_tokens=_cfg.settings.max_tokens,
@@ -475,6 +513,52 @@ def draft_scene(
         mem.record_texture(texture, scene_path.stem)
         mem.save()
 
+    # ------------------------------------------------------------------ #
+    # Scene Tension Protocol — Heuristic lint + auto-rewrite               #
+    # ------------------------------------------------------------------ #
+    tension_lint_result = None
+    if use_tension_protocol and scene_intent is not None:
+        from harness.tension.linter import heuristic_lint as _tension_heuristic_lint
+        from harness.tension.linter import llm_lint as _tension_llm_lint
+        from harness.tension.prompts import build_tension_rewrite_prompt
+
+        tension_lint_result = _tension_heuristic_lint(draft_text, scene_intent)
+
+        # Optional LLM lint for stronger validation
+        if use_llm_lint and not tension_lint_result.passed:
+            llm_result = _tension_llm_lint(draft_text, scene_intent, provider)
+            # Merge LLM findings into the result
+            tension_lint_result.notes.extend(llm_result.notes)
+            if llm_result.generic_detail_violations:
+                tension_lint_result.generic_detail_violations.extend(
+                    llm_result.generic_detail_violations
+                )
+            tension_lint_result.passed = (
+                tension_lint_result.passed and llm_result.passed
+            )
+
+        # Auto-rewrite if tension lint fails
+        if not tension_lint_result.passed:
+            all_violations = (
+                tension_lint_result.generic_detail_violations
+                + tension_lint_result.notes
+            )
+            rewrite_system, rewrite_user = build_tension_rewrite_prompt(
+                draft_text, scene_intent, all_violations,
+            )
+            draft_text = provider.generate(
+                rewrite_user,
+                max_tokens=_cfg.settings.max_tokens,
+                system=rewrite_system,
+                temperature=0.6,
+            )
+            # Re-lint after rewrite
+            style_violations = lint_style(
+                draft_text, banned, scene_location=ledger.location_current,
+            )
+            continuity_violations = lint_continuity(draft_text, ledger)
+            tension_lint_result = _tension_heuristic_lint(draft_text, scene_intent)
+
     consequence_result = None
     if use_consequence_engine:
         if trajectory_state is None:
@@ -511,6 +595,12 @@ def draft_scene(
     }
     if consequence_result is not None:
         result["consequence"] = consequence_result
+    if scene_intent is not None:
+        from dataclasses import asdict
+        result["scene_intent"] = asdict(scene_intent)
+    if tension_lint_result is not None:
+        from dataclasses import asdict as _asdict
+        result["tension_lint"] = _asdict(tension_lint_result)
 
     return result
 
