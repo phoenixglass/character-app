@@ -203,6 +203,26 @@ class TestBuildDraftPrompt:
         assert "Do NOT cluster texture in the opening paragraph" in combined
         assert "Distribute texture naturally across the scene" in combined
 
+
+
+    def test_scene_goal_and_goal_enforcement_in_task(self):
+        ledger = _ledger().model_copy(update={"scene_goal": "Secure the package before sunrise"})
+        combined = _combined(build_draft_prompt(ledger, _rules(), "seed"))
+        assert "SCENE GOAL (MANDATORY): Secure the package before sunrise" in combined
+        assert "GOAL ENFORCEMENT:" in combined
+
+    def test_scene_setup_constraints_promoted_to_mandatory_task_block(self):
+        ledger = _ledger().model_copy(
+            update={
+                "physical_constraints": {
+                    "scene_setup_constraints": "No firearms discharged; keep all dialogue whispered."
+                }
+            }
+        )
+        combined = _combined(build_draft_prompt(ledger, _rules(), "seed"))
+        assert "SCENE CONSTRAINTS (USER-SPECIFIED, MANDATORY):" in combined
+        assert "No firearms discharged; keep all dialogue whispered." in combined
+
     def test_texture_instructions_enforce_control_grade_details(self):
         from harness.models import SceneTexture, TexturePolicy
 
@@ -223,6 +243,25 @@ class TestBuildDraftPrompt:
 
 
 
+
+
+    def test_revise_prompt_includes_scene_goal_and_constraint_enforcement(self):
+        ledger = _ledger().model_copy(
+            update={
+                "scene_goal": "Extract a clear admission",
+                "physical_constraints": {"scene_setup_constraints": "No physical contact."},
+            }
+        )
+        system, user = build_revise_prompt(
+            "Draft text",
+            ["Fix passive voice"],
+            [],
+            ledger,
+            _rules(),
+        )
+        combined = f"{system}\n\n{user}"
+        assert "SCENE GOAL (MUST PRESERVE AND ADVANCE): Extract a clear admission" in combined
+        assert "GOAL & CONSTRAINT ENFORCEMENT:" in combined
 # ── build_summary_prompt ───────────────────────────────────────────
 class TestBuildSummaryPrompt:
     def test_contains_all_sections(self):

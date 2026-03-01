@@ -355,6 +355,31 @@ def _build_texture_task_block(texture) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _scene_constraints_block(ledger: ContinuityLedger) -> str:
+    """Build a compact, explicit block of user-facing scene constraints."""
+    constraint_lines: list[str] = []
+
+    physical_constraints = ledger.physical_constraints
+    if isinstance(physical_constraints, dict):
+        setup_constraints = physical_constraints.get("scene_setup_constraints")
+        if isinstance(setup_constraints, str) and setup_constraints.strip():
+            constraint_lines.append(setup_constraints.strip())
+
+    if not constraint_lines:
+        return ""
+
+    lines = ["SCENE CONSTRAINTS (USER-SPECIFIED, MANDATORY):"]
+    for line in constraint_lines:
+        lines.append(f"- {line}")
+    lines.extend(
+        [
+            "- Every constraint above must be reflected in concrete action/dialogue in this scene.",
+            "- If a constraint conflicts with a default stylistic preference, constraint compliance wins.",
+        ]
+    )
+    return "\n".join(lines) + "\n"
+
+
 def build_draft_prompt(
     ledger: ContinuityLedger,
     rules: StyleRules,
@@ -560,10 +585,16 @@ RIGHT because: one-line paragraphs for rhythm; white space between every beat; c
         f"""Generate the next 600–1200 words of this scene.
 
 SCENE LOCATION (MUST NOT CHANGE): {ledger.location_current}
+SCENE GOAL (MANDATORY): {ledger.scene_goal}
 SCENE MODE: {ledger.scene_mode}
 POWER DYNAMICS: {ledger.power_dynamics}
 PROXIMITY LEVEL: {ledger.proximity_level}
 FATIGUE/STRAIN: {ledger.fatigue_strain}
+
+GOAL ENFORCEMENT:
+- The scene must actively pursue and materially advance the SCENE GOAL.
+- By the final paragraph, show a concrete movement toward the goal (progress, setback, or explicit blocked attempt).
+- Do not end on unrelated texture or filler that ignores the goal.
 
 MODE ENFORCEMENT:
 - If SCENE MODE is `extend_scene`: continue the same moment; no location change; elapsed time remains effectively immediate.
@@ -600,6 +631,7 @@ CONTROL FIELD ENFORCEMENT:
 - Writer MUST show “managed world” cues (at least 2) and implement planned_delta clearly by the end.
 
 {_build_texture_task_block(texture)}
+{_scene_constraints_block(ledger)}
 {intimacy_block}
 Output clean prose. Nothing else."""
     )
@@ -746,6 +778,12 @@ CRITICAL:
         f"""Rewrite the draft above to fix all violations while preserving intent and voice.
 
 SCENE LOCATION (MUST NOT CHANGE): {ledger.location_current}
+SCENE GOAL (MUST PRESERVE AND ADVANCE): {ledger.scene_goal}
+
+GOAL & CONSTRAINT ENFORCEMENT:
+- Keep the draft aligned to the scene goal while fixing violations.
+- Preserve any user-specified scene constraints in the continuity ledger.
+- Do not "solve" violations by removing goal-critical or constraint-critical content.
 
 ANTI-META CRITICAL: Do not add any author commentary, narrative explanation, or meta-reference.
 SCENE CONTAINMENT CRITICAL: Do not introduce backstory, flashbacks, or location changes.
