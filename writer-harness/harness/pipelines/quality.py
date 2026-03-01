@@ -225,6 +225,8 @@ def produce_gold(
     *,
     mode: str = "STANDARD",
     setup_override: dict[str, Any] | None = None,
+    use_tension_protocol: bool = True,
+    use_llm_lint: bool = False,
 ) -> dict:
     """
     Orchestrates:
@@ -283,6 +285,8 @@ def produce_gold(
         scene_path,
         workspace_root=workspace_root,
         setup_override=effective_setup or None,
+        use_tension_protocol=use_tension_protocol,
+        use_llm_lint=use_llm_lint,
     )
     draft_text = str(draft_result.get("draft_text") or "")
 
@@ -317,6 +321,8 @@ def produce_gold(
         "canon_hits": canon_hits,
         "texture_profile": texture_profile,
         "setup_source": setup_source,
+        "scene_intent": draft_result.get("scene_intent"),
+        "tension_lint": draft_result.get("tension_lint"),
     }
 
     return {

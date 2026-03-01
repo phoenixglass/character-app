@@ -2,7 +2,7 @@ from typing import Optional, List, TYPE_CHECKING
 from harness.models import ContinuityLedger, StyleRules, TexturePolicy
 
 if TYPE_CHECKING:
-    from harness.models import SceneTexture
+    from harness.models import SceneTexture, SceneIntent
 
 if TYPE_CHECKING:
     from harness.consequence.models import BehaviorConstraints
@@ -215,6 +215,14 @@ class PromptBuilder:
         self.sections["REGIME_RULES"] = "\n".join(lines)
         return self
 
+    def add_scene_intent(self, intent: "SceneIntent") -> "PromptBuilder":
+        """Add Scene Tension Protocol planner output to the prompt."""
+        if intent is None:
+            return self
+        from harness.tension.prompts import build_tension_writer_block
+        self.sections["SCENE_TENSION_PROTOCOL"] = build_tension_writer_block(intent)
+        return self
+
     def add_scene_texture(self, texture: "SceneTexture") -> "PromptBuilder":
         """Add generated scene texture that MUST appear in the prose."""
         if texture is None:
@@ -277,6 +285,7 @@ class PromptBuilder:
             "WORLD_BIBLE",
             "TRAJECTORY_CONSTRAINTS",
             "REGIME_RULES",
+            "SCENE_TENSION_PROTOCOL",
             "VIOLATIONS",
             "DRAFT_TEXT",
             "LORE",
@@ -314,6 +323,10 @@ class PromptBuilder:
 
         if "REGIME_RULES" in self.sections:
             system += f"\n\n{self.sections['REGIME_RULES']}"
+
+        # Scene Tension Protocol goes in system message — binding scene plan
+        if "SCENE_TENSION_PROTOCOL" in self.sections:
+            system += f"\n\n{self.sections['SCENE_TENSION_PROTOCOL']}"
 
         user = ""
         user_order = [
@@ -392,6 +405,7 @@ def build_draft_prompt(
     regime_overrides: Optional[dict] = None,
     texture=None,
     texture_policy: Optional[TexturePolicy] = None,
+    scene_intent: Optional["SceneIntent"] = None,
 ) -> str:
     """Build a prompt for the draft pass."""
     control_field_active = _control_field_applies(ledger)
@@ -566,6 +580,8 @@ RIGHT because: one-line paragraphs for rhythm; white space between every beat; c
         builder.add_behavior_constraints(behavior_constraints)
     if regime:
         builder.add_regime_rules(regime, regime_overrides or {})
+    if scene_intent is not None:
+        builder.add_scene_intent(scene_intent)
     builder.add_lore_snippets(lore_snippets or [])
     if texture is not None:
         builder.add_scene_texture(texture)
