@@ -85,6 +85,37 @@ def create_scene(name: str) -> Path:
     return file_path
 
 
+def default_state_path() -> Path:
+    return workspace_root() / ".ui_state.yaml"
+
+
+def save_ui_state(path: Path | None = None) -> Path:
+    target = path or default_state_path()
+    snapshot = {
+        "ui_state": st.session_state.get("ui_state", {}),
+        "narrative_state": st.session_state.get("narrative_state", {}),
+    }
+    write_yaml(target, snapshot)
+    return target
+
+
+def load_ui_state(path: Path | None = None) -> bool:
+    target = path or default_state_path()
+    payload = read_yaml(target, {})
+    if not isinstance(payload, dict):
+        return False
+
+    ui_payload = payload.get("ui_state", {})
+    narrative_payload = payload.get("narrative_state", {})
+    if not isinstance(ui_payload, dict) or not isinstance(narrative_payload, dict):
+        return False
+
+    st.session_state.setdefault("ui_state", {}).update(ui_payload)
+    st.session_state.setdefault("narrative_state", {}).update(narrative_payload)
+    sync_legacy_aliases()
+    return True
+
+
 def current_scene_path() -> Path | None:
     name = st.session_state.get("selected_scene")
     if not name:

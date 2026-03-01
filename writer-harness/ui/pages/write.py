@@ -20,12 +20,15 @@ from ui.layout import (
     build_texture_policy,
     create_scene,
     current_scene_path,
+    default_state_path,
     list_scenes,
     load_scene_setup,
     load_scene_text,
+    load_ui_state,
     run_action,
     save_scene_setup,
     save_scene_text,
+    save_ui_state,
     scene_dir,
     scene_setup_path,
     workspace_root,
@@ -369,6 +372,7 @@ def _save_draft(scene_path: Path, text: str) -> None:
         st.toast("Non-prose output routed to setup/context. Draft file was not overwritten.", icon="⚠️")
         return
     save_scene_text(scene_path, text)
+    _auto_save_session_state()
     st.toast("Draft saved", icon="✅")
 
 
@@ -380,6 +384,18 @@ def _sync_editor_to_narrative() -> None:
 
 def _sync_scene_setup_yaml() -> None:
     set_narrative_value("scene_setup_yaml", st.session_state.get("scene_setup_yaml", ""))
+
+
+def _auto_save_session_state() -> None:
+    if ui_value("auto_save_drafts", True):
+        save_ui_state()
+
+
+def _on_scene_selector_change() -> None:
+    selected = st.session_state.get("write_scene_selector", "")
+    if selected:
+        set_narrative_value("selected_scene", selected)
+        _load_selected_scene()
 
 
 # ── Context card renderer ─────────────────────────────────────────────────────
@@ -436,6 +452,7 @@ def render() -> None:
                 options=scene_names,
                 index=scene_names.index(current_selection),
                 key="write_scene_selector",
+                on_change=_on_scene_selector_change,
             )
             set_narrative_value("selected_scene", selected)
 
@@ -446,6 +463,18 @@ def render() -> None:
             help="Load this scene's setup and prose into the editor. If the file contains setup YAML or a state comment, it is routed to the appropriate lane — the prose editor is only updated when actual prose is found.",
         ):
             _load_selected_scene()
+
+        if selected:
+            selected_path = scene_dir() / selected
+            if selected_path.exists():
+                st.download_button(
+                    "Download selected scene",
+                    data=selected_path.read_bytes(),
+                    file_name=selected_path.name,
+                    mime="text/markdown",
+                    use_container_width=True,
+                    key="write_download_selected_scene",
+                )
 
         load_feedback = narrative_value("load_scene_feedback", {})
         if isinstance(load_feedback, dict) and load_feedback:
@@ -479,6 +508,7 @@ def render() -> None:
             set_narrative_value("lane_notice", "")
             _set_scene_setup(_default_setup_from_ledger())
             st.toast("Scene created", icon="✅")
+            _auto_save_session_state()
             st.rerun()
         if c2.button(
             "Duplicate",
@@ -493,6 +523,7 @@ def render() -> None:
             if setup:
                 save_scene_setup(dupe, setup)
             st.toast("Scene duplicated", icon="✅")
+            _auto_save_session_state()
             st.rerun()
 
         rename = st.text_input("Rename selected", key="write_rename_scene")
@@ -507,6 +538,7 @@ def render() -> None:
                     setup_source.rename(setup_target)
             set_narrative_value("selected_scene", renamed.name)
             st.toast("Scene renamed", icon="✅")
+            _auto_save_session_state()
             st.rerun()
 
         confirm_delete = st.checkbox("Confirm delete", key="write_confirm_delete")
@@ -516,6 +548,7 @@ def render() -> None:
             scene_setup_path(scene_file).unlink(missing_ok=True)
             set_narrative_value("selected_scene", "")
             st.toast("Scene deleted", icon="✅")
+            _auto_save_session_state()
             st.rerun()
 
     with col_main:
@@ -654,6 +687,27 @@ def render() -> None:
         st.subheader("Writing Controls", help="Writing actions and tools.")
         st.checkbox("Writing Simulator", key="qs_enabled", help="Enables scene planning and quality judging before generating the final draft.")
         st.selectbox("Mode", ["FAST", "STANDARD", "HARDCORE"], key="qs_mode", help="FAST: single pass. STANDARD: plan + judge + optional rewrite. HARDCORE: always rewrites.")
+        st.toggle("Auto-save draft/session", key="auto_save_drafts", help="When enabled, saving a draft or setup also snapshots UI + narrative state to workspace/.ui_state.yaml.")
+        s1, s2 = st.columns(2)
+        if s1.button("Save app state", use_container_width=True, key="write_save_app_state"):
+            path = save_ui_state()
+            st.toast(f"State saved: {path.name}", icon="✅")
+        if s2.button("Load app state", use_container_width=True, key="write_load_app_state"):
+            if load_ui_state():
+                st.toast("State restored", icon="✅")
+                st.rerun()
+            else:
+                st.warning("No valid saved state file was found.")
+        state_path = default_state_path()
+        if state_path.exists():
+            st.download_button(
+                "Download app state",
+                data=state_path.read_bytes(),
+                file_name=state_path.name,
+                mime="application/x-yaml",
+                use_container_width=True,
+                key="write_download_app_state",
+            )
         st.checkbox("Atmosphere", key="texture_enabled", help="Adds environmental detail suggestions (sounds, lighting, objects) to generated prose.")
         st.slider("Detail level", 0, 3, key="texture_strength", help="How many atmospheric details to inject (0 = off).")
         st.slider("Randomness", 0, 5, key="texture_surprise", help="How many unusual/unexpected details to include.")
@@ -866,6 +920,7 @@ def render() -> None:
 
     if a3.button("Save Snapshot", use_container_width=True, key="write_action_commit_ledger", help="Save the current draft text as a named version snapshot."):
         add_version("Manual Snapshot", narrative_value("draft_text", ""))
+        _auto_save_session_state()
         st.toast("Snapshot saved", icon="✅")
 
     if a4.button("Lint Draft", use_container_width=True, key="write_action_lint", help="Check the draft for style violations and clichés."):
@@ -911,4 +966,5 @@ def render() -> None:
         scene_path = current_scene_path()
         if scene_path:
             save_scene_setup(scene_path, _normalize_setup(narrative_value("scene_setup", {})))
+            _auto_save_session_state()
             st.toast("Setup saved", icon="✅")
