@@ -1,4 +1,6 @@
-Continuity Office — Valdai Residence
-One of three identical command offices designed to be interchangeable across locations. Furnishings, lighting, desk placement, communications systems, and sightlines are matched exactly to its counterparts in Novo-Ogaryovo and Sochi.
-Purpose: allow decision-making continuity regardless of physical location. Staff assume the leader is always in the same operational environment.
-Mood: sterile, controlled, locationless. No personal items. No ceremonial decor. Authority stripped to function.
+Continuity Office (Valdai)
+
+Sound: Server hum and synchronized clocks.
+Smell: Electronics warmth and clean paper.
+Visual: Identical layout logic, no windows, zero personalization.
+Spatial feel: Bunker disguised as office; continuity-of-state readiness.

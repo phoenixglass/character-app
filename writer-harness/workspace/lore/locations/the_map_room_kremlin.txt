@@ -1,3 +1,6 @@
-﻿The Map Room (Kremlin)
+The Map Room (Kremlin)
 
-planning room retaining physical maps for military and territorial briefings.
+Sound: Subtle hum from display systems and control processors.
+Smell: Warm electronics and clean paper.
+Visual: Illuminated map tables, anti-glare glass, precision lighting with no flicker.
+Spatial feel: Operational certainty; data presented as territorial command.

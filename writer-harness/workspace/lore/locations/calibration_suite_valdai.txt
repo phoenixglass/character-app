@@ -1,4 +1,6 @@
-Calibration Suite — Valdai Residence
-Secure observation chamber used for psychological assessment and controlled interaction testing. Not formally designated as an interrogation room.
-Features: restrained seating, biometric monitoring capability, concealed cameras, sound-dampened walls.
-Mood: clinical neutrality. Designed to produce compliance through disorientation rather than fear.
+Calibration Suite (Valdai)
+
+Sound: Biometric equipment with faint diagnostic beeps.
+Smell: Sterile lab cleanliness.
+Visual: Clinical luxury surfaces, integrated instrumentation, glare-controlled light.
+Texture: Human optimization framed as executive routine.

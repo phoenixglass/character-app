@@ -1,3 +1,6 @@
-﻿The Security Corridor
+The Security Corridor
 
-monitored hallway connecting private quarters to operations.
+Sound: Carpeted silence and soft magnetic lock handshakes.
+Smell: Clean filtered air, sterile but calm.
+Visual: Matte surfaces, hidden sensors, uninterrupted panel lines.
+Rule: Every checkpoint is silent, omnipresent, and architecturally invisible.
