@@ -14,6 +14,7 @@ profiles:
       sound: "HVAC hum, soft footwear friction, clipped speech"
       visual: "clean seams, straight sightlines, controlled reflections"
       touch: "cool surfaces, measured pressure from objects/restraints"
+
   residence_suite:
     description: "Private residence suite with high-control housekeeping standards."
     required:
@@ -22,3 +23,136 @@ profiles:
     forbidden:
       - "flickering lamps"
       - "broken fixtures left in place"
+
+  autocrat_control_environment:
+    category: "autocrat_control_environment"
+    baseline:
+      world_rule: "Immaculate wealth, control, and maintenance."
+    soundscape:
+      baseline: "muted, controlled, mechanical competence"
+      allowed_sources:
+        - "HVAC whisper"
+        - "distant systems hum"
+        - "soft footwear on premium flooring"
+        - "water filtration (if applicable)"
+        - "discreet electronics"
+      forbidden_sources:
+        - "street noise"
+        - "rattling carts"
+        - "flickering fixtures"
+        - "exposed machinery"
+        - "human clutter noise"
+    smellscape:
+      baseline: "clean, neutral, high-maintenance"
+      allowed_notes:
+        - "laundered linen"
+        - "paper"
+        - "polished wood"
+        - "filtered air"
+        - "clean water (chlorine or saltwater where relevant)"
+        - "faint leather"
+      forbidden_notes:
+        - "mildew"
+        - "industrial cleaner"
+        - "garbage"
+        - "sweat"
+        - "heavy fragrance or cologne"
+        - "food residue"
+    visual_surface:
+      materials:
+        - "marble"
+        - "polished stone"
+        - "mahogany or dark hardwood"
+        - "gold or matte brass accents"
+        - "high-grade glass"
+        - "premium textiles"
+      alignment: "perfectly ordered, symmetrical"
+      cleanliness: "spotless, no fingerprints, no dust"
+      lighting: "indirect, museum-grade, no flicker"
+    spatial_logic:
+      clutter_level: "zero"
+      object_placement: "intentional and aligned"
+      maintenance_state: "pristine"
+      visible_wear: "none"
+    behavioral_rules:
+      staff_visibility: "minimal or invisible"
+      evidence_of_use: "subtle, never messy"
+      surveillance_presence: "discreet but implied"
+    atmosphere:
+      emotional_tone: "controlled, impersonal, resource-rich"
+      decay_allowed: false
+
+  altai_mountains_retreat:
+    location: "altai_mountains_retreat"
+    inherits: "autocrat_control_environment"
+    texture_profile:
+      subtype: "mythic_wilderness_control"
+      soundscape:
+        allowed_sources:
+          - "distant wind muted by glass"
+          - "structural silence"
+          - "faint helicopter departure echo"
+      smellscape:
+        allowed_notes:
+          - "filtered alpine air"
+          - "dry pine"
+          - "mineral stone"
+          - "clean wool"
+      visual_surface:
+        materials:
+          - "dark timber"
+          - "stone"
+          - "panoramic glass"
+          - "luxury textiles"
+        exterior_view: "wild landscape framed like art"
+      spatial_logic:
+        relationship_to_nature: "observational dominance, not exposure"
+      atmosphere:
+        emotional_tone: "primordial, austere, destiny-oriented"
+
+  valdai_underground_bunker:
+    location: "valdai_underground_bunker"
+    inherits: "autocrat_control_environment"
+    texture_profile:
+      subtype: "continuity_state_survival"
+      soundscape:
+        allowed_sources:
+          - "air filtration systems"
+          - "generator hum"
+          - "sealed door hydraulics"
+          - "relay clicks"
+        acoustic_quality: "dampened, pressure-stable"
+      smellscape:
+        allowed_notes:
+          - "dry filtered air"
+          - "electronics warmth"
+          - "trace machine oil"
+          - "sterile surfaces"
+      visual_surface:
+        materials:
+          - "reinforced concrete"
+          - "matte steel"
+          - "anti-glare panels"
+          - "hardened glass"
+        lighting: "functional, shadow-minimized"
+      spatial_logic:
+        orientation: "subterranean, linear corridors"
+        time_reference: "operational time only, no exterior cues"
+      functional_zones:
+        - "command_sector"
+        - "life_support_sector"
+        - "residential_sector"
+        - "medical_sector"
+      atmosphere:
+        emotional_tone: "permanent, insulated, post-apocalyptic readiness"
+
+global_constraints:
+  decay_prohibited: true
+  disorder_prohibited: true
+  cheap_materials_prohibited: true
+  improvisation_prohibited: true
+  visible_maintenance_prohibited: true
+  mandate:
+    - "All environments reflect extreme resources and control"
+    - "Nothing appears accidental"
+    - "Nothing appears neglected"

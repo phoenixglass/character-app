@@ -1,3 +1,6 @@
-﻿Service Elevator
+Service Elevator
 
-discreet movement between floors.
+Sound: Silent magnetic lift with soft door seals.
+Smell: Stainless steel cleanliness.
+Visual: Brushed metal free of fingerprints; seams perfectly flush.
+Rule: Service infrastructure equals front-of-house standards.

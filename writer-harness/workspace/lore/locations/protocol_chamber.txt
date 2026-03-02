@@ -1,3 +1,6 @@
-﻿Protocol Chamber
+Protocol Chamber
 
-high-value interrogation room with biometric monitoring.
+Sound: Speech lands with engineered clarity; background systems remain inaudible.
+Smell: Neutral filtered air.
+Visual: Exacting symmetry, strict seating hierarchy, polished surfaces without glare.
+Texture: Diplomatic choreography backed by surveillance-grade control.

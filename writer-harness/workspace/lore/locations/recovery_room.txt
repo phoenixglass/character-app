@@ -1,3 +1,6 @@
-﻿Recovery Room
+Recovery Room
 
-medical-grade private bedroom.
+Sound: Idle tones from medical equipment; otherwise clinical quiet.
+Smell: Sterile but calm, never medicinally harsh.
+Visual: Private clinic capability disguised as luxurious bedroom continuity.
+Rule: Medical readiness remains present but visually integrated and discreet.

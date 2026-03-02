@@ -1,15 +1,6 @@
-VALDAI — RESIDENTIAL CORRIDOR (SECURE WING)
+Valdai Residential Corridor
 
-A quiet interior corridor connecting the continuity office suite to the residential holding rooms. No windows. Even, indirect lighting built into recessed ceiling panels. The air smells faintly filtered, neither stale nor fresh.
-
-Walls finished in matte pale stone composite — seamless, no visible joints, no artwork, no mirrors. Sound-dampening materials prevent echo; footsteps register only as soft pressure against the floor.
-
-Flooring is wide-plank engineered wood in a neutral tone, warmer than the office areas but still austere. A narrow runner is inset flush with the floor rather than laid on top.
-
-Doors are identical, flush with the wall surface, each with a discreet numeric plate and no external handle — opened electronically from a central control point. No visible cameras, though the ceiling panels conceal them.
-
-Temperature remains slightly cooler than comfortable, discouraging lingering in the corridor itself.
-
-Personnel presence minimal. Movement through the corridor feels managed rather than supervised.
-
-Purpose: transition space between interrogation/administrative areas and controlled residential quarters.
+Sound: Padded silence, controlled door hardware.
+Smell: Filtered clean air with faint textile freshness.
+Visual: Repeating symmetry, flawless wall planes, indirect museum-grade lighting.
+Rule: No personal spillover into shared circulation paths.

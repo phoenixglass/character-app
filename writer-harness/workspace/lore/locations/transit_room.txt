@@ -1,3 +1,6 @@
-﻿Transit Room
+Transit Room
 
-holding space after transport arrival.
+Sound: HVAC only.
+Smell: Neutral filtered air.
+Visual: Controlled neutrality, interrogation minimalism, anti-distraction geometry.
+Texture: Movement and waiting are managed without emotional cues.
