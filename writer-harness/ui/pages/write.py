@@ -33,6 +33,7 @@ from ui.layout import (
     scene_setup_path,
     workspace_root,
 )
+from harness.feedback import load_recent_memory_notes, store_memory_note
 from ui.session_state import narrative_value, set_narrative_value, set_ui_value, ui_value
 
 SCENE_SETUP_HINT_KEYS = {
@@ -621,12 +622,13 @@ def render() -> None:
         )
 
         # ── Tone & Constraints ────────────────────────────────────────────────
-        setup["tone"] = st.text_input(
-            "Tone",
+        setup["tone"] = st.text_area(
+            "Scene Prompt",
             value=str(setup.get("tone", "")),
             key="write_tone",
-            help="The intended emotional or stylistic tone for this draft.",
-            placeholder="e.g. restrained, observational",
+            height=100,
+            help="Write the tone, mood, and any specific guidance for this draft. Injected directly into the draft prompt.",
+            placeholder="e.g. restrained and observational; no dialogue in the opening paragraph; emphasize the silence between them",
         )
         setup["constraints"] = st.text_area(
             "Constraints",
@@ -682,6 +684,37 @@ def render() -> None:
             for idx, version in enumerate(reversed(narrative_value("versions", [])[-12:]), 1):
                 st.caption(f"{idx}. {version['timestamp']} — {version['label']}")
                 st.code(version["text"][:800])
+
+        with st.expander("Draft Notes", expanded=False):
+            st.caption(
+                "Record continuity corrections and world facts here. "
+                "Notes are saved and injected into every future draft prompt."
+            )
+            note_input = st.text_area(
+                "Note",
+                key="write_memory_note_input",
+                height=100,
+                placeholder='e.g. "the continuity rooms do not have windows"; "Phoenix never uses formal titles with him"',
+            )
+            if st.button("Save Note", key="write_save_memory_note", use_container_width=True):
+                scene_path = current_scene_path()
+                scene_name = scene_path.stem if scene_path else "general"
+                clean_note = note_input.strip() if note_input else ""
+                if clean_note:
+                    store_memory_note(scene_name, clean_note, workspace_root())
+                    st.toast("Note saved — will be injected into future drafts", icon="✅")
+                else:
+                    st.warning("Note is empty.")
+            recent_notes = load_recent_memory_notes(workspace_root(), limit=10)
+            if recent_notes:
+                st.caption(f"Saved notes ({len(recent_notes)}):")
+                for n in recent_notes:
+                    scene_tag = n.get("scene", "?")
+                    note_text = n.get("note", "")
+                    if note_text:
+                        st.caption(f"[{scene_tag}] {note_text}")
+            else:
+                st.caption("No notes saved yet.")
 
     with col_right:
         st.subheader("Writing Controls", help="Writing actions and tools.")
