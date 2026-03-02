@@ -124,6 +124,52 @@ def _looks_like_context_comment(payload: str) -> bool:
     return stripped.startswith("<!--") and "CURRENT STATE" in stripped.upper()
 
 
+def _split_leading_context_comment(payload: str) -> tuple[str, str]:
+    """Return (leading_context_comment, remaining_text)."""
+    stripped = payload.lstrip()
+    if not stripped.startswith("<!--"):
+        return "", payload
+    end_idx = stripped.find("-->")
+    if end_idx == -1:
+        return "", payload
+    comment = stripped[: end_idx + 3]
+    if "CURRENT STATE" not in comment.upper():
+        return "", payload
+    remainder = stripped[end_idx + 3 :].lstrip("\n\r ")
+    return comment, remainder
+
+
+def _setup_from_context_comment(payload: str) -> dict:
+    """Extract setup-like fields from a leading CURRENT STATE comment block."""
+    comment, _ = _split_leading_context_comment(payload)
+    if not comment:
+        return {}
+    body = comment.removeprefix("<!--").removesuffix("-->")
+    key_map = {
+        "location": "location_current",
+        "time": "time_of_day",
+        "present": "who_present",
+        "goal": "scene_goal",
+        "tone": "tone",
+        "constraints": "constraints",
+    }
+    parsed: dict[str, Any] = {}
+    for raw_line in body.splitlines():
+        line = raw_line.strip().strip("-").strip()
+        if not line or ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        mapped = key_map.get(key.strip().lower())
+        if not mapped:
+            continue
+        cleaned = value.strip()
+        if mapped == "who_present":
+            parsed[mapped] = [part.strip() for part in cleaned.split(",") if part.strip()]
+        else:
+            parsed[mapped] = cleaned
+    return parsed
+
+
 def _setup_yaml_from_dict(scene_setup: dict) -> str:
     return yaml.safe_dump(scene_setup, allow_unicode=True, sort_keys=False).strip()
 
@@ -327,6 +373,20 @@ def _load_selected_scene() -> None:
         setup_source = "state.yaml"
 
     loaded_text = load_scene_text(path)
+    context_setup = _setup_from_context_comment(loaded_text)
+    if context_setup:
+        merged_setup = _normalize_setup({**narrative_value("scene_setup", {}), **context_setup})
+        _set_scene_setup(merged_setup)
+        if setup_source == "state.yaml":
+            setup_source = "scene state comment"
+
+    context_comment, context_remainder = _split_leading_context_comment(loaded_text)
+    if context_comment:
+        set_narrative_value("loaded_context_note", context_comment.strip())
+
+    if context_remainder.strip():
+        loaded_text = context_remainder
+
     kind = _classify_loaded_content(loaded_text)
     set_narrative_value("loaded_scene_kind", kind)
 
@@ -858,6 +918,10 @@ def render() -> None:
             _render_context_card("Goal", str(context_data.get("scene_goal", "—")))
             _render_context_card("Tone", str(context_data.get("tone", "—")))
             _render_context_card("Constraints", str(context_data.get("constraints", "—")))
+            for extra_key, extra_val in context_data.items():
+                if extra_key in {"location_current", "time_of_day", "who_present", "scene_goal", "tone", "constraints"}:
+                    continue
+                _render_context_card(str(extra_key), str(extra_val))
         else:
             for label, value in context_data.items() if isinstance(context_data, dict) else []:
                 _render_context_card(str(label), str(value))
