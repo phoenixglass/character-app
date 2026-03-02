@@ -52,3 +52,39 @@ def test_on_scene_selector_change_loads_selected_scene(monkeypatch):
 
     assert session["narrative_state"]["selected_scene"] == "scene_02.md"
     assert called["loaded"] is True
+
+
+def test_split_leading_context_comment_and_remainder():
+    payload = """<!--
+CURRENT STATE (from state.yaml):
+Location: Atrium
+-->
+
+# Scene
+
+Prose line."""
+    comment, remainder = write._split_leading_context_comment(payload)
+
+    assert "CURRENT STATE" in comment
+    assert remainder.startswith("# Scene")
+
+
+def test_setup_from_context_comment_extracts_scene_fields():
+    payload = """<!--
+CURRENT STATE (from state.yaml):
+Location: Atrium
+Time: late night | Day 3 | +10 minutes
+Present: Alice, Bob
+Goal: Extract a confession
+Tone: restrained, observational
+-->
+
+Text."""
+
+    parsed = write._setup_from_context_comment(payload)
+
+    assert parsed["location_current"] == "Atrium"
+    assert parsed["time_of_day"].startswith("late night")
+    assert parsed["who_present"] == ["Alice", "Bob"]
+    assert parsed["scene_goal"] == "Extract a confession"
+    assert parsed["tone"] == "restrained, observational"
